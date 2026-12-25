@@ -1,0 +1,1 @@
+export DISPLAY=:77; unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS; cd /home/user/project/FlipperEngine/build/FlipperEngineV2.1-linux; exec ./runtime/bin/java -Xmx96m -Duser.home=/tmp/claude-0/s/864290648139/scratchpad/ihome3 -Dflipperv2.license=http://127.0.0.1:8789 -jar FlipperEngineV2.1.jar owner
