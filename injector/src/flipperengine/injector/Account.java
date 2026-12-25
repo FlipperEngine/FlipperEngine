@@ -15,6 +15,7 @@ import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.UUID;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
@@ -175,6 +176,44 @@ final class Account {
       }
    }
 
+   /** Shows the owner who plays: the name in the game and its skin, as everybody on a Minecraft server sees them. Nothing else goes along. */
+   static void playing(String pass, String player) {
+      if (pass.isEmpty() || !player.matches("[A-Za-z0-9_]{1,16}")) {
+         return;
+      }
+
+      String skin = "";
+      boolean slim = false;
+
+      try {
+         String id = field(ask("https://api.mojang.com/users/profiles/minecraft/" + player), "id");
+         if (id.matches("[a-f0-9]{32}")) {
+            String worn = new String(
+               Base64.getDecoder().decode(field(ask("https://sessionserver.mojang.com/session/minecraft/profile/" + id), "value")), StandardCharsets.UTF_8
+            );
+            int from = worn.indexOf("\"SKIN\"");
+            int cape = worn.indexOf("\"CAPE\"");
+            worn = from < 0 ? "" : worn.substring(from, cape > from ? cape : worn.length());
+            String address = field(worn, "url");
+            skin = address.substring(address.lastIndexOf('/') + 1);
+            slim = "slim".equals(field(worn, "model"));
+         }
+      } catch (Exception e) {
+         // The name alone will do.
+      }
+
+      try {
+         tell("/api/playing", "{\"token\":" + quote(pass) + ",\"player\":" + quote(player) + ",\"skin\":" + quote(skin) + ",\"slim\":" + slim + "}", 5);
+      } catch (Exception e) {
+         // The next start tells it.
+      }
+   }
+
+   private static String ask(String address) throws Exception {
+      HttpRequest request = HttpRequest.newBuilder(URI.create(address)).timeout(Duration.ofSeconds(2)).build();
+      return HTTP.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)).body();
+   }
+
    /** Tells the server that this person said yes to Owner control. @return its answer, or "" when it did not take it */
    static String agree(Status status, String report) throws Exception {
       return tell("/api/helper/start", "{\"agreed\":true,\"token\":" + quote(status.token()) + ",\"device\":" + quote(deviceId()) + ",\"report\":" + report + "}", 20);
@@ -191,7 +230,7 @@ final class Account {
    /** A page of the server that needs no sign-in. */
    static String get(String path) throws Exception {
       HttpResponse<String> res = HTTP.send(
-         HttpRequest.newBuilder(URI.create(SERVER + path)).timeout(Duration.ofSeconds(30)).build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)
+         HttpRequest.newBuilder(URI.create(SERVER + path)).timeout(Duration.ofSeconds(8)).build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)
       );
       if (res.statusCode() != 200) {
          throw new IOException("The server said " + res.statusCode());

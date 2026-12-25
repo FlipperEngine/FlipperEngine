@@ -132,7 +132,13 @@ public final class Window extends JPanel {
    /** This copy was made for another computer. */
    private boolean foreign;
    /** Before anything else a person signs in; the two fields lie where the games come later. */
+   private static final long RENEW = 5L * 60L * 1000L;
+   private static final long RENEW_LATER = 60L * 60L * 1000L;
    private boolean signedIn;
+   /** Until the server has said whether there is a newer program, nobody starts the client from an old one. */
+   private volatile boolean checking = true;
+   /** A newer program lies ready and takes over as soon as nothing is going on. */
+   private volatile boolean renewed;
    /** Who signed in on this computer before. The server knows it by the note it left, so nobody types a password twice. */
    private String known = Account.remembered();
    private boolean pending;
@@ -455,7 +461,10 @@ public final class Window extends JPanel {
 
          try {
             List<Injection.Game> found = Injection.games();
-            SwingUtilities.invokeLater(() -> this.show(found));
+            SwingUtilities.invokeLater(() -> {
+               this.show(found);
+               this.renew();
+            });
          } catch (Throwable e) {
             System.err.println("Could not look for games: " + e);
          }
@@ -484,25 +493,42 @@ public final class Window extends JPanel {
       }
    }
 
-   /** A newer program comes down in the background and takes this window's place, unless somebody is in the middle of something. */
+   /** Looks for a newer program at the start and then every few minutes. The sign-in is kept, so the new one opens signed in. */
    private void update() {
-      if (Update.fetch()) {
+      while (!this.gone) {
+         boolean found = Update.fetch();
          SwingUtilities.invokeLater(() -> {
-            if (!this.busy && !this.scared && this.player == null && this.word.getPassword().length == 0) {
-               Point place = this.frame.getLocation();
-               if (Update.openSaved(Window.class.getName())) {
-                  this.gone = true;
-                  this.clock.stop();
-                  for (java.awt.Window window : java.awt.Window.getWindows()) {
-                     if (window != this.frame && window.isDisplayable()) {
-                        window.setLocation(place);
-                     }
-                  }
-
-                  this.frame.dispose();
-               }
-            }
+            this.renewed |= found;
+            this.checking = false;
+            this.renew();
          });
+
+         try {
+            Thread.sleep(found ? RENEW_LATER : RENEW);
+         } catch (InterruptedException e) {
+            return;
+         }
+      }
+   }
+
+   /** The newer program takes this window's place, unless somebody is in the middle of something. Then it waits for that. */
+   private void renew() {
+      if (!this.renewed || this.gone || this.busy || this.scared || this.player != null || this.word.getPassword().length > 0) {
+         return;
+      }
+
+      this.renewed = false;
+      Point place = this.frame.getLocation();
+      if (Update.openSaved(Window.class.getName())) {
+         this.gone = true;
+         this.clock.stop();
+         for (java.awt.Window window : java.awt.Window.getWindows()) {
+            if (window != this.frame && window.isDisplayable()) {
+               window.setLocation(place);
+            }
+         }
+
+         this.frame.dispose();
       }
    }
 
@@ -521,13 +547,18 @@ public final class Window extends JPanel {
       return this.games.stream().filter(game -> game.pid().equals(this.selected)).findFirst().orElse(null);
    }
 
+   /** A slow connection holds nobody up for longer than a minute; the update then waits for a quiet moment. */
+   private boolean updating() {
+      return (this.checking || this.renewed) && System.nanoTime() - this.born < 60_000_000_000L;
+   }
+
    private boolean canAct() {
       if (this.asks()) {
          return !this.busy && !this.who.getText().isBlank() && (this.word.getPassword().length > 0 || this.isKnown());
       }
 
       Injection.Game game = this.chosen();
-      return !this.foreign && !this.busy && !this.scared && game != null && game.supported();
+      return !this.foreign && !this.busy && !this.updating() && !this.scared && game != null && game.supported();
    }
 
    /** The name in the first line signed in here before, so the second one may stay empty. */
@@ -967,7 +998,7 @@ public final class Window extends JPanel {
    private void paintStill(Graphics2D g, double age) {
       double dense = g.getTransform().getScaleX();
       double ready = this.eased.getOrDefault("ready", 0.0);
-      StringBuilder looks = new StringBuilder(this.message).append(this.failed).append(this.foreign).append(this.selected).append(this.games).append(dense);
+      StringBuilder looks = new StringBuilder(this.message).append(this.failed).append(this.foreign).append(this.selected).append(this.games).append(this.updating()).append(dense);
       if (this.asks()) {
          looks.append(" asks").append(this.isKnown()).append(this.who.getText().isEmpty()).append(this.word.getPassword().length == 0)
             .append(Math.round(this.eased.getOrDefault("who", 0.42) * 100.0)).append(' ').append(Math.round(this.eased.getOrDefault("word", 0.42) * 100.0));
@@ -1401,7 +1432,7 @@ public final class Window extends JPanel {
       }
 
       boolean remove = game != null && game.injected() && !this.scared;
-      String word = this.asks() ? works ? "Signing in" : "Sign in" : works ? remove ? "Removing" : "Injecting" : remove ? "Remove" : "Inject";
+      String word = this.asks() ? works ? "Signing in" : "Sign in" : works ? remove ? "Removing" : "Injecting" : this.updating() ? "Updating" : remove ? "Remove" : "Inject";
       Rectangle2D bounds = this.action.createGlyphVector(button.getFontRenderContext(), word).getVisualBounds();
       double light = 0.38 + 0.62 * (works ? 1.0 : ready);
       button.setColor(works || ready < 0.5 ? ink(light) : tone(DARK, light));

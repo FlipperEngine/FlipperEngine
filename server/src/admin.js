@@ -29,7 +29,9 @@ export const ADMIN_PAGE = `<!doctype html>
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:15px 17px; margin-bottom:10px;
     display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
   .card.wait { border-color:#3a3012; background:linear-gradient(180deg,#17140b,#121210); }
+  .skin { width:40px; height:80px; flex:0 0 auto; image-rendering:pixelated; }
   .who { min-width:150px; }
+  .who .plays { font-size:14px; }
   .who .name { font-weight:600; font-size:16px; }
   .who .meta { font-size:12px; color:var(--quiet); margin-top:1px; }
   .dot { display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:6px; vertical-align:middle; }
@@ -156,6 +158,28 @@ function remote(u){
     + (open||inside ? '<div class="with"><input maxlength="6" placeholder="Config code" aria-label="Config code" autocomplete="off" spellcheck="false" value="'+esc(codes[u.name]||"")+'"><button class="ghost" data-act="config"'+off+'>Inject with it</button></div>' : "")+'</div>';
 }
 
+/** The player as he stands in the game, seen from the front. */
+function skinOf(m){ return m ? '<canvas class="skin" width="16" height="32" role="img" aria-label="Skin of '+esc(m.name)+'" data-skin="'+esc(m.skin||"")+'"'+(m.slim?' data-slim="1"':"")+'></canvas>' : ""; }
+function drawSkins(){
+  for(const c of document.querySelectorAll("canvas.skin")){
+    const g = c.getContext("2d"), arm = c.dataset.slim ? 3 : 4;
+    g.fillStyle = "#2a2a30"; for(const [x,y,w,h] of [[4,0,8,8],[0,8,16,12],[4,20,8,12]]) g.fillRect(x,y,w,h);
+    if(!c.dataset.skin) continue;
+    const img = new Image();
+    img.onload = ()=>{
+      const old = img.height < img.width, k = img.width/64;
+      const put = (sx,sy,w,h,x,y)=>g.drawImage(img,sx*k,sy*k,w*k,h*k,x,y,w,h);
+      const flip = (sx,sy,w,h,x,y)=>{ g.save(); g.translate(x*2+w,0); g.scale(-1,1); put(sx,sy,w,h,x,y); g.restore(); };
+      g.imageSmoothingEnabled = false; g.clearRect(0,0,16,32);
+      put(8,8,8,8,4,0); put(20,20,8,12,4,8); put(44,20,arm,12,4-arm,8); put(4,20,4,12,4,20);
+      if(old){ flip(44,20,arm,12,12,8); flip(4,20,4,12,8,20); }
+      else { put(36,52,arm,12,12,8); put(20,52,4,12,8,20); put(20,36,8,12,4,8); put(44,36,arm,12,4-arm,8); put(52,52,arm,12,12,8); put(4,36,4,12,4,20); put(4,52,4,12,8,20); }
+      put(40,8,8,8,4,0);
+    };
+    img.src = "https://textures.minecraft.net/texture/"+c.dataset.skin;
+  }
+}
+
 function row(u, now){
   const wait = u.state==="pending", live = u.state==="approved";
   const label = u.owner ? "Owner" : { pending:"Asked "+when(u.createdAt), blocked:"Blocked", expired:"Time ran out "+when(u.expiresAt),
@@ -164,7 +188,7 @@ function row(u, now){
   const act = u.owner ? btn("reset","Sign out everywhere","ghost")
     : wait ? timeBox(u)+btn("allow","Allow in")+btn("del","Refuse","danger")
     : timeBox(u)+btn("allow",live?"Set time":"Let in",live?"ghost":"")+(live?btn("block","Block","danger"):"")+btn("reset","Reset computer","ghost");
-  return '<div class="card'+(wait?" wait":"")+'" data-name="'+esc(u.name)+'"><div class="who"><div class="name"><span class="dot '+(wait?"wait":live?"ok":"bad")+'"></span>'+esc(u.name)+'</div>'
+  return '<div class="card'+(wait?" wait":"")+'" data-name="'+esc(u.name)+'">'+skinOf(u.minecraft)+'<div class="who"><div class="name"><span class="dot '+(wait?"wait":live?"ok":"bad")+'"></span>'+esc(u.name)+'</div>'+(u.minecraft?'<div class="plays">Plays as '+esc(u.minecraft.name)+'</div>':"")
     + '<div class="meta">'+label+', '+computers+(wait?"":", last played "+when(u.seen))+'</div></div><span class="sp"></span><div class="act">'+act+'</div>'+remote(u)+'</div>';
 }
 
@@ -177,7 +201,7 @@ async function load(force){
     members.map((u)=>row(u,data.now)).join("") || '<div class="empty">No members yet.</div>'];
   // While you are in the middle of typing a time, the list waits.
   if(force || !document.activeElement?.closest?.(".time, .with")) {
-    if(shown !== next.join()){ $("#waiting").innerHTML = next[0]; $("#members").innerHTML = next[1]; shown = next.join(); }
+    if(shown !== next.join()){ $("#waiting").innerHTML = next[0]; $("#members").innerHTML = next[1]; shown = next.join(); drawSkins(); }
   }
   $("#c-wait").textContent = waiting.length;
   $("#c-members").textContent = members.length;

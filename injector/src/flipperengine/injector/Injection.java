@@ -142,6 +142,7 @@ final class Injection {
          Path agent = shared.here().resolve("agent-" + id + ".jar");
          Path status = shared.here().resolve("status-" + id + ".txt");
          String options = "disinject|";
+         String pass = "";
          boolean whole = unpack("/agent.jar", agent);
          if (!remove) {
             Path client = shared.here().resolve("client-" + game.pid() + "-" + id + ".jar");
@@ -153,6 +154,7 @@ final class Injection {
             }
             Files.write(client, delivery.client());
             client.toFile().deleteOnExit();
+            pass = delivery.pass();
             relay(game.pid(), shared);
             options = "client:" + game.version() + ":" + shared.pathInGame(client) + "|" + discord() + "pass:" + delivery.pass() + "|" + (code.matches("[2-9A-Z]{6}") ? "config:" + code + "|" : "");
          }
@@ -174,6 +176,13 @@ final class Injection {
          String answer = Files.isRegularFile(status) ? Files.readString(status, StandardCharsets.UTF_8).trim() : "";
          if (answer.startsWith("OK")) {
             String[] part = answer.split("\\|", 3);
+            if (!remove && part.length > 1) {
+               String known = pass;
+               Thread tell = new Thread(() -> Account.playing(known, part[1]), "playing");
+               tell.setDaemon(true);
+               tell.start();
+            }
+
             return new Result(true, remove ? "It is out. Every module is off." : "", part.length < 2 ? "" : part[1], part.length < 3 ? "" : part[2]);
          }
 

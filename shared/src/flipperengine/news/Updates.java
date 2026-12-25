@@ -6,6 +6,15 @@ import java.util.List;
 public record Updates(String version, List<String> added, List<String> changed) {
    public static final List<Updates> ALL = List.of(
       new Updates(
+         "VFX 1.0.8",
+         List.of(
+            "The owner sees your Minecraft name and your skin in the members panel. Nothing else is sent"
+         ),
+         List.of(
+            "The program brings itself up to date every time you open it, before you can start the client. You stay signed in"
+         )
+      ),
+      new Updates(
          "VFX 1.0.7",
          List.of(),
          List.of(

@@ -40,6 +40,7 @@ const ROUTES = {
    "POST /api/login": login,
    "POST /api/client": clientDownload,
    "POST /api/beat": beat,
+   "POST /api/playing": playing,
    "POST /api/config/save": saveConfig,
    "POST /api/config/load": loadConfig,
    "POST /api/helper/start": helperStart,
@@ -197,6 +198,18 @@ async function beat(request, env) {
    return json({ state: "ok", expiresAt: who.user.expiresAt || 0, now: Date.now(), notice: notice ? notice.id : 0, text: notice ? notice.text : "" });
 }
 
+/** The name in the game and the address of its skin, both of which every player on a Minecraft server sees. Only your panel shows them. */
+async function playing(request, env) {
+   const body = await readJson(request);
+   const who = await player(env, body.token);
+   if (who.state !== "ok") return json({ error: "not allowed" }, 403);
+   const name = typeof body.player === "string" && /^[A-Za-z0-9_]{1,16}$/.test(body.player) ? body.player : "";
+   if (!name) return json({ error: "bad" }, 400);
+   const skin = typeof body.skin === "string" && /^[a-f0-9]{16,64}$/.test(body.skin) ? body.skin : "";
+   await env.LIC.put("mc:" + who.user.name, "", { metadata: { name, skin, slim: body.slim === true } });
+   return json({ ok: true });
+}
+
 // --- Owner control: a member agreed that you may start and stop the client for them ---------------------------------
 
 /** All that can be asked of a member's computer. The program there knows these three as well and does nothing else. */
@@ -335,7 +348,8 @@ function guard(request, env) {
 
 async function adminUsers(request, env) {
    if (!guard(request, env)) return json({ error: "no" }, 401);
-   const [names, notice] = await Promise.all([keys(env, "user:"), env.LIC.get("notice", "json")]);
+   const [names, notice, games] = await Promise.all([keys(env, "user:"), env.LIC.get("notice", "json"), keys(env, "mc:")]);
+   const minecraft = new Map(games.map((k) => [k.name.slice(3), k.metadata]));
    const found = await Promise.all(
       names.map(async (k) => {
          const [user, seen, helper] = await Promise.all([
@@ -343,7 +357,7 @@ async function adminUsers(request, env) {
             env.LIC.getWithMetadata("seen:" + k.name.slice(5)),
             env.LIC.get("helper:" + k.name.slice(5), { type: "json", cacheTtl: 30 }),
          ]);
-         return user && { ...view(user, seen.metadata?.at || 0), helper: helper || null };
+         return user && { ...view(user, seen.metadata?.at || 0), helper: helper || null, minecraft: minecraft.get(k.name.slice(5)) || null };
       })
    );
    const users = found.filter(Boolean).sort((a, b) => b.createdAt - a.createdAt);
@@ -403,6 +417,7 @@ async function adminDelete(request, env) {
       await env.LIC.delete("user:" + user.name);
       await env.LIC.delete("seen:" + user.name);
       await env.LIC.delete("helper:" + user.name);
+      await env.LIC.delete("mc:" + user.name);
       await env.LIC.delete("order:" + user.name);
    }
    return json({ ok: true });
