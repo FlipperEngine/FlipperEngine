@@ -1,0 +1,13 @@
+{
+  "name": "flipperengine-license",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build": "esbuild src/worker.js --bundle --format=esm --outfile=dist/_worker.js",
+    "dev": "npm run build && wrangler pages dev",
+    "deploy": "npm run build && wrangler pages deploy --branch main --commit-dirty=true"
+  },
+  "dependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

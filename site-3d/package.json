@@ -1,0 +1,7 @@
+{
+  "name": "flipperengine-site-3d",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "esbuild depth.js --bundle --minify --format=esm --legal-comments=inline --outfile=../site/depth.js" },
+  "dependencies": { "esbuild": "^0.25.0", "three": "0.170.0" }
+}

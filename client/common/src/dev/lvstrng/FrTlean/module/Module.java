@@ -1,0 +1,146 @@
+package dev.lvstrng.FrTlean.module;
+
+import dev.lvstrng.FrTlean.FrTlean;
+import dev.lvstrng.FrTlean.event.EventManager;
+import dev.lvstrng.FrTlean.module.setting.Setting;
+import dev.lvstrng.FrTlean.utils.ClientKeyGuard;
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import net.minecraft.class_310;
+
+public abstract class Module implements Serializable {
+   private final List<Setting<?>> settings = new ArrayList<>();
+   public final EventManager eventManager;
+   protected class_310 mc;
+   private CharSequence name;
+   private CharSequence description;
+   private boolean enabled;
+   private int key;
+   private Category category;
+   private boolean favorite;
+   public static int favoriteRevision;
+
+   public Module(CharSequence name, CharSequence description, int key, Category category) {
+      this.eventManager = FrTlean.INSTANCE.eventManager;
+      this.mc = class_310.method_1551();
+      this.name = name;
+      this.description = description;
+      this.enabled = false;
+      this.key = key;
+      this.category = category;
+      this.favorite = false;
+   }
+
+   public boolean isFavorite() {
+      return this.favorite;
+   }
+
+   public void setFavorite(boolean favorite) {
+      this.favorite = favorite;
+      favoriteRevision++;
+   }
+
+   public void toggleFavorite() {
+      this.favorite = !this.favorite;
+      favoriteRevision++;
+   }
+
+   public void toggle() {
+      if (ClientKeyGuard.isDisabled()) {
+         this.enabled = false;
+      } else {
+         this.enabled = !this.enabled;
+         if (this.enabled) {
+            this.onEnable();
+         } else {
+            this.onDisable();
+         }
+      }
+   }
+
+   public CharSequence getName() {
+      return this.name;
+   }
+
+   public boolean isEnabled() {
+      if (ClientKeyGuard.isDisabled()) {
+         this.enabled = false;
+         return false;
+      } else {
+         return this.enabled;
+      }
+   }
+
+   public CharSequence getDescription() {
+      return this.description;
+   }
+
+   public int getKey() {
+      return this.key;
+   }
+
+   public Category getCategory() {
+      return this.category;
+   }
+
+   public void setCategory(Category category) {
+      this.category = category;
+   }
+
+   public void setName(CharSequence name) {
+      this.name = name;
+   }
+
+   public void setDescription(CharSequence description) {
+      this.description = description;
+   }
+
+   public void setKey(int key) {
+      this.key = key;
+   }
+
+   public List<Setting<?>> getSettings() {
+      return this.settings;
+   }
+
+   public void onEnable() {
+   }
+
+   public void onDisable() {
+   }
+
+   /** Left Ctrl went down with Ctrl Stops All on: drop what is half done. No events come until it is up again. */
+   public void onHold() {
+   }
+
+   public void addSetting(Setting<?> setting) {
+      this.settings.add(setting);
+   }
+
+   public void addSettings(Setting<?>... settings) {
+      this.settings.addAll(Arrays.asList(settings));
+   }
+
+   public void setEnabled(boolean enabled) {
+      if (ClientKeyGuard.isDisabled()) {
+         this.enabled = false;
+      } else {
+         this.enabled = enabled;
+         if (enabled) {
+            this.onEnable();
+         } else {
+            this.onDisable();
+         }
+      }
+   }
+
+   public void setEnabledStatus(boolean enabled) {
+      if (ClientKeyGuard.isDisabled()) {
+         this.enabled = false;
+      } else {
+         this.enabled = enabled;
+      }
+   }
+}

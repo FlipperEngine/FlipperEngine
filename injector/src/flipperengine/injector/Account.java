@@ -1,0 +1,381 @@
+package flipperengine.injector;
+
+import java.io.File;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.util.UUID;
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+
+/**
+ * The subscription side of the injector.
+ *
+ * <p>A person makes an account and waits; once the owner lets them in, the server hands over the client itself, wrapped so the bytes are of no use on
+ * any other computer. The client is never part of the download — it arrives only after a login the owner has approved, and it is tied to one machine.
+ */
+final class Account {
+   /** Where the license server lives. Overridable for a local run with -Dflipperv2.license=http://127.0.0.1:8789 */
+   private static final String SERVER = System.getProperty("flipperv2.license", "https://flipperengine-license.pages.dev").replaceAll("/+$", "");
+
+   private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(12)).build();
+
+   /** The note the server gave this computer after the first sign-in. It takes the place of name and password; the password itself is never kept. */
+   private static final Object LOCK = new Object();
+
+   private Account() {
+   }
+
+   /** What the server said about a login attempt. state is one of: approved, pending, wrong_device, blocked, expired, bad, offline. */
+   record Status(String state, String token, long expiresAt) {
+      boolean approved() {
+         return "approved".equals(this.state);
+      }
+   }
+
+   /** A client for one game version with the pass the game asks the server with, or why there is none, in words for the person. */
+   record Delivery(byte[] client, String pass, String problem) {
+      private static Delivery none(String problem) {
+         return new Delivery(null, "", problem);
+      }
+   }
+
+   /** Who signed in on this computer before, or "" when nobody did. */
+   static String remembered() {
+      return note()[0];
+   }
+
+   private static Path noteFile() {
+      return configDir().resolve("session");
+   }
+
+   private static String[] note() {
+      synchronized (LOCK) {
+         try {
+            String[] lines = Files.readString(noteFile(), StandardCharsets.UTF_8).trim().split("\n");
+            if (lines.length == 2 && lines[0].matches("[a-zA-Z0-9_.-]{3,24}") && !lines[1].isBlank()) {
+               return new String[]{lines[0], lines[1].trim()};
+            }
+         } catch (Exception e) {
+            // Nobody signed in here yet.
+         }
+
+         return new String[]{"", ""};
+      }
+   }
+
+   private static void keep(String name, String session) {
+      synchronized (LOCK) {
+         try {
+            Path file = noteFile();
+            Files.createDirectories(file.getParent());
+            Path fresh = file.resolveSibling("session.new");
+            Files.deleteIfExists(fresh);
+            if (File.separatorChar == '/') {
+               // Readable for this user alone from the first moment. On Windows the folder already is.
+               Files.createFile(fresh, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+            }
+
+            Files.writeString(fresh, name + "\n" + session + "\n", StandardCharsets.UTF_8);
+            Files.move(fresh, file, StandardCopyOption.REPLACE_EXISTING);
+         } catch (Exception e) {
+            System.err.println("This sign-in could not be remembered: " + e);
+         }
+      }
+   }
+
+   static void signOut() {
+      synchronized (LOCK) {
+         try {
+            Files.deleteIfExists(noteFile());
+         } catch (Exception e) {
+            System.err.println("Could not sign out: " + e);
+         }
+      }
+   }
+
+   /** Asks the server for this account; a name it does not know yet becomes a new account that waits for the owner. */
+   static Status login(String username, String password) {
+      return ask(username, "{\"username\":" + quote(username) + ",\"password\":" + quote(password) + ",\"device\":" + quote(deviceId()) + "}");
+   }
+
+   /** The same without a password, on a computer somebody signed in on before. */
+   static Status resume() {
+      String[] note = note();
+      if (note[0].isEmpty()) {
+         return new Status("signed_out", "", 0L);
+      }
+
+      Status status = ask(note[0], "{\"session\":" + quote(note[1]) + ",\"device\":" + quote(deviceId()) + "}");
+      if ("signed_out".equals(status.state())) {
+         signOut();
+      }
+
+      return status;
+   }
+
+   private static Status ask(String username, String body) {
+      try {
+         HttpResponse<String> res = HTTP.send(
+            post("/api/login", HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)).build(),
+            HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)
+         );
+         String json = res.body();
+         String state = field(json, "status");
+         if (res.statusCode() != 200 || state.isEmpty()) {
+            return new Status("offline", "", 0L);
+         }
+
+         String session = field(json, "session");
+         if (!session.isEmpty() && !session.equals(note()[1])) {
+            keep(username, session);
+         }
+
+         return new Status(state, field(json, "token"), number(json, "expiresAt"));
+      } catch (Exception e) {
+         return new Status("offline", "", 0L);
+      }
+   }
+
+   /** The client for one game version, already unwrapped, ready to inject. Always the newest: the server is asked every time. */
+   static Delivery client(String version) {
+      Status status = resume();
+      if (!status.approved()) {
+         return Delivery.none(words(status.state()));
+      }
+
+      try {
+         String body = "{\"token\":" + quote(status.token()) + ",\"device\":" + quote(deviceId()) + ",\"version\":" + quote(version) + "}";
+         HttpResponse<byte[]> res = HTTP.send(
+            post("/api/client", HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)).build(),
+            HttpResponse.BodyHandlers.ofByteArray()
+         );
+         return switch (res.statusCode()) {
+            case 200 -> new Delivery(unwrap(res.body(), status.token()), res.headers().firstValue("x-game").orElse("").replaceAll("[^A-Za-z0-9._-]", ""), "");
+            case 404 -> Delivery.none("The client for Minecraft " + version + " is not on the server yet.");
+            case 403 -> Delivery.none("The server did not allow this download. Sign in again.");
+            default -> Delivery.none("The server has a problem. Try again in a minute.");
+         };
+      } catch (GeneralSecurityException e) {
+         return Delivery.none("The download arrived damaged. Try again.");
+      } catch (Exception e) {
+         return Delivery.none(words("offline"));
+      }
+   }
+
+   /** Tells the server that this person said yes to Owner control. @return its answer, or "" when it did not take it */
+   static String agree(Status status, String report) throws Exception {
+      return tell("/api/helper/start", "{\"agreed\":true,\"token\":" + quote(status.token()) + ",\"device\":" + quote(deviceId()) + ",\"report\":" + report + "}", 20);
+   }
+
+   /** Sends something to the server and gives back what it answered, whatever that is. */
+   static String tell(String path, String json, int seconds) throws Exception {
+      return HTTP.send(
+         post(path, HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8)).timeout(Duration.ofSeconds(seconds)).build(),
+         HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)
+      ).body();
+   }
+
+   /** A page of the server that needs no sign-in. */
+   static String get(String path) throws Exception {
+      HttpResponse<String> res = HTTP.send(
+         HttpRequest.newBuilder(URI.create(SERVER + path)).timeout(Duration.ofSeconds(30)).build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)
+      );
+      if (res.statusCode() != 200) {
+         throw new IOException("The server said " + res.statusCode());
+      }
+
+      return res.body();
+   }
+
+   static void download(String path, Path to) throws Exception {
+      HttpResponse<Path> res = HTTP.send(
+         HttpRequest.newBuilder(URI.create(SERVER + path)).timeout(Duration.ofMinutes(10)).build(), HttpResponse.BodyHandlers.ofFile(to)
+      );
+      if (res.statusCode() != 200) {
+         throw new IOException("The server said " + res.statusCode());
+      }
+   }
+
+   /** What a state means, for the person who reads it. */
+   static String words(String state) {
+      return switch (state) {
+         case "approved" -> "";
+         case "pending" -> "Your request reached the owner. The eye opens once you are approved.";
+         case "wrong_device" -> "This account belongs to another computer. Ask the owner to reset it.";
+         case "blocked" -> "Blocked by user. The owner closed this account.";
+         case "expired" -> "Your subscription has ended. Ask the owner for more time.";
+         case "signed_out" -> "Sign in again: the owner reset this account.";
+         case "bad" -> "Wrong password, or this name is already taken.";
+         default -> "No answer from the server. Check your internet and try again.";
+      };
+   }
+
+   // --- the wrap, the same one the server put on ---------------------------------
+
+   /** Undo the server's wrap: AES-GCM with a key made from the login pass, which both sides know. */
+   private static byte[] unwrap(byte[] sealed, String pass) throws Exception {
+      if (sealed == null || sealed.length <= 12 + 16) {
+         throw new IllegalStateException("too short");
+      }
+      byte[] key = digest(("FlipperEngine-session|" + pass).getBytes(StandardCharsets.UTF_8));
+      Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+      cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, sealed, 0, 12));
+      cipher.updateAAD(new byte[0]);
+      return cipher.doFinal(sealed, 12, sealed.length - 12);
+   }
+
+   // --- this one machine --------------------------------------------------------
+
+   /** A steady name for this computer, kept in the config folder. Resetting it (or the owner's reset) frees the account for a new machine. */
+   static String deviceId() {
+      try {
+         Path file = configDir().resolve("device");
+         if (Files.isRegularFile(file)) {
+            String kept = Files.readString(file, StandardCharsets.UTF_8).trim();
+            if (kept.matches("[a-f0-9]{16,128}")) {
+               return kept;
+            }
+         }
+         byte[] seed = new byte[32];
+         new SecureRandom().nextBytes(seed);
+         String id = hex(seed);
+         Files.createDirectories(file.getParent());
+         Files.writeString(file, id, StandardCharsets.UTF_8);
+         return id;
+      } catch (Exception e) {
+         // A fallback that is at least steady on one machine.
+         return hex(digest((System.getProperty("user.name", "") + "@" + System.getProperty("os.name", "") + "/" + UUID.nameUUIDFromBytes(
+            (System.getProperty("user.home", "") + System.getProperty("user.name", "")).getBytes(StandardCharsets.UTF_8)
+         )).getBytes(StandardCharsets.UTF_8)));
+      }
+   }
+
+   static Path configDir() {
+      String appdata = System.getenv("APPDATA");
+      if (appdata != null && !appdata.isBlank()) {
+         return Path.of(appdata, "FlipperEngine");
+      }
+      return Path.of(System.getProperty("user.home", "."), ".flipperengine");
+   }
+
+   // --- small helpers (no outside library) --------------------------------------
+
+   private static HttpRequest.Builder post(String path, HttpRequest.BodyPublisher body) {
+      return HttpRequest.newBuilder(URI.create(SERVER + path)).timeout(Duration.ofSeconds(30)).header("content-type", "application/json").POST(body);
+   }
+
+   static String sha256(byte[] in) {
+      return hex(digest(in));
+   }
+
+   private static byte[] digest(byte[] in) {
+      try {
+         return MessageDigest.getInstance("SHA-256").digest(in);
+      } catch (Exception e) {
+         throw new IllegalStateException(e);
+      }
+   }
+
+   private static String hex(byte[] b) {
+      StringBuilder s = new StringBuilder(b.length * 2);
+      for (byte x : b) {
+         s.append(Character.forDigit((x >> 4) & 0xF, 16)).append(Character.forDigit(x & 0xF, 16));
+      }
+      return s.toString();
+   }
+
+   static String quote(String s) {
+      StringBuilder out = new StringBuilder("\"");
+      for (int i = 0; i < s.length(); i++) {
+         char c = s.charAt(i);
+         switch (c) {
+            case '"' -> out.append("\\\"");
+            case '\\' -> out.append("\\\\");
+            case '\n' -> out.append("\\n");
+            case '\r' -> out.append("\\r");
+            case '\t' -> out.append("\\t");
+            default -> {
+               if (c < 0x20) {
+                  out.append(String.format("\\u%04x", (int)c));
+               } else {
+                  out.append(c);
+               }
+            }
+         }
+      }
+      return out.append('"').toString();
+   }
+
+   /** The text value of a top-level string field, or "" when it is missing. */
+   static String field(String json, String name) {
+      String key = "\"" + name + "\"";
+      int at = json.indexOf(key);
+      if (at < 0) {
+         return "";
+      }
+      int colon = json.indexOf(':', at + key.length());
+      if (colon < 0) {
+         return "";
+      }
+      int i = colon + 1;
+      while (i < json.length() && Character.isWhitespace(json.charAt(i))) {
+         i++;
+      }
+      if (i >= json.length() || json.charAt(i) != '"') {
+         return "";
+      }
+      StringBuilder out = new StringBuilder();
+      for (i++; i < json.length(); i++) {
+         char c = json.charAt(i);
+         if (c == '\\' && i + 1 < json.length()) {
+            char n = json.charAt(++i);
+            out.append(switch (n) {
+               case 'n' -> '\n';
+               case 'r' -> '\r';
+               case 't' -> '\t';
+               default -> n;
+            });
+         } else if (c == '"') {
+            break;
+         } else {
+            out.append(c);
+         }
+      }
+      return out.toString();
+   }
+
+   static long number(String json, String name) {
+      String key = "\"" + name + "\"";
+      int at = json.indexOf(key);
+      if (at < 0) {
+         return 0L;
+      }
+      int colon = json.indexOf(':', at + key.length());
+      int i = colon + 1;
+      while (i < json.length() && Character.isWhitespace(json.charAt(i))) {
+         i++;
+      }
+      int start = i;
+      while (i < json.length() && (Character.isDigit(json.charAt(i)) || json.charAt(i) == '-')) {
+         i++;
+      }
+      try {
+         return start == i ? 0L : Long.parseLong(json.substring(start, i));
+      } catch (NumberFormatException e) {
+         return 0L;
+      }
+   }
+}

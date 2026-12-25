@@ -1,0 +1,1053 @@
+package dev.lvstrng.FrTlean.module.modules.sword;
+
+import flipperv2.rt.Mc;
+import dev.lvstrng.FrTlean.FrTlean;
+import dev.lvstrng.FrTlean.event.events.ButtonListener;
+import dev.lvstrng.FrTlean.event.events.GameRenderListener;
+import dev.lvstrng.FrTlean.event.events.MouseMoveListener;
+import dev.lvstrng.FrTlean.event.events.TickListener;
+import dev.lvstrng.FrTlean.module.Category;
+import dev.lvstrng.FrTlean.module.Module;
+import dev.lvstrng.FrTlean.module.setting.BooleanSetting;
+import dev.lvstrng.FrTlean.module.setting.MinMaxSetting;
+import dev.lvstrng.FrTlean.module.setting.ModeSetting;
+import dev.lvstrng.FrTlean.module.setting.NumberSetting;
+import dev.lvstrng.FrTlean.module.setting.Setting;
+import dev.lvstrng.FrTlean.utils.EncryptedString;
+import dev.lvstrng.FrTlean.utils.Human;
+import dev.lvstrng.FrTlean.utils.Press;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.class_1657;
+import net.minecraft.class_1799;
+import net.minecraft.class_243;
+import net.minecraft.class_304;
+import net.minecraft.class_315;
+import net.minecraft.class_3532;
+import net.minecraft.class_3966;
+import net.minecraft.class_746;
+import org.lwjgl.glfw.GLFW;
+
+public final class SwordBot extends Module implements TickListener, GameRenderListener, MouseMoveListener, ButtonListener {
+   private final NumberSetting range = new NumberSetting(EncryptedString.of("Range"), 3.0, 200.0, 8.0, 0.5)
+      .setDescription(EncryptedString.of("Looks for players this many blocks around you"));
+   private final BooleanSetting seeOnly = new BooleanSetting(EncryptedString.of("See Only"), true)
+      .setDescription(EncryptedString.of("Only picks players you can see (not behind walls)"));
+   private final NumberSetting waitDistance = new NumberSetting(EncryptedString.of("Wait Distance"), 2.5, 4.5, 2.75, 0.05)
+      .setDescription(EncryptedString.of("Where it waits while the sword charges: just outside their reach"));
+   private final MinMaxSetting charge = new MinMaxSetting(EncryptedString.of("Hit Charge"), 0.91, 1.0, 0.01, 0.91, 0.94)
+      .setDescription(EncryptedString.of("Hits once the attack bar is this full. A new random value for every hit"));
+   private final MinMaxSetting reaction = new MinMaxSetting(EncryptedString.of("Reaction"), 0.0, 300.0, 5.0, 15.0, 40.0)
+      .setDescription(EncryptedString.of("Delay in ms when they first come under the crosshair"));
+   private final ModeSetting<SwordBot.Crits> crits = new ModeSetting<>(EncryptedString.of("Crits"), SwordBot.Crits.Smart, SwordBot.Crits.class);
+   private final ModeSetting<SwordBot.Tap> tap = new ModeSetting<>(EncryptedString.of("After Hit"), SwordBot.Tap.Mixed, SwordBot.Tap.class);
+   private final BooleanSetting uppercuts = new BooleanSetting(EncryptedString.of("Uppercuts"), true)
+      .setDescription(EncryptedString.of("Sprint jumps at them and hits while going up, or on the way down with sprint"));
+   private final BooleanSetting strafe = new BooleanSetting(EncryptedString.of("Strafe"), true)
+      .setDescription(EncryptedString.of("Strafes around them: circles one way while comboing, random sides otherwise"));
+   private final NumberSetting jumpReset = new NumberSetting(EncryptedString.of("Jump Reset"), 0.0, 100.0, 90.0, 1.0)
+      .setDescription(EncryptedString.of("Chance to jump as their hit lands, to take less knockback"));
+   private final ModeSetting<SwordBot.AimAt> aimAt = new ModeSetting<>(EncryptedString.of("Aim At"), SwordBot.AimAt.Head, SwordBot.AimAt.class);
+   private final MinMaxSetting aimSpeed = new MinMaxSetting(EncryptedString.of("Aim Speed"), 1.0, 15.0, 0.1, 11.0, 14.0)
+      .setDescription(EncryptedString.of("How fast the crosshair follows them. A new random value every moment"));
+   private final BooleanSetting autoSword = new BooleanSetting(EncryptedString.of("Auto Sword"), true)
+      .setDescription(EncryptedString.of("Switches to the sword in your hotbar when it finds a target"));
+   private final BooleanSetting stopOnInput = new BooleanSetting(EncryptedString.of("Stop On Input"), true)
+      .setDescription(EncryptedString.of("Turns off when you swipe the mouse or press W, A, S, D or jump"));
+   private final NumberSetting stopHealth = new NumberSetting(EncryptedString.of("Stop At Health"), 0.0, 20.0, 0.0, 1.0)
+      .setDescription(EncryptedString.of("Turns off when your health is this low (2 = one heart). 0 = never"));
+   private static final float CRIT_CHARGE = 0.91F;
+   private class_1657 target;
+   private long lostSince;
+   private SwordBot.Move plan;
+   private long planAt;
+   private double needCharge;
+   private boolean jumped;
+   private boolean jumpNow;
+   private long missAt;
+   private boolean retreating;
+   private long retreatAt;
+   private boolean spacingBack;
+   private long strafeSwitchAt;
+   private int theyJumpReset;
+   private boolean resetCounted;
+   private final long[] histAt = new long[96];
+   private final double[] histX = new double[96];
+   private final double[] histY = new double[96];
+   private final double[] histZ = new double[96];
+   private int histN;
+   private int histHead;
+   private long lagMs = 60L;
+   private long lagNext;
+   private boolean slipping;
+   private float smoothYaw;
+   private float smoothPitch;
+   private long slipUntil;
+   private long slipNext;
+   private boolean sHold;
+   private int sideTicks;
+   private int sideDir;
+   private long reactUntil;
+   private long lastOnTarget;
+   private int waitTicks;
+   private int ourStreak;
+   private int theirStreak;
+   private long ourHitAt;
+   private long gotHitAt;
+   private boolean critOnUs;
+   private int prevHurt;
+   private SwordBot.Move lastMove;
+   private int tapTicks;
+   private boolean sTap;
+   private int noKbTicks;
+   private int strafeDir;
+   private long strafeUntil;
+   private boolean jumpRolled;
+   private int jumpAt;
+   private boolean held;
+   private long swordAt;
+   private long graceUntil;
+   private boolean screenWasOpen;
+   private double mouseX = Double.NaN;
+   private double mouseY = Double.NaN;
+   private double mouseMoved;
+   private long mouseAt;
+   private final List<Module> pausedModules = new ArrayList<>();
+   private long lastNanos;
+   private float velYaw;
+   private float velPitch;
+   private float engage;
+   private float speed;
+   private float speedTarget;
+   private long speedNext;
+   private float driftX;
+   private float driftY;
+   private float driftZ;
+   private float driftTX;
+   private float driftTY;
+   private float driftTZ;
+   private long driftNext;
+
+   public SwordBot() {
+      super(
+         EncryptedString.of("Sword Bot"),
+         EncryptedString.of("Fights with a sword on its own. Set a key under Keybind to turn it on and off"),
+         -1,
+         Category.SWORD
+      );
+      this.crits.setDescription(EncryptedString.of("Smart: picks crits from the fight (sprint hit then crit, punish crits). Always or Never"));
+      this.tap.setDescription(EncryptedString.of("After a hit: W Tap (let go of W) or S Tap (step back), or Mixed (S tap when close)"));
+      this.aimAt.setDescription(EncryptedString.of("Keeps the crosshair on their head or on their chest"));
+      this.addSettings(
+         new Setting[]{
+            this.range,
+            this.seeOnly,
+            this.waitDistance,
+            this.charge,
+            this.reaction,
+            this.crits,
+            this.tap,
+            this.uppercuts,
+            this.strafe,
+            this.jumpReset,
+            this.aimAt,
+            this.aimSpeed,
+            this.autoSword,
+            this.stopOnInput,
+            this.stopHealth
+         }
+      );
+   }
+
+   @Override
+   public void onEnable() {
+      this.target = null;
+      this.held = false;
+      this.waitTicks = 0;
+      this.tapTicks = 0;
+      this.noKbTicks = 0;
+      this.strafeDir = 0;
+      this.strafeUntil = 0L;
+      this.jumpRolled = false;
+      this.lastOnTarget = 0L;
+      this.reactUntil = 0L;
+      this.ourStreak = 0;
+      this.theirStreak = 0;
+      this.prevHurt = 0;
+      this.retreating = false;
+      this.missAt = 0L;
+      this.spacingBack = false;
+      this.theyJumpReset = 0;
+      this.histN = 0;
+      this.lastMove = null;
+      this.engage = 0.0F;
+      this.velYaw = 0.0F;
+      this.velPitch = 0.0F;
+      this.lastNanos = 0L;
+      this.speed = this.aimSpeed.getRandomValueFloat();
+      this.speedTarget = this.speed;
+      this.mouseX = Double.NaN;
+      this.mouseMoved = 0.0;
+      this.graceUntil = System.currentTimeMillis() + 500L;
+      this.screenWasOpen = this.mc.field_1755 != null;
+      this.clearPlan();
+      this.pauseOthers();
+      this.eventManager.add(TickListener.class, this);
+      this.eventManager.add(GameRenderListener.class, this);
+      this.eventManager.add(MouseMoveListener.class, this);
+      this.eventManager.add(ButtonListener.class, this);
+      super.onEnable();
+   }
+
+   @Override
+   public void onDisable() {
+      this.eventManager.remove(TickListener.class, this);
+      this.eventManager.remove(GameRenderListener.class, this);
+      this.eventManager.remove(MouseMoveListener.class, this);
+      this.eventManager.remove(ButtonListener.class, this);
+      this.releaseKeys();
+      this.target = null;
+      this.resumeOthers();
+      super.onDisable();
+   }
+
+   private void pauseOthers() {
+      if (FrTlean.INSTANCE != null) {
+         Class[] var1 = new Class[]{SwordAimAssist.class, SwordTriggerBot.class, SwordAutoWTap.class, SwordAutoJumpReset.class};
+
+         for (Class var5 : var1) {
+            Module var6 = FrTlean.INSTANCE.getModuleManager().getModule(var5);
+            if (var6 != null && var6.isEnabled()) {
+               var6.setEnabled(false);
+               if (!this.pausedModules.contains(var6)) {
+                  this.pausedModules.add(var6);
+               }
+            }
+         }
+      }
+   }
+
+   private void resumeOthers() {
+      if (!StackWalker.getInstance().walk(var0 -> var0.anyMatch(var0x -> var0x.getClassName().endsWith(".SelfDestruct")))) {
+         for (Module var2 : this.pausedModules) {
+            if (!var2.isEnabled()) {
+               var2.setEnabled(true);
+            }
+         }
+
+         this.pausedModules.clear();
+      }
+   }
+
+   private void clearPlan() {
+      this.plan = null;
+      this.jumped = false;
+      this.sHold = false;
+      this.sideTicks = 0;
+      this.needCharge = this.charge.getRandomValue();
+   }
+
+   private boolean comboing(long var1) {
+      return this.ourStreak >= 1 && this.theirStreak == 0 && var1 - this.ourHitAt < 1500L;
+   }
+
+   private boolean comboed(long var1) {
+      return this.theirStreak >= 1 && var1 - this.gotHitAt < 1500L;
+   }
+
+   private boolean critsAllowed() {
+      return !this.crits.isMode(SwordBot.Crits.Never);
+   }
+
+   private static float ticksTo(class_746 var0, float var1) {
+      return Math.max(0.0F, (var1 - var0.method_7261(0.5F)) * var0.method_7279());
+   }
+
+   private static double awaySpeed(class_746 var0, class_1657 var1) {
+      class_243 var2 = motion(var1);
+      double var3 = var1.method_23317() - var0.method_23317();
+      double var5 = var1.method_23321() - var0.method_23321();
+      double var7 = Math.max(1.0E-4, Math.sqrt(var3 * var3 + var5 * var5));
+      return (var2.field_1352 * var3 + var2.field_1350 * var5) / var7;
+   }
+
+   private static class_243 motion(class_1657 var0) {
+      return var0.method_30950(1.0F).method_1020(var0.method_30950(0.0F));
+   }
+
+   private SwordBot.Move choose(class_746 var1, class_1657 var2, double var3, long var5) {
+      boolean var7 = var1.method_24828();
+      boolean var8 = this.crits.isMode(SwordBot.Crits.Always);
+      if (this.comboed(var5)) {
+         if (var7 || !this.critsAllowed() || !(ticksTo(var1, 0.91F) <= 8.0F) || !(this.target.method_6032() <= 4.0F) && !Human.chance(0.2)) {
+            return var5 - this.gotHitAt < 300L && this.critOnUs && var3 < 3.6 ? SwordBot.Move.DEFLECT : SwordBot.Move.HIT_SELECT;
+         } else {
+            return SwordBot.Move.PCRIT;
+         }
+      } else if (var8) {
+         return SwordBot.Move.CRIT;
+      } else if (this.comboing(var5)) {
+         if (this.critsAllowed() && var2.method_6032() <= 3.0F) {
+            return SwordBot.Move.CRIT;
+         } else if ((this.lastMove == SwordBot.Move.CRIT || this.lastMove == SwordBot.Move.PCRIT)
+            && !var2.method_24828()
+            && var3 < 3.2
+            && this.critsAllowed()
+            && Human.chance(0.1)) {
+            return SwordBot.Move.CRIT;
+         } else {
+            if (this.uppercuts.getValue()) {
+               boolean var12 = awaySpeed(var1, var2) > 0.05 && var3 >= 2.8 && var3 <= 4.6;
+               boolean var13 = this.theyJumpReset >= 2;
+               boolean var11 = var3 >= 3.0 && var3 <= 3.8 && this.lastMove != SwordBot.Move.UPPERCUT;
+               if (var12 && Human.chance(0.8) || var13 && Human.chance(0.4) || var11 && Human.chance(0.25)) {
+                  return SwordBot.Move.UPPERCUT;
+               }
+            }
+
+            return SwordBot.Move.SPRINT;
+         }
+      } else if (this.uppercuts.getValue() && var3 >= 3.0 && var3 <= 5.0 && awaySpeed(var1, var2) > 0.05 && Human.chance(0.7)) {
+         return SwordBot.Move.UPPERCUT;
+      } else {
+         if (this.uppercuts.getValue() && var3 >= 3.2 && var3 <= 5.0) {
+            boolean var9 = var5 - this.ourHitAt < 4000L || var5 - this.gotHitAt < 4000L;
+            double var10 = Human.uniform(0.0, 1.0);
+            if (var10 < (var9 ? 0.1 : 0.05)) {
+               return SwordBot.Move.UPPERCUT;
+            }
+
+            if (var10 < (var9 ? 0.15 : 0.08)) {
+               return SwordBot.Move.FALL_SPRINT;
+            }
+         }
+
+         return this.critsAllowed() && var3 < 3.0 && var2.method_6032() <= 3.0F ? SwordBot.Move.CRIT : SwordBot.Move.SPRINT;
+      }
+   }
+
+   @Override
+   public void onTick() {
+      class_746 var1 = this.mc.field_1724;
+      if (var1 == null || this.mc.field_1687 == null || var1.method_29504()) {
+         this.idle();
+      } else if (this.mc.field_1755 != null) {
+         this.screenWasOpen = true;
+         this.idle();
+      } else {
+         if (this.screenWasOpen) {
+            this.screenWasOpen = false;
+            this.graceUntil = System.currentTimeMillis() + 500L;
+            this.mouseX = Double.NaN;
+         }
+
+         if (this.stopHealth.getValue() > 0.0 && var1.method_6032() <= this.stopHealth.getValue()) {
+            this.setEnabled(false);
+         } else {
+            this.target = this.pickTarget(var1);
+            if (this.target == null) {
+               this.idle();
+            } else {
+               long var2 = System.currentTimeMillis();
+               int var4 = var1.field_6235;
+               if (var4 > this.prevHurt) {
+                  this.theirStreak++;
+                  this.ourStreak = 0;
+                  this.gotHitAt = var2;
+                  this.critOnUs = !this.target.method_24828() && motion(this.target).field_1351 < 0.0;
+                  if (this.strafe.getValue()) {
+                     this.strafeDir = this.strafeDir == 0 ? (Human.chance(0.5) ? -1 : 1) : -this.strafeDir;
+                     this.strafeUntil = var2 + (long)Human.uniform(450.0, 900.0);
+                     this.strafeSwitchAt = var2;
+                  }
+
+                  if (this.plan != null && (!this.jumped || var1.method_24828())) {
+                     this.clearPlan();
+                  }
+               }
+
+               this.prevHurt = var4;
+               if (!this.resetCounted && var2 - this.ourHitAt < 200L && !this.target.method_24828() && motion(this.target).field_1351 > 0.2) {
+                  this.resetCounted = true;
+                  this.theyJumpReset++;
+               }
+
+               double var5 = var1.method_5739(this.target);
+               if (this.target.field_6252 && this.target.field_6279 == 0 && var5 > 3.1 && var5 < 4.6) {
+                  this.missAt = var2;
+               }
+
+               float var7 = var1.method_6032();
+               if (this.retreating || (!(var7 <= 5.0F) || !(var7 < this.target.method_6032() - 6.0F) || !this.comboed(var2)) && this.theirStreak < 6) {
+                  if (this.retreating && (var5 > 4.8 && var1.method_7261(0.5F) >= 0.95F && var1.field_6235 == 0 || var2 - this.retreatAt > 2500L)) {
+                     this.retreating = false;
+                     this.theirStreak = 0;
+                     this.clearPlan();
+                  }
+               } else {
+                  this.retreating = true;
+                  this.retreatAt = var2;
+               }
+
+               if (this.autoSword.getValue()) {
+                  this.holdSword(var1);
+               }
+
+               if (this.waitTicks > 0) {
+                  this.waitTicks--;
+               }
+
+               double var8 = var1.method_5739(this.target);
+               if (this.plan == null || !this.jumped && var2 - this.planAt > 1600L) {
+                  this.plan = this.choose(var1, this.target, var8, var2);
+                  this.planAt = var2;
+                  this.jumped = false;
+                  this.sHold = (this.plan == SwordBot.Move.CRIT || this.plan == SwordBot.Move.PCRIT) && Human.chance(0.25);
+                  if (this.plan == SwordBot.Move.SIDESWEEP) {
+                     this.sideTicks = 3 + (int)Human.uniform(0.0, 2.99);
+                     this.sideDir = Human.chance(0.5) ? -1 : 1;
+                  }
+               }
+
+               this.move(var1, var8, var2);
+               this.attack(var1, var8, var2);
+            }
+         }
+      }
+   }
+
+   private void idle() {
+      this.target = null;
+      this.tapTicks = 0;
+      this.noKbTicks = 0;
+      this.releaseKeys();
+   }
+
+   private class_1657 pickTarget(class_746 var1) {
+      double var2 = this.range.getValue();
+      long var4 = System.currentTimeMillis();
+      if (this.target != null && this.valid(var1, this.target, var2 + 2.0)) {
+         if (!this.seeOnly.getValue() || var1.method_6057(this.target)) {
+            this.lostSince = 0L;
+            return this.target;
+         }
+
+         if (this.lostSince == 0L) {
+            this.lostSince = var4;
+         }
+
+         if (var4 - this.lostSince < 1500L) {
+            return this.target;
+         }
+      }
+
+      this.lostSince = 0L;
+      class_1657 var6 = null;
+      double var7 = Double.MAX_VALUE;
+      class_243 var9 = var1.method_33571();
+
+      for (class_1657 var11 : this.mc.field_1687.method_18456()) {
+         if (this.valid(var1, var11, var2) && (!this.seeOnly.getValue() || var1.method_6057(var11))) {
+            class_243 var12 = Mc.pos(var11).method_1031(0.0, var11.method_17682() * 0.6, 0.0);
+            float[] var13 = rotationTo(var9, var12);
+            double var14 = Math.abs(class_3532.method_15393(var13[0] - var1.method_36454())) + Math.abs(var13[1] - var1.method_36455());
+            double var16 = var1.method_5739(var11) + var14 / 90.0;
+            if (var16 < var7) {
+               var7 = var16;
+               var6 = var11;
+            }
+         }
+      }
+
+      if (var6 != this.target) {
+         this.clearPlan();
+         this.lastOnTarget = 0L;
+         this.ourStreak = 0;
+         this.theirStreak = 0;
+         this.lastMove = null;
+      }
+
+      return var6;
+   }
+
+   private boolean valid(class_746 var1, class_1657 var2, double var3) {
+      if (var2 != null && var2 != var1 && var2.method_5805() && !var2.method_29504() && !var2.method_7325()) {
+         return FrTlean.INSTANCE != null && FrTlean.INSTANCE.getFriendManager().isFriend(var2) ? false : var1.method_5739(var2) <= var3;
+      } else {
+         return false;
+      }
+   }
+
+   private void holdSword(class_746 var1) {
+      if (!Mc.isSword((var1.method_6047().method_7909()))) {
+         long var2 = System.currentTimeMillis();
+         if (var2 >= this.swordAt) {
+            for (int var4 = 0; var4 < 9; var4++) {
+               class_1799 var5 = var1.method_31548().method_5438(var4);
+               if (Mc.isSword(var5.method_7909())) {
+                  Press.hotbar(var4);
+                  this.swordAt = var2 + Human.spreadMs(200.0, 0.25);
+                  return;
+               }
+            }
+         }
+      }
+   }
+
+   private boolean critPlan() {
+      return this.plan == SwordBot.Move.CRIT || this.plan == SwordBot.Move.PCRIT;
+   }
+
+   private void move(class_746 var1, double var2, long var4) {
+      class_315 var6 = this.mc.field_1690;
+      float var7 = var1.method_7261(0.5F);
+      boolean var8 = var1.method_24828();
+      double var9 = var1.method_18798().field_1351;
+      boolean var11 = false;
+      boolean var12 = false;
+      boolean var13 = false;
+      boolean var14 = true;
+      int var15 = 0;
+      boolean var16 = this.critPlan() && !var8 && var9 < 0.25;
+      boolean var17 = this.comboed(var4) && this.theirStreak >= 4 && var7 < 0.45F && !this.critPlan();
+      if (this.tapTicks > 0) {
+         this.tapTicks--;
+         var12 = this.sTap;
+         var14 = false;
+      } else if (this.noKbTicks > 0) {
+         this.noKbTicks--;
+         var11 = true;
+         var14 = false;
+      } else if (var17 || this.retreating) {
+         var12 = true;
+         var14 = false;
+      } else if (!this.critPlan() && this.critThreat(var1, var2) && var7 < 0.91F) {
+         var12 = true;
+         var14 = false;
+      } else if (this.plan != SwordBot.Move.CRIT && this.plan != SwordBot.Move.PCRIT) {
+         if (this.plan == SwordBot.Move.UPPERCUT) {
+            var11 = true;
+            if (var8 && !this.jumped && var2 <= 3.9 && var2 >= 2.5 && ticksTo(var1, 0.91F) <= 1.5F) {
+               var13 = true;
+            }
+         } else if (this.plan == SwordBot.Move.FALL_SPRINT) {
+            var11 = true;
+            if (var8 && !this.jumped && var2 <= 5.0 && var2 >= 3.0 && ticksTo(var1, 0.91F) <= 7.0F) {
+               var13 = true;
+            }
+         } else if (this.plan == SwordBot.Move.SIDESWEEP) {
+            if (this.sideTicks > 0) {
+               this.sideTicks--;
+               var15 = this.sideDir;
+               var11 = var2 > 1.8;
+            }
+
+            var14 = false;
+         } else if (this.plan == SwordBot.Move.DEFLECT) {
+            var11 = var2 > 2.8;
+            var12 = var2 < 1.4;
+         } else if (this.plan == SwordBot.Move.HIT_SELECT) {
+            var11 = var2 > 3.0;
+            var12 = var2 < 1.8;
+         } else if (var2 > 4.4) {
+            var11 = true;
+         } else if (var2 < 1.2) {
+            var12 = true;
+         } else if (var4 - this.missAt < 350L) {
+            var11 = true;
+         } else if (this.comboing(var4) && var2 > 2.6) {
+            boolean var22 = var7 >= this.needCharge - 0.22F;
+            if (var22) {
+               this.spacingBack = false;
+               var11 = var2 > 2.75;
+            } else {
+               if (var2 < 2.7) {
+                  this.spacingBack = true;
+               } else if (var2 > 3.0) {
+                  this.spacingBack = false;
+               }
+
+               var12 = this.spacingBack;
+               var11 = !var12 && var2 > 3.3;
+            }
+         } else if (var7 < 0.15F) {
+            double var18 = this.comboing(var4) ? 2.8 : this.waitDistance.getValue();
+            if (var2 < var18 - 0.55) {
+               this.spacingBack = true;
+            } else if (var2 > var18 - 0.1) {
+               this.spacingBack = false;
+            }
+
+            var12 = this.spacingBack;
+            var11 = !var12 && var2 > var18 + 0.25;
+         } else {
+            this.spacingBack = false;
+            var11 = true;
+         }
+      } else if (!var8) {
+         var11 = var2 > 1.6;
+         var14 = false;
+         if (this.sHold && var9 < -0.25 && var2 < 2.4) {
+            var11 = false;
+            var12 = true;
+         }
+      } else {
+         var11 = var2 > 2.4;
+         var12 = var2 < 1.3;
+         if (!this.jumped && ticksTo(var1, 0.91F) <= 5.0F && var2 <= 3.4 && var2 >= 1.2) {
+            var13 = true;
+         }
+      }
+
+      if (var15 == 0 && this.strafe.getValue() && var2 < 5.0) {
+         boolean var23 = this.comboing(var4) || var17;
+         if (var4 >= this.strafeUntil || var23 && this.strafeDir == 0) {
+            double var19 = Human.uniform(0.0, 1.0);
+            int var21 = this.strafeDir;
+            this.strafeDir = var23 ? (this.strafeDir == 0 ? (var19 < 0.5 ? -1 : 1) : this.strafeDir) : (var19 < 0.12 ? 0 : (var19 < 0.56 ? -1 : 1));
+            this.strafeUntil = var4 + (long)(var23 ? Human.uniform(1200.0, 2400.0) : Human.uniform(500.0, 1300.0));
+            if (var23 && Human.chance(0.3)) {
+               this.strafeDir = -this.strafeDir;
+            }
+
+            if (this.strafeDir != var21) {
+               this.strafeSwitchAt = var4;
+            }
+         }
+
+         var15 = this.strafeDir;
+      }
+
+      if (var1.field_6235 == 0) {
+         this.jumpRolled = false;
+      } else if (!this.jumpRolled) {
+         this.jumpRolled = true;
+         double var24 = this.jumpReset.getValue() / 100.0;
+         if (this.theirStreak >= 2) {
+            var24 = Math.min(1.0, var24 + 0.1);
+         } else {
+            var24 *= 0.5;
+         }
+
+         this.jumpAt = Human.chance(var24) ? (Human.chance(0.8) ? 9 : 8) : -1;
+      }
+
+      if (var8 && var1.field_6235 > 0 && var1.field_6235 == this.jumpAt) {
+         var13 = true;
+      }
+
+      if (var8 && var11 && var1.field_5976) {
+         var13 = true;
+      }
+
+      if (this.target.field_6252
+         && this.target.field_6279 == 0
+         && var2 < 4.0
+         && this.strafe.getValue()
+         && var4 - this.strafeSwitchAt > 300L
+         && Human.chance(0.6)) {
+         this.strafeSwitchAt = var4;
+         this.strafeDir = this.strafeDir == 0 ? (Human.chance(0.5) ? -1 : 1) : -this.strafeDir;
+         this.strafeUntil = var4 + (long)Human.uniform(400.0, 900.0);
+         if (var15 != 0) {
+            var15 = this.strafeDir;
+         }
+      }
+
+      if (var8 && var11 && !var12 && var2 > 6.0 && var1.method_5624() && Math.hypot(motion(this.target).field_1352, motion(this.target).field_1350) > 0.15) {
+         var13 = true;
+      }
+
+      this.jumpNow = var13 && var8;
+      if (var13) {
+         this.jumped = true;
+      }
+
+      this.held = true;
+      var6.field_1894.method_23481(var11);
+      var6.field_1881.method_23481(var12);
+      var6.field_1913.method_23481(var15 < 0);
+      var6.field_1849.method_23481(var15 > 0);
+      var6.field_1903.method_23481(var13);
+      if ((var16 || this.plan == SwordBot.Move.SIDESWEEP && this.sideTicks <= 0) && var1.method_5624()) {
+         var1.method_5728(false);
+      } else if (var14 && var11 && !var12 && !var16 && !var1.method_5624() && !var1.method_6115() && var1.method_7344().method_7586() > 6 && !var1.field_5976) {
+         var1.method_5728(true);
+      }
+   }
+
+   private void attack(class_746 var1, double var2, long var4) {
+      if (this.waitTicks <= 0 && !var1.method_6115() && Mc.isSword(var1.method_6047().method_7909())) {
+         boolean var6 = this.mc.field_1765 instanceof class_3966 var7 && var7.method_17782() == this.target;
+         if (var6) {
+            if (var4 - this.lastOnTarget > 300L) {
+               this.reactUntil = var4 + Human.reactionMs(this.reaction.getMinValue(), (this.reaction.getMinValue() + this.reaction.getMaxValue()) / 2.0 + 1.0);
+            }
+
+            this.lastOnTarget = var4;
+            if (var4 >= this.reactUntil) {
+               float var15 = var1.method_7261(0.5F);
+               boolean var16 = var1.method_24828();
+               double var9 = var1.method_18798().field_1351;
+               boolean var11 = !var16 && var9 < 0.0;
+               boolean var12 = var11 && var1.field_6017 > 0.0F && !var1.method_5624() && var15 >= 0.91F;
+               boolean var13 = var15 >= this.needCharge;
+               SwordBot.Move var14 = this.plan == null ? SwordBot.Move.SPRINT : this.plan;
+               if (!this.jumpNow
+                  || var14 != SwordBot.Move.CRIT && var14 != SwordBot.Move.PCRIT && var14 != SwordBot.Move.UPPERCUT && var14 != SwordBot.Move.FALL_SPRINT) {
+                  if (var16 && this.critThreat(var1, var2) && var15 >= 0.91F && var14 != SwordBot.Move.CRIT && var14 != SwordBot.Move.PCRIT) {
+                     this.hit(var1, SwordBot.Move.DEFLECT);
+                  } else {
+                     switch (var14) {
+                        case CRIT:
+                        case PCRIT:
+                           if (!var16) {
+                              if (var12) {
+                                 this.hit(var1, var14);
+                              } else if (var11 && var1.field_6017 > 0.6F && var13 && var2 < 2.6 && this.target.field_6252) {
+                                 this.hit(var1, SwordBot.Move.SPRINT);
+                              }
+
+                              return;
+                           }
+
+                           if (var13 && (this.jumped || var4 - this.planAt > 250L)) {
+                              this.hit(var1, SwordBot.Move.SPRINT);
+                           }
+                           break;
+                        case UPPERCUT:
+                           if (!var16 && var15 >= 0.91F) {
+                              this.hit(var1, var14);
+                           } else if (var16 && var13 && (this.jumped || var4 - this.planAt > 250L)) {
+                              this.hit(var1, SwordBot.Move.SPRINT);
+                           }
+                           break;
+                        case FALL_SPRINT:
+                           if (var11 && var15 >= 0.91F) {
+                              this.hit(var1, var14);
+                           } else if (var16 && var13 && (this.jumped || var4 - this.planAt > 250L)) {
+                              this.hit(var1, SwordBot.Move.SPRINT);
+                           }
+                           break;
+                        case HIT_SELECT:
+                           if (var13 && (var4 - this.gotHitAt < 250L || var4 - this.planAt > 40L)) {
+                              this.hit(var1, var14);
+                           }
+                           break;
+                        case DEFLECT:
+                           if (var13 && (this.target.method_24828() || var4 - this.planAt > 200L)) {
+                              this.hit(var1, var14);
+                           }
+                           break;
+                        case SIDESWEEP:
+                           if (var13 && (this.sideTicks <= 0 && var16 && !var1.method_5624() || var4 - this.planAt > 350L)) {
+                              this.hit(var1, var14);
+                           }
+                           break;
+                        default:
+                           if (var12) {
+                              this.hit(var1, SwordBot.Move.CRIT);
+                           } else if (var13) {
+                              this.hit(var1, var14);
+                           }
+                     }
+                  }
+               }
+            }
+         }
+      }
+   }
+
+   private boolean critThreat(class_746 var1, double var2) {
+      class_1657 var4 = this.target;
+      if (var4 != null && !var4.method_24828() && !(var2 > 4.2) && var4.field_6235 <= 0) {
+         class_243 var5 = motion(var4);
+         double var6 = var1.method_23317() - var4.method_23317();
+         double var8 = var1.method_23321() - var4.method_23321();
+         return var5.field_1352 * var6 + var5.field_1350 * var8 > -0.02;
+      } else {
+         return false;
+      }
+   }
+
+   private void hit(class_746 var1, SwordBot.Move var2) {
+      Press.key(this.mc.field_1690.field_1886);
+      long var3 = System.currentTimeMillis();
+      this.waitTicks = 1 + Human.slipTicks(0.08);
+      this.ourStreak++;
+      this.theirStreak = 0;
+      this.ourHitAt = var3;
+      this.lastMove = var2;
+      this.resetCounted = false;
+      if (var2 == SwordBot.Move.UPPERCUT) {
+         this.theyJumpReset = 0;
+      }
+
+      if (var2 == SwordBot.Move.CRIT || var2 == SwordBot.Move.PCRIT) {
+         this.noKbTicks = 3 + (int)Human.uniform(0.0, 2.99);
+      } else if (var1.method_24828() && var2 != SwordBot.Move.SIDESWEEP) {
+         double var5 = var1.method_5739(this.target);
+         this.sTap = this.tap.isMode(SwordBot.Tap.STap) || this.tap.isMode(SwordBot.Tap.Mixed) && this.comboBreaking(var1, var5);
+         this.mc.field_1690.field_1894.method_23481(false);
+         this.mc.field_1690.field_1881.method_23481(this.sTap);
+         this.tapTicks = this.sTap ? (var5 < 2.0 ? 2 : 1) + (Human.chance(0.35) ? 1 : 0) : (int)Human.uniform(0.0, 1.99);
+      }
+
+      this.clearPlan();
+   }
+
+   private boolean comboBreaking(class_746 var1, double var2) {
+      class_1657 var4 = this.target;
+      if (var2 <= 2.5 || System.currentTimeMillis() - this.gotHitAt < 400L) {
+         return true;
+      } else if (var2 > 2.95) {
+         return false;
+      } else {
+         double var5 = Math.toDegrees(Math.atan2(var1.method_23321() - var4.method_23321(), var1.method_23317() - var4.method_23317())) - 90.0;
+         float var7 = Math.abs(class_3532.method_15393((float)var5 - var4.method_36454()));
+         return var7 < 35.0F && awaySpeed(var1, var4) < -0.08;
+      }
+   }
+
+   private void releaseKeys() {
+      if (this.held && this.mc.field_1690 != null) {
+         class_315 var1 = this.mc.field_1690;
+
+         for (class_304 var5 : new class_304[]{var1.field_1894, var1.field_1881, var1.field_1913, var1.field_1849, var1.field_1903}) {
+            var5.method_23481(this.physical(var5));
+         }
+
+         this.held = false;
+      }
+   }
+
+   private boolean physical(class_304 var1) {
+      int var2 = Press.keyCode(var1);
+      if (var2 < 0) {
+         return false;
+      } else {
+         long var3 = this.mc.method_22683().method_4490();
+         return var2 <= 7 ? GLFW.glfwGetMouseButton(var3, var2) == 1 : GLFW.glfwGetKey(var3, var2) == 1;
+      }
+   }
+
+   @Override
+   public void onMouseMove(MouseMoveListener.MouseMoveEvent var1) {
+      long var2 = System.currentTimeMillis();
+      if (this.stopOnInput.getValue() && this.target != null && this.mc.field_1755 == null && var2 >= this.graceUntil && !Double.isNaN(this.mouseX)) {
+         if (var2 - this.mouseAt > 250L) {
+            this.mouseMoved = 0.0;
+         }
+
+         this.mouseAt = var2;
+         this.mouseMoved = this.mouseMoved + (Math.abs(var1.x - this.mouseX) + Math.abs(var1.y - this.mouseY));
+         this.mouseX = var1.x;
+         this.mouseY = var1.y;
+         if (this.mouseMoved > 60.0) {
+            this.setEnabled(false);
+         }
+      } else {
+         this.mouseX = var1.x;
+         this.mouseY = var1.y;
+         this.mouseMoved = 0.0;
+      }
+   }
+
+   @Override
+   public void onButtonPress(ButtonListener.ButtonEvent var1) {
+      if (this.stopOnInput.getValue()
+         && this.target != null
+         && !Press.synthetic
+         && var1.action == 1
+         && var1.button != this.getKey()
+         && this.mc.field_1755 == null) {
+         class_315 var2 = this.mc.field_1690;
+
+         for (class_304 var6 : new class_304[]{var2.field_1894, var2.field_1881, var2.field_1913, var2.field_1849, var2.field_1903}) {
+            if (Press.keyCode(var6) == var1.button) {
+               this.setEnabled(false);
+               return;
+            }
+         }
+      }
+   }
+
+   @Override
+   public void onGameRender(GameRenderListener.GameRenderEvent var1) {
+      float var2 = this.frameDelta();
+      class_746 var3 = this.mc.field_1724;
+      class_1657 var4 = this.target;
+      if (var3 != null && var4 != null && this.mc.field_1755 == null) {
+         long var5 = System.currentTimeMillis();
+         if (var5 >= this.speedNext) {
+            this.speedTarget = this.aimSpeed.getRandomValueFloat();
+            this.speedNext = var5 + (long)Human.uniform(250.0, 600.0);
+         }
+
+         this.speed = approach(this.speed, this.speedTarget, var2, 4.0F);
+         this.driftAim(var2, var5);
+         float var7 = var1.delta;
+         class_243 var8 = var3.method_30950(var7).method_1031(0.0, var3.method_33571().field_1351 - var3.method_23318(), 0.0);
+         class_243 var9 = var4.method_30950(var7);
+         class_243 var10 = this.delayed(var9, var5);
+         if (var5 >= this.slipNext) {
+            this.slipUntil = var5 + (long)Human.uniform(30.0, 60.0);
+            this.slipNext = var5 + (long)Human.uniform(6000.0, 10000.0);
+         }
+
+         this.slipping = false;
+         class_243 var11;
+         if (this.slipping) {
+            var11 = var10;
+         } else {
+            class_243 var12 = motion(var4);
+            var11 = var9.method_1031(var12.field_1352 * 1.1, 0.0, var12.field_1350 * 1.1);
+         }
+
+         class_243 var21 = this.aimPoint(var3, var4, var8, var11);
+         float[] var13 = rotationTo(var8, var21);
+         this.engage = approach(this.engage, 1.0F, var2, 7.0F);
+         float var14 = class_3532.method_15393(var13[0] - var3.method_36454());
+         float var15 = var13[1] - var3.method_36455();
+         this.velYaw = this.axis(this.velYaw, var14, var2);
+         this.velPitch = this.axis(this.velPitch, var15, var2);
+         float var16 = clampTo(this.velYaw * var2, var14);
+         float var17 = clampTo(this.velPitch * var2, var15);
+         float var18 = 1.0F - (float)Math.exp(-40.0F * var2);
+         this.smoothYaw = this.smoothYaw + (var16 - this.smoothYaw) * var18;
+         this.smoothPitch = this.smoothPitch + (var17 - this.smoothPitch) * var18;
+         float var19 = Math.abs(this.smoothYaw) < 1.0E-4F ? 0.0F : this.smoothYaw;
+         float var20 = Math.abs(this.smoothPitch) < 1.0E-4F ? 0.0F : this.smoothPitch;
+         if (var19 != 0.0F) {
+            var3.method_36456(var3.method_36454() + var19);
+         }
+
+         if (var20 != 0.0F) {
+            var3.method_36457(class_3532.method_15363(var3.method_36455() + var20, -90.0F, 90.0F));
+         }
+      } else {
+         this.engage = approach(this.engage, 0.0F, var2, 9.0F);
+         this.velYaw = approach(this.velYaw, 0.0F, var2, 14.0F);
+         this.velPitch = approach(this.velPitch, 0.0F, var2, 14.0F);
+         this.smoothYaw = 0.0F;
+         this.smoothPitch = 0.0F;
+      }
+   }
+
+   private class_243 aimPoint(class_746 var1, class_1657 var2, class_243 var3, class_243 var4) {
+      double var5 = var2.method_17682() / 1.8;
+      double var7 = var2.method_17681() / 2.0 - 0.12;
+      double var9 = (this.aimAt.isMode(SwordBot.AimAt.Head) ? 1.25 : 1.0) * var5 + this.driftY * var5;
+      var9 = clamp(var9, 0.35 * var5, 1.62 * var5);
+      return new class_243(var4.field_1352 + clamp(this.driftX, -var7, var7), var4.field_1351 + var9, var4.field_1350 + clamp(this.driftZ, -var7, var7));
+   }
+
+   private class_243 delayed(class_243 var1, long var2) {
+      if (var2 >= this.lagNext) {
+         this.lagMs = (long)Human.uniform(45.0, 75.0);
+         this.lagNext = var2 + (long)Human.uniform(600.0, 1500.0);
+      }
+
+      int var4 = this.histAt.length;
+      this.histHead = (this.histHead + 1) % var4;
+      this.histAt[this.histHead] = var2;
+      this.histX[this.histHead] = var1.field_1352;
+      this.histY[this.histHead] = var1.field_1351;
+      this.histZ[this.histHead] = var1.field_1350;
+      this.histN = Math.min(var4, this.histN + 1);
+      long var5 = var2 - this.lagMs;
+
+      for (int var7 = 0; var7 < this.histN; var7++) {
+         int var8 = (this.histHead - var7 + var4) % var4;
+         if (this.histAt[var8] <= var5) {
+            return new class_243(this.histX[var8], this.histY[var8], this.histZ[var8]);
+         }
+      }
+
+      int var9 = (this.histHead - this.histN + 1 + var4) % var4;
+      return new class_243(this.histX[var9], this.histY[var9], this.histZ[var9]);
+   }
+
+   private static float[] rotationTo(class_243 var0, class_243 var1) {
+      double var2 = var1.field_1352 - var0.field_1352;
+      double var4 = var1.field_1351 - var0.field_1351;
+      double var6 = var1.field_1350 - var0.field_1350;
+      double var8 = Math.sqrt(var2 * var2 + var6 * var6);
+      float var10 = (float)(Math.toDegrees(Math.atan2(var6, var2)) - 90.0);
+      float var11 = (float)(-Math.toDegrees(Math.atan2(var4, var8)));
+      return new float[]{class_3532.method_15393(var10), class_3532.method_15363(var11, -90.0F, 90.0F)};
+   }
+
+   private static double clamp(double var0, double var2, double var4) {
+      return var0 < var2 ? var2 : (var0 > var4 ? var4 : var0);
+   }
+
+   private void driftAim(float var1, long var2) {
+      if (var2 >= this.driftNext) {
+         this.driftTX = (float)Human.uniform(-0.17, 0.17);
+         this.driftTY = (float)Human.uniform(-0.6, 0.4);
+         this.driftTZ = (float)Human.uniform(-0.17, 0.17);
+         this.driftNext = var2 + (long)Human.uniform(350.0, 750.0);
+      }
+
+      float var4 = 1.0F - (float)Math.exp(-3.0F * var1);
+      this.driftX = this.driftX + (this.driftTX - this.driftX) * var4;
+      this.driftY = this.driftY + (this.driftTY - this.driftY) * var4;
+      this.driftZ = this.driftZ + (this.driftTZ - this.driftZ) * var4;
+   }
+
+   private float frameDelta() {
+      long var1 = System.nanoTime();
+      float var3 = this.lastNanos == 0L ? 0.0F : (float)(var1 - this.lastNanos) / 1.0E9F;
+      this.lastNanos = var1;
+      return Math.max(0.0F, Math.min(0.05F, var3));
+   }
+
+   private float axis(float var1, float var2, float var3) {
+      float var4 = this.speed * (this.slipping ? 1.2F : 2.4F) * this.engage;
+      float var5 = var2 * var4;
+      float var6 = (110.0F + 75.0F * this.speed) * this.engage;
+      var5 = Math.max(-var6, Math.min(var6, var5));
+      return approach(var1, var5, var3, this.slipping ? 10.0F : 17.0F);
+   }
+
+   private static float approach(float var0, float var1, float var2, float var3) {
+      return var0 + (var1 - var0) * (1.0F - (float)Math.exp(-var3 * var2));
+   }
+
+   private static float clampTo(float var0, float var1) {
+      if (var1 != 0.0F && Math.signum(var0) == Math.signum(var1)) {
+         return Math.abs(var0) > Math.abs(var1) ? var1 : var0;
+      } else {
+         return Math.signum(var0) == Math.signum(var1) ? 0.0F : var0 * 0.5F;
+      }
+   }
+
+   public static enum AimAt {
+      Head,
+      Chest;
+   }
+
+   public static enum Crits {
+      Smart,
+      Always,
+      Never;
+   }
+
+   public static enum Move {
+      SPRINT,
+      CRIT,
+      PCRIT,
+      UPPERCUT,
+      FALL_SPRINT,
+      HIT_SELECT,
+      DEFLECT,
+      SIDESWEEP;
+   }
+
+   public static enum Tap {
+      Mixed,
+      WTap,
+      STap;
+   }
+}

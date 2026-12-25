@@ -1,0 +1,1742 @@
+package dev.lvstrng.FrTlean.gui;
+
+import dev.lvstrng.FrTlean.FrTlean;
+import dev.lvstrng.FrTlean.cosmetics.Stage;
+import dev.lvstrng.FrTlean.module.Category;
+import dev.lvstrng.FrTlean.module.Module;
+import dev.lvstrng.FrTlean.module.modules.client.AnimationPreview;
+import dev.lvstrng.FrTlean.module.modules.client.ClickGUI;
+import dev.lvstrng.FrTlean.module.modules.client.MenuPreview;
+import dev.lvstrng.FrTlean.module.modules.misc.PanicKey;
+import dev.lvstrng.FrTlean.module.modules.vfx.Light;
+import dev.lvstrng.FrTlean.module.setting.ActionSetting;
+import dev.lvstrng.FrTlean.module.setting.BooleanSetting;
+import dev.lvstrng.FrTlean.module.setting.KeybindSetting;
+import dev.lvstrng.FrTlean.module.setting.MinMaxSetting;
+import dev.lvstrng.FrTlean.module.setting.ModeSetting;
+import dev.lvstrng.FrTlean.module.setting.NumberSetting;
+import dev.lvstrng.FrTlean.module.setting.Setting;
+import dev.lvstrng.FrTlean.module.setting.StringSetting;
+import dev.lvstrng.FrTlean.utils.KeyUtils;
+import dev.lvstrng.FrTlean.utils.RenderUtils;
+import flipperengine.eye.EyeMotion;
+import flipperengine.news.Updates;
+import flipperv2.rt.BaseScreen;
+import flipperv2.rt.Draw;
+import java.awt.Color;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import net.minecraft.class_2561;
+import net.minecraft.class_332;
+import net.minecraft.class_4587;
+import org.joml.Matrix4f;
+
+/**
+ * The menu. The sections circle the eye on a ring that turns; opening one stretches the ring into the row of sections at the top, with the eye beside it
+ * and the section's modules below. A module's card turns solid while it is on, and its settings open on the right.
+ */
+public final class ClickGui extends BaseScreen {
+   private static final float WIDTH = 1160.0F;
+   private static final float HEIGHT = 736.0F;
+   private static final float MIDDLE = WIDTH / 2.0F;
+   /** The ring around the eye. */
+   private static final float RING_Y = 286.0F;
+   private static final float RING_WIDE = 500.0F;
+   private static final float RING_TALL = 150.0F;
+   private static final float TILT = 0.15F;
+   /** The row of sections the ring turns into. */
+   private static final float ROW_X = 232.0F;
+   private static final float ROW_STEP = 88.0F;
+   private static final float ROW_Y = 42.0F;
+   private static final float EYE_X = 88.0F;
+   private static final float EYE_Y = 46.0F;
+   private static final float INDEX_TOP = 170.0F;
+   private static final float INDEX_BOTTOM = HEIGHT - 44.0F;
+   private static final float CARD = 74.0F;
+   private static final float GAP = 10.0F;
+   private static final float ROW = CARD + GAP;
+   private static final float WIDE = (WIDTH - 2.0F * GAP) / 3.0F;
+   private static final float SEARCH = 212.0F;
+   private static final float NEWS = 116.0F;
+   private static final float NEWS_X = 210.0F;
+   private static final float PANE_WIDTH = 336.0F;
+   private static final float PANE = WIDTH - PANE_WIDTH - 22.0F;
+   private static final float PANE_TOP = 112.0F;
+   private static final float STAGE = 214.0F;
+   private static final String SEARCH_HINT = "Type to search";
+   private static final Section[] SECTIONS = {
+      new Section("Combat", "Crystals, anchors and totems", Category.COMBAT),
+      new Section("Misc", "Small helpers that work on their own", Category.MISC),
+      new Section("Render", "See the players others miss", Category.RENDER),
+      new Section("VFX", "Light, crystals and everything that shines", Category.VFX),
+      new Section("Client", "The menu, its looks and your friends", Category.CLIENT),
+      new Section("Sword", "Aim and timing for close fights", Category.SWORD),
+      new Section("Kill Effects", "What the world does when someone falls", Category.KILL_EFFECTS),
+      new Section("Starred", "Modules you marked with the middle button", Category.CEFOURED)
+   };
+   private static final int SWITCH_FRAMES = 12;
+   private static final Picture SWITCH = new Picture("gui/switch.png");
+   private static final Picture ANGRY_SWITCH = new Picture("gui/switch-angry.png");
+   private static final Picture CHROME_SWITCH = new Picture("gui/switch-chrome.png");
+   private static final Picture DOT = new Picture("gui/dot.png");
+   private static final Picture GLOW = new Picture("gui/halo.png");
+   private static final Picture LINE = new Picture("gui/line.png");
+   private static final Picture ORB = new Picture("gui/orb.png");
+   private static final Picture ORB_ON = new Picture("gui/orb-on.png");
+   private static final Picture CARD_ON = new Picture("gui/card-on.png");
+   private static final String TURN_HINT = "Scroll or drag to turn      Enter to open      Type to search";
+   private static final Picture ICONS = new Picture("gui/sections.png");
+   private static final int ICON_COUNT = 9;
+   private static final int SEARCH_ICON = 8;
+   public static int logoIndex = 0;
+
+   private record Section(String name, String about, Category category) {
+   }
+
+   private enum Kind {
+      SECTION, MODULE, SETTING, SLIDER, CHOICE, SEARCH, CLOSE, HOME, NEWS, STAGE
+   }
+
+   private record Hit(float x, float y, float w, float h, Kind kind, Object target, int index) {
+      boolean contains(double px, double py) {
+         return px >= this.x && px < this.x + this.w && py >= this.y && py < this.y + this.h;
+      }
+   }
+
+   /** A value on a spring that never swings past its goal, so it can be sent elsewhere at any moment. */
+   private static final class Spring {
+      private double at;
+      private double speed;
+
+      float to(double goal, double pull, double delta) {
+         if (still()) {
+            this.at = goal;
+            this.speed = 0.0;
+         } else {
+            double away = this.at - goal;
+            double rest = Math.exp(-pull * delta);
+            double part = (this.speed + pull * away) * delta;
+            this.at = goal + (away + part) * rest;
+            this.speed = (this.speed - pull * part) * rest;
+         }
+
+         return (float)this.at;
+      }
+   }
+
+   private final EyeMotion eye = new EyeMotion();
+   private final Hanger hanger = new Hanger();
+   private final Map<MenuStyle, PictureRoom> rooms = PictureRoom.all();
+   private final Stage stage = new Stage();
+   private boolean turningStage;
+   private double stagedAt;
+   private final StarRoom stars = new StarRoom();
+   /** 0 while the ring is open, 1 when a section is. */
+   private final Spring depth = new Spring();
+   private boolean inside;
+   /** The list of updates is open in place of a section. */
+   private boolean news;
+   /** The search was begun on the ring and goes back there when it is emptied. */
+   private boolean passing;
+   private final Spring turn = new Spring();
+   /** Which section should be in front; it keeps counting past the last one so that the ring never turns the long way round. */
+   private double facing;
+   private boolean turning;
+   private double grabbedAt;
+   private double grabbedFacing;
+   private final Map<Object, Float> anim = new HashMap<>();
+   private final List<Hit> hits = new ArrayList<>();
+   private int section;
+   private long switchedAt;
+   /** The module the keyboard is on. */
+   private Module selected;
+   /** The module whose settings are open, and the one still shown while they close. */
+   private Module opened;
+   private Module shown;
+   private Module hovered;
+      private float[] tipAt;
+   private List<String> tipLines;
+   private String titled;
+   private long titledAt;
+   private String search = "";
+   private boolean searching;
+   private double scroll;
+   private double scrollTarget;
+   private double paneScroll;
+   private double paneScrollTarget;
+   private Setting<?> dragging;
+   private boolean draggingMax;
+   private KeybindSetting listening;
+   /** When a key was bound; its letter follows right after and is not meant for the search. */
+   private long boundAt;
+   private Module listeningOwner;
+   private StringSetting editing;
+   private boolean keyboard;
+   private long openedAt;
+   private long lastFrame;
+   private float delta = 0.016F;
+   private float k = 1.0F;
+   private float width;
+   private float height;
+   /** Where the glass starts on the screen. */
+   private float left;
+   private float top;
+   private double mx;
+   private double my;
+   private MenuStyle style = MenuStyle.CHROME_EYE;
+   private MenuStyle paintedStyle;
+   private long styledAt;
+
+   public ClickGui() {
+      super(class_2561.method_43473());
+   }
+
+   // Colours and motion
+
+   private static Color fade(Color color, float alpha) {
+      return new Color(color.getRed(), color.getGreen(), color.getBlue(), Math.round(255.0F * Math.max(0.0F, Math.min(1.0F, alpha))));
+   }
+
+   private static Color mix(Color a, Color b, float t) {
+      return new Color(
+         Math.round(a.getRed() + (b.getRed() - a.getRed()) * t),
+         Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
+         Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * t)
+      );
+   }
+
+   private static boolean still() {
+      return ClickGUI.animationMode.isMode(ClickGUI.AnimationMode.Off);
+   }
+
+   private static float easeOut(double t) {
+      if (still()) {
+         return 1.0F;
+      }
+
+      double rest = 1.0 - Math.max(0.0, Math.min(1.0, t));
+      return (float)(1.0 - rest * rest * rest * rest);
+   }
+
+   private static float since(long moment, double millis) {
+      return easeOut((System.currentTimeMillis() - moment) / millis);
+   }
+
+   /** Moves a remembered value towards its target; a value seen for the first time is there at once. */
+   private float glide(Object key, float target, float speed) {
+      float at = this.anim.getOrDefault(key, target);
+      at = still() || Math.abs(target - at) < 0.003F ? target : at + (target - at) * (1.0F - (float)Math.exp(-speed * this.delta));
+      this.anim.put(key, at);
+      return at;
+   }
+
+   // Shapes
+
+   private static Matrix4f matrix(class_332 context) {
+      return Draw.pose(context).method_23760().method_23761();
+   }
+
+   public static void rect(class_332 context, Color color, float x, float y, float w, float h, float radius) {
+      if (w > 0.0F && h > 0.0F && color.getAlpha() > 0) {
+         radius = Math.min(radius, Math.min(w, h) / 2.0F);
+         if (radius < 0.5F) {
+            Draw.fan(matrix(context), new float[]{x, y, x, y + h, x + w, y + h, x + w, y}, 4, color);
+         } else {
+            RenderUtils.renderRoundedQuad(Draw.pose(context), color, x, y, x + w, y + h, radius, Math.max(5.0, radius));
+         }
+      }
+   }
+
+   private static void dot(class_332 context, Color color, float x, float y, float radius) {
+      DOT.draw(context, x - radius, y - radius, radius * 2.0F, radius * 2.0F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, color.getRGB());
+   }
+
+   /** A line through points with a width that can taper towards its ends. */
+   static void stroke(class_332 context, Color color, float[] xy, int count, float middle, float ends) {
+      float[] strip = new float[count * 4];
+
+      for (int i = 0; i < count; i++) {
+         int before = Math.max(0, i - 1) * 2;
+         int after = Math.min(count - 1, i + 1) * 2;
+         float dx = xy[after] - xy[before];
+         float dy = xy[after + 1] - xy[before + 1];
+         float length = Math.max(1.0E-4F, (float)Math.sqrt(dx * dx + dy * dy));
+         float half = (ends + (middle - ends) * (float)Math.sin(Math.PI * i / (count - 1))) / 2.0F;
+         strip[i * 4] = xy[i * 2] + dy / length * half;
+         strip[i * 4 + 1] = xy[i * 2 + 1] - dx / length * half;
+         strip[i * 4 + 2] = xy[i * 2] - dy / length * half;
+         strip[i * 4 + 3] = xy[i * 2 + 1] + dx / length * half;
+      }
+
+      Draw.strip(matrix(context), strip, count * 2, color);
+   }
+
+   /** The switch: an eye that opens, shut it is a line of lashes; a flower that opens; or an ordinary one. */
+   private void eyeSwitch(class_332 context, float x, float y, float w, float open, Color ink, float alpha) {
+      if (this.style.flowers()) {
+         this.room().bud(context, x + w / 2.0F, y, w * (this.style == MenuStyle.WHITE_LILY ? 1.25F : 1.05F), open, alpha);
+         return;
+      }
+
+      if (this.style.plain()) {
+         open = Math.max(0.0F, Math.min(1.0F, open));
+         float h = w * 0.58F;
+         float in = h * 0.12F;
+         // The knob is always the opposite of the colour the switch has when it is on.
+         Color knob = ink.getGreen() > 127 ? new Color(0x0D0D0F) : Color.WHITE;
+         rect(context, fade(mix(mix(this.style.paper, this.style.ink, 0.30F), ink, open), alpha), x, y - h / 2.0F, w, h, h / 2.0F);
+         dot(context, fade(mix(this.style.paper, knob, open), alpha), x + h / 2.0F + (w - h) * open, y, h / 2.0F - in);
+         return;
+      }
+
+      Picture picture = switch (this.style) {
+         case ANGRY_EYE -> ANGRY_SWITCH;
+         case WHITE_EYE -> SWITCH;
+         default -> CHROME_SWITCH;
+      };
+      float at = Math.max(0.0F, Math.min(1.0F, open)) * (SWITCH_FRAMES - 1);
+      int frame = Math.round(at);
+      picture.draw(context, x, y - w / 2.0F, w, w, (float)frame / SWITCH_FRAMES, 0.0F, (frame + 1.0F) / SWITCH_FRAMES, 1.0F, 0.0F, fade(ink, alpha).getRGB());
+   }
+
+   private static void text(class_332 context, UiFont font, CharSequence text, float x, float y, float size, Color color) {
+      font.draw(context, text, x, y, size, color.getRGB());
+   }
+
+   private static String fit(UiFont font, CharSequence text, float size, float space) {
+      String whole = text.toString();
+      if (font.width(whole, size) <= space) {
+         return whole;
+      }
+
+      while (whole.length() > 1 && font.width(whole + "…", size) > space) {
+         whole = whole.substring(0, whole.length() - 1);
+      }
+
+      return whole.stripTrailing() + "…";
+   }
+
+   private static List<String> wrap(UiFont font, String text, float size, float space) {
+      List<String> lines = new ArrayList<>();
+      String line = "";
+
+      for (String word : text.split(" ")) {
+         String longer = line.isEmpty() ? word : line + " " + word;
+         if (!line.isEmpty() && font.width(longer, size) > space) {
+            lines.add(line);
+            line = word;
+         } else {
+            line = longer;
+         }
+      }
+
+      lines.add(line);
+      return lines;
+   }
+
+   private void scissor(float x, float y, float w, float h) {
+      Draw.scissor(Math.round((x + this.left) * this.k), Math.round((y + this.top) * this.k), Math.round(w * this.k), Math.round(h * this.k));
+   }
+
+   private void toDesign(double x, double y) {
+      double scale = FrTlean.mc.method_22683().method_4495();
+      this.mx = x * scale / this.k - this.left;
+      this.my = y * scale / this.k - this.top;
+   }
+
+   // What is on the page
+
+   private List<Module> modules() {
+      List<Module> result = new ArrayList<>();
+      String wanted = this.search.trim().toLowerCase(Locale.ROOT);
+      Category category = SECTIONS[this.section].category();
+
+      for (Module module : FrTlean.INSTANCE.getModuleManager().getModules()) {
+         boolean fits = wanted.isEmpty()
+            ? (category == Category.CEFOURED ? module.isFavorite() : module.getCategory() == category)
+            : module.getName().toString().toLowerCase(Locale.ROOT).contains(wanted);
+         if (fits) {
+            result.add(module);
+         }
+      }
+
+      if (!wanted.isEmpty()) {
+         // Names that begin with what was typed come first.
+         result.sort(Comparator.comparing(module -> !module.getName().toString().toLowerCase(Locale.ROOT).startsWith(wanted)));
+      }
+
+      return result;
+   }
+
+   private void show(int wanted) {
+      this.face(wanted);
+      this.passing = false;
+      if (!this.inside || wanted != this.section || !this.search.isEmpty() || this.news) {
+         this.inside = true;
+         this.news = false;
+         this.section = wanted;
+         this.switchedAt = this.keyboard ? 0L : System.currentTimeMillis();
+         this.search = "";
+         this.searching = false;
+         this.scroll = 0.0;
+         this.scrollTarget = 0.0;
+         this.selected = null;
+         if (this.opened != null) {
+            this.openSettings(this.opened);
+         }
+      }
+   }
+
+   /** Back to the ring. */
+   private void home() {
+      this.inside = false;
+      this.news = false;
+      this.passing = false;
+      this.search = "";
+      this.searching = false;
+      this.selected = null;
+      if (this.opened != null) {
+         this.openSettings(this.opened);
+      }
+   }
+
+   private void openNews() {
+      this.inside = true;
+      this.news = true;
+      this.switchedAt = System.currentTimeMillis();
+      this.scroll = 0.0;
+      this.scrollTarget = 0.0;
+      this.selected = null;
+   }
+
+   /** Turns the ring to a section the short way round. */
+   private void face(int wanted) {
+      double away = wanted - this.facing;
+      this.facing += away - SECTIONS.length * Math.rint(away / SECTIONS.length);
+   }
+
+   private void turnBy(int steps) {
+      this.facing = Math.rint(this.facing) + steps;
+      this.section = Math.floorMod((int)this.facing, SECTIONS.length);
+   }
+
+   private void openSettings(Module module) {
+      this.opened = this.opened == module ? null : module;
+      if (this.opened != null) {
+         this.shown = this.opened;
+         this.paneScroll = 0.0;
+         this.paneScrollTarget = 0.0;
+      }
+
+      this.editing = null;
+      this.stopListening();
+   }
+
+   private void stopListening() {
+      if (this.listening != null) {
+         this.listening.setListening(false);
+         this.listening = null;
+         this.listeningOwner = null;
+      }
+   }
+
+   public void method_25420(class_332 context, int mouseX, int mouseY, float tick) {
+   }
+
+   public void method_25394(class_332 context, int mouseX, int mouseY, float tick) {
+      if (FrTlean.mc.field_1755 != this) {
+         return;
+      }
+
+      if (PanicKey.hidden) {
+         FrTlean.mc.method_1507(null);
+         return;
+      }
+
+      if (FrTlean.INSTANCE.previousScreen != null && !ClickGUI.background.getValue()) {
+         FrTlean.INSTANCE.previousScreen.method_25394(context, 0, 0, tick);
+      }
+
+      long now = System.nanoTime();
+      this.delta = this.lastFrame == 0L ? 0.016F : Math.min(0.05F, (now - this.lastFrame) / 1.0E9F);
+      this.lastFrame = now;
+      float windowWidth = FrTlean.mc.method_22683().method_4489();
+      float windowHeight = FrTlean.mc.method_22683().method_4506();
+      this.k = Math.max(0.3F, Math.min(windowWidth / 1440.0F, windowHeight / 810.0F));
+      this.width = windowWidth / this.k;
+      this.height = windowHeight / this.k;
+      this.left = Math.round((this.width - WIDTH) / 2.0F);
+      this.top = Math.round((this.height - HEIGHT) / 2.0F);
+      this.toDesign(mouseX, mouseY);
+      this.scroll += (this.scrollTarget - this.scroll) * (1.0 - Math.exp(-20.0F * this.delta));
+      this.paneScroll += (this.paneScrollTarget - this.paneScroll) * (1.0 - Math.exp(-20.0F * this.delta));
+      this.style = MenuStyle.current();
+      if (this.style != this.paintedStyle) {
+         if (this.paintedStyle != null) {
+            this.styledAt = System.currentTimeMillis();
+            this.eye.place(EyeMotion.Mood.CALM, 0.0);
+         }
+
+         this.paintedStyle = this.style;
+      }
+
+      this.hits.clear();
+      if (ClickGUI.background.getValue() && !this.style.picture()) {
+         this.blur(context, tick);
+      }
+
+      Draw.begin(context);
+      class_4587 pose = Draw.pose(context);
+      pose.method_22903();
+      pose.method_22905(this.k, this.k, 1.0F);
+      try {
+         this.page(context, since(this.openedAt, 220.0));
+      } catch (RuntimeException e) {
+         Draw.clearScissor();
+      }
+
+      pose.method_22909();
+      Draw.end(context);
+   }
+
+   private void page(class_332 context, float alpha) {
+      class_4587 pose = Draw.pose(context);
+      MenuStyle style = this.style;
+      float pane = this.glide("pane", this.opened != null ? 1.0F : 0.0F, 18.0F);
+      if (pane == 0.0F) {
+         this.shown = null;
+      }
+
+      float in = Math.max(0.0F, Math.min(1.0F, this.depth.to(this.inside ? 1.0 : 0.0, 17.0, this.delta)));
+      float ring = this.turn.to(this.facing, this.turning ? 45.0 : 13.0, this.delta);
+      List<Module> modules = this.modules();
+      this.hovered = null;
+      this.watch(this.hitUnder(modules) != null, in);
+      this.backdrop(context, alpha, in, ring);
+      pose.method_22903();
+      pose.method_46416(this.left, this.top + (1.0F - alpha) * 14.0F, 0.0F);
+      if (AnimationPreview.active()) {
+         // A beam comes in from the edge of the screen, and he hangs from it.
+         float room = this.left - 12.0F;
+         float at = WIDTH + Math.min(74.0F, room * 0.5F);
+         rect(context, fade(style.accent, alpha), at - 26.0F, 128.0F, room + 60.0F, 5.0F, 2.5F);
+         this.hanger.draw(context, AnimationPreview.pose.getMode(), still() ? 0.0 : this.delta, at, 131.0F, 5.6F, Math.max(-1.0, Math.min(1.0, (this.mx - at) / 420.0)), fade(style.accent, alpha));
+      } else {
+         this.hanger.hide();
+      }
+
+      this.ring(context, alpha, in, ring);
+      this.head(context, alpha, in);
+      float list = Math.max(0.0F, in * 2.0F - 1.0F);
+      if (list > 0.0F) {
+         float turned = since(this.switchedAt, 200.0);
+         if (this.news) {
+            this.news(context, alpha * turned * list, (1.0F - list) * 26.0F);
+         } else {
+            this.index(context, modules, alpha * turned * list, (1.0F - list) * 26.0F);
+         }
+
+         if (this.shown != null) {
+            this.settings(context, this.shown, pane, alpha * pane * list);
+         }
+      }
+
+      if (this.tipAt != null) {
+         rect(context, fade(style.ink, this.tipAt[4]), this.tipAt[0], this.tipAt[1], this.tipAt[2], this.tipAt[3], 10.0F);
+
+         for (int i = 0; i < this.tipLines.size(); i++) {
+            text(context, style.text, this.tipLines.get(i), this.tipAt[0] + 14.0F, this.tipAt[1] + 20.0F + i * 22.0F, 17.0F, fade(style.paper, this.tipAt[4]));
+         }
+
+         this.tipAt = null;
+      }
+
+      pose.method_22909();
+   }
+
+   private void backdrop(class_332 context, float alpha, float in, float ring) {
+      MenuStyle style = this.style;
+      float fresh = since(this.styledAt, 260.0);
+      float moved = still() ? 0.0F : this.delta;
+      boolean blurred = ClickGUI.background.getValue();
+      if (style.picture()) {
+         this.room().draw(context, this.width, this.height, this.k, 1.0F, moved, (float)this.eye.lookX(), alpha * fresh);
+         rect(context, fade(style.paper, veil(style) * in * alpha), 0.0F, 0.0F, this.width, this.height, 0.0F);
+      } else if (style == MenuStyle.WHITE_EYE) {
+         // This eye and the angry one are painted on their paper, which has to reach as far as the screen.
+         rect(context, fade(style.paper, 0.985F * alpha), 0.0F, 0.0F, this.width, this.height, 0.0F);
+      } else {
+         float dark = style == MenuStyle.ANGRY_EYE ? 0.985F : blurred ? 0.62F + 0.08F * in : 0.90F;
+         rect(context, fade(style.paper, dark * alpha), 0.0F, 0.0F, this.width, this.height, 0.0F);
+         // The corners fall away into the dark.
+         for (int i = 0; i < 2; i++) {
+            float x = i == 0 ? -this.width * 0.42F : this.width * 0.72F;
+            GLOW.draw(context, x, -this.height * 0.25F, this.width * 0.7F, this.height * 1.5F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(Color.BLACK, 0.55F * alpha).getRGB());
+         }
+
+         if (ClickGUI.stars.getValue()) {
+            this.stars.draw(context, this.width, this.height, moved, (float)this.eye.lookX(), (float)this.eye.lookY(), ring, alpha);
+         }
+      }
+   }
+
+   /** How much of the picture goes away while a section is open. */
+   private static float veil(MenuStyle style) {
+      return switch (style) {
+         case WHITE_LILY -> 0.74F;
+         case BEHIND_GLASS -> 0.84F;
+         case LATE_NIGHT -> 0.64F;
+         default -> 0.60F;
+      };
+   }
+
+   /** The game's own blur of everything behind the menu. */
+   private void blur(class_332 context, float tick) {
+      try {
+         Draw.blur(context, tick);
+      } catch (RuntimeException e) {
+         // Another screen has blurred this frame already.
+      }
+   }
+
+   private int columns() {
+      return this.opened != null ? 2 : 3;
+   }
+
+   private float indexRight() {
+      return this.columns() * (WIDE + GAP) - GAP;
+   }
+
+   private Hit hitUnder(List<Module> modules) {
+      if (this.inside && !this.news && this.mx >= 0.0 && this.mx < this.indexRight() && this.my >= INDEX_TOP && this.my < INDEX_BOTTOM) {
+         int columns = this.columns();
+         int column = Math.min(columns - 1, (int)(this.mx / (WIDE + GAP)));
+         double down = this.my - INDEX_TOP + this.scroll;
+         int at = (int)Math.floor(down / ROW) * columns + column;
+         if (at >= 0 && at < modules.size() && down % ROW < CARD && this.mx < column * (WIDE + GAP) + WIDE) {
+            this.hovered = modules.get(at);
+            return new Hit(0.0F, 0.0F, 0.0F, 0.0F, Kind.MODULE, this.hovered, at);
+         }
+      }
+
+      return null;
+   }
+
+   /** The eye follows the mouse, and narrows its pupil at whatever can be clicked. */
+   private void watch(boolean interested, float in) {
+      this.eye.focus(this.dragging != null ? 0.72 : interested ? 0.86 : 1.06);
+      this.eye.update(this.delta, (this.mx - between(MIDDLE, EYE_X, in)) / 620.0, (this.my - between(RING_Y, EYE_Y, in)) / 380.0);
+   }
+
+   private static float between(float a, float b, float t) {
+      return a + (b - a) * t;
+   }
+
+   /** Where a point of the ring is: at an angle around the eye, or that far along the row of sections. */
+   private static float ringX(double angle, float along, float in) {
+      return between(MIDDLE + (float)Math.sin(angle) * RING_WIDE, along, in);
+   }
+
+   private static float ringY(double angle, float in) {
+      return between(RING_Y + (float)(Math.cos(angle) * RING_TALL - Math.sin(angle) * RING_WIDE * TILT), ROW_Y, in);
+   }
+
+   /** Half of the ring's line. It is bright in front and fades towards the back. */
+   private void orbit(class_332 context, boolean front, float alpha, float in) {
+      int steps = 48;
+      float x = 0.0F;
+      float y = 0.0F;
+
+      for (int i = 0; i <= steps; i++) {
+         double angle = (front ? -0.5 : 0.5) * Math.PI + Math.PI * i / steps;
+         float side = (float)Math.sin(angle);
+         float toX = ringX(angle, MIDDLE + side * (ROW_STEP * 3.5F + 40.0F) - (MIDDLE - ROW_X - ROW_STEP * 3.5F), in);
+         float toY = ringY(angle, in);
+         if (i > 0) {
+            float near = (float)(Math.cos(angle) + 1.0) / 2.0F;
+            float light = between(0.10F + 0.62F * near * near, front ? 0.42F * (1.0F - side * side * side * side) : 0.0F, in);
+            float length = (float)Math.hypot(toX - x, toY - y);
+            float thick = between(3.0F + 2.2F * near, 3.6F, in);
+            float turn = (float)Math.toDegrees(Math.atan2(toY - y, toX - x));
+            LINE.draw(context, (x + toX - length) / 2.0F, (y + toY - thick) / 2.0F, length, thick, 0.0F, 0.0F, 1.0F, 1.0F, turn, fade(this.style.accent, light * alpha).getRGB());
+         }
+
+         x = toX;
+         y = toY;
+      }
+   }
+
+   private void ring(class_332 context, float alpha, float in, float ring) {
+      MenuStyle style = this.style;
+      float eyeX = between(MIDDLE, EYE_X, in);
+      float eyeY = between(RING_Y, EYE_Y, in);
+      float tall = between(372.0F, 122.0F, in);
+      float fresh = since(this.styledAt, 260.0);
+      if (this.inside) {
+         this.hits.add(new Hit(EYE_X - 74.0F, EYE_Y - 44.0F, 148.0F, 88.0F, Kind.HOME, null, 0));
+      }
+
+      this.orbit(context, false, alpha, in);
+      List<Integer> order = new ArrayList<>();
+
+      for (int i = 0; i < SECTIONS.length; i++) {
+         order.add(i);
+      }
+
+      order.sort((a, b) -> Double.compare(Math.cos((a - ring) * Math.PI / 4.0), Math.cos((b - ring) * Math.PI / 4.0)));
+      boolean eye = false;
+
+      for (int i : order) {
+         // In the row every section lies in front of the line.
+         if (!eye && (in > 0.35F || Math.cos((i - ring) * Math.PI / 4.0) > -0.05)) {
+            this.eye(context, eyeX, eyeY, tall, alpha * fresh, in);
+            this.orbit(context, true, alpha, in);
+            eye = true;
+         }
+
+         this.node(context, i, ring, alpha, in);
+      }
+   }
+
+   private void eye(class_332 context, float x, float y, float tall, float alpha, float in) {
+      if (this.style == MenuStyle.CHROME_EYE) {
+         float size = tall * 2.5F;
+         GLOW.draw(context, x - size / 2.0F, y - size * 0.32F, size, size * 0.64F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(Color.WHITE, 0.13F * alpha).getRGB());
+      }
+
+      if (this.style == MenuStyle.WHITE_LILY) {
+         // On the ring her own eye is in the middle.
+         this.room().bud(context, x, y, tall * 0.95F, 1.0F, alpha * in);
+      } else if (this.style == MenuStyle.ANIME_FLOWERS) {
+         this.room().bud(context, x, y, tall * 0.86F, 1.0F, alpha);
+      } else if (!this.style.plain()) {
+         EyeView.draw(context, this.eye, x, y, tall, 1.0F, alpha, this.style.eye);
+      }
+   }
+
+   private void node(class_332 context, int i, float ring, float alpha, float in) {
+      MenuStyle style = this.style;
+      double angle = (i - ring) * Math.PI / 4.0;
+      float near = (float)(Math.cos(angle) + 1.0) / 2.0F;
+      boolean searches = !this.search.isEmpty();
+      boolean here = i == this.section && !((searches || this.news) && this.inside);
+      float on = this.glide(List.of("node", i), here ? 1.0F : 0.0F, this.keyboard && this.inside ? 1000.0F : 18.0F);
+      float slot = ROW_X + i * ROW_STEP;
+      float x = ringX(angle, slot, in);
+      float y = ringY(angle, in);
+      float radius = between(17.0F + 21.0F * near * near + 7.0F * on, 22.0F + 3.0F * on, in);
+      boolean over = Math.hypot(this.mx - x, this.my - y) < radius + 5.0F || this.inside && Math.abs(this.mx - slot) < ROW_STEP / 2.0F && this.my >= 8.0F && this.my < 98.0F;
+      float lit = this.glide(List.of("node over", i), over && !this.turning ? 1.0F : 0.0F, 26.0F);
+      radius *= 1.0F + 0.07F * lit;
+      float light = alpha * between(0.34F + 0.66F * near, 1.0F, in);
+      if (style.dark()) {
+         float glow = radius * 4.4F;
+         GLOW.draw(context, x - glow / 2.0F, y - glow / 2.0F, glow, glow, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(Color.WHITE, (0.34F * on + 0.08F * lit) * light).getRGB());
+         dot(context, fade(style.paper, alpha), x, y, radius * 0.97F);
+         ORB.draw(context, x - radius, y - radius, radius * 2.0F, radius * 2.0F, light);
+         ORB_ON.draw(context, x - radius, y - radius, radius * 2.0F, radius * 2.0F, on * light);
+      } else {
+         dot(context, fade(mix(style.quiet, style.accent, Math.max(on, lit)), light), x, y, radius);
+         dot(context, fade(style.paper, alpha), x, y, radius - 1.5F);
+         dot(context, fade(style.accent, on * light), x, y, radius);
+      }
+
+      Color ink = mix(mix(style.ink, style.quiet, 0.35F * (1.0F - lit)), style.paper, on);
+      icon(context, i, x, y, radius * 1.06F, fade(ink, light));
+      if (in > 0.5F) {
+         float shown = (in - 0.5F) * 2.0F * alpha;
+         String name = SECTIONS[i].name();
+         text(context, style.text, name, x - style.text.width(name, 15.0F) / 2.0F, ROW_Y + 44.0F, 15.0F, fade(mix(style.quiet, style.ink, Math.max(on, lit)), shown));
+      }
+
+      if (this.inside) {
+         this.hits.add(new Hit(slot - ROW_STEP / 2.0F, 8.0F, ROW_STEP, 90.0F, Kind.SECTION, null, i));
+      } else {
+         this.hits.add(new Hit(x - radius - 4.0F, y - radius - 4.0F, radius * 2.0F + 8.0F, radius * 2.0F + 8.0F, Kind.SECTION, null, i));
+      }
+   }
+
+   private static void icon(class_332 context, int index, float x, float y, float size, Color color) {
+      ICONS.draw(context, x - size / 2.0F, y - size / 2.0F, size, size, (float)index / ICON_COUNT, 0.0F, (index + 1.0F) / ICON_COUNT, 1.0F, 0.0F, color.getRGB());
+   }
+
+   private int on(Category category) {
+      int count = 0;
+
+      for (Module module : FrTlean.INSTANCE.getModuleManager().getModules()) {
+         if (module.isEnabled() && (category == Category.CEFOURED ? module.isFavorite() : module.getCategory() == category)) {
+            count++;
+         }
+      }
+
+      return count;
+   }
+
+   /** The name of the section travels from under the ring to the top of its modules. */
+   private void head(class_332 context, float alpha, float in) {
+      MenuStyle style = this.style;
+      Section section = SECTIONS[this.section];
+      boolean searches = !this.search.isEmpty();
+      String title = searches ? "Search" : this.news ? "Updates" : section.name();
+      float ring = 1.0F - Math.min(1.0F, in * 2.0F);
+      float named = still() ? 1.0F : this.name(title);
+      float size = between(68.0F, 34.0F, in);
+      float x = between(MIDDLE - style.display.width(title, size) / 2.0F, 2.0F, in);
+      if (style.busy() && ring > 0.0F) {
+         // Light behind the words, which lie on the picture here.
+         for (int i = 0; i < 2; i++) {
+            GLOW.draw(context, MIDDLE - 390.0F, 470.0F, 780.0F, 214.0F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(style.paper, (style == MenuStyle.WHITE_LILY ? 0.86F : style.dark() ? 0.60F : 0.96F) * alpha * ring).getRGB());
+         }
+
+         if (style == MenuStyle.WHITE_LILY) {
+            GLOW.draw(context, MIDDLE - 330.0F, HEIGHT - 50.0F, 660.0F, 64.0F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(style.paper, 0.9F * alpha * ring).getRGB());
+            GLOW.draw(context, MIDDLE - 180.0F, -16.0F, 360.0F, 72.0F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(style.paper, 0.9F * alpha * ring).getRGB());
+         } else {
+            // Dark and bright right next to each other: small words get a plate of their own.
+            float wide = style.text.width(TURN_HINT, 17.0F) + 36.0F;
+            rect(context, fade(style.paper, (style.dark() ? 0.72F : 0.90F) * alpha * ring), MIDDLE - wide / 2.0F, HEIGHT - 35.0F, wide, 34.0F, 17.0F);
+            if (style == MenuStyle.BEHIND_GLASS) {
+               wide = style.display.width("FlipperEngine", 26.0F) + 44.0F;
+               rect(context, fade(style.ink, 0.92F * alpha * ring), MIDDLE - wide / 2.0F, 0.0F, wide, 40.0F, 20.0F);
+            }
+         }
+      }
+
+      text(context, style.display, title, x, between(546.0F, 134.0F, in) + (1.0F - named) * 10.0F * (1.0F - in), size, fade(style.ink, alpha * named));
+      if (ring > 0.0F) {
+         center(context, style.text, this.news ? "What every version added and changed" : section.about(), 604.0F, 23.0F, fade(style.quiet, alpha * named * ring));
+         center(context, style.display, "FlipperEngine", 20.0F, 26.0F, fade(style == MenuStyle.BEHIND_GLASS ? style.paper : style.ink, alpha * ring));
+         center(context, style.text, TURN_HINT, HEIGHT - 18.0F, 17.0F, fade(style.quiet, alpha * ring));
+      }
+
+      int on = this.on(section.category());
+      if (on > 0 && !searches && !this.news) {
+         String count = on + (on == 1 ? " module on" : " modules on");
+         center(context, style.text, count, 634.0F, 17.0F, fade(style.quiet, 0.8F * alpha * named * ring));
+         text(context, style.text, on + " on", x + 12.0F + style.display.width(title, size), between(549.0F, 137.0F, in), 18.0F, fade(style.quiet, alpha * Math.max(0.0F, in * 2.0F - 1.0F)));
+      }
+
+      float left = WIDTH - SEARCH;
+      float top = ROW_Y - 20.0F;
+      if (ring > 0.0F) {
+         // It faces the search on the other side.
+         boolean near = this.mx >= 0.0 && this.mx < NEWS && this.my >= top && this.my < top + 40.0F;
+         float shine = this.glide("news", near && !this.inside ? 0.6F : 0.0F, 22.0F);
+         rect(context, fade(style.ink, (0.16F + 0.30F * shine) * alpha * ring), -1.0F, top - 1.0F, NEWS + 2.0F, 42.0F, 21.0F);
+         rect(context, fade(style.paper, 0.86F * alpha * ring), 0.0F, top, NEWS, 40.0F, 20.0F);
+         String word = "Updates";
+         text(context, style.text, word, (NEWS - style.text.width(word, 18.0F)) / 2.0F, top + 20.0F, 18.0F, fade(mix(style.quiet, style.ink, 0.4F + shine), alpha * ring));
+         if (!this.inside) {
+            this.hits.add(new Hit(0.0F, top, NEWS, 40.0F, Kind.NEWS, null, 0));
+         }
+      }
+
+      boolean over = this.mx >= left && this.mx < WIDTH && this.my >= top && this.my < top + 40.0F;
+      float lit = this.glide("search", this.searching ? 1.0F : over ? 0.6F : 0.0F, 22.0F);
+      rect(context, fade(style.ink, (0.16F + 0.30F * lit) * alpha), left - 1.0F, top - 1.0F, SEARCH + 2.0F, 42.0F, 21.0F);
+      rect(context, fade(style.paper, 0.86F * alpha), left, top, SEARCH, 40.0F, 20.0F);
+      icon(context, SEARCH_ICON, left + 23.0F, top + 20.0F, 20.0F, fade(mix(style.quiet, style.ink, lit), alpha));
+      boolean empty = this.search.isEmpty() && !this.searching;
+      String line = fit(style.text, empty ? SEARCH_HINT : this.search, 18.0F, SEARCH - 62.0F);
+      text(context, style.text, line, left + 42.0F, top + 20.0F, 18.0F, fade(empty ? style.quiet : style.ink, alpha));
+      if (this.searching && System.currentTimeMillis() / 500L % 2L == 0L) {
+         rect(context, fade(style.accent, alpha), left + 44.0F + style.text.width(line, 18.0F), top + 11.0F, 1.5F, 18.0F, 0.0F);
+      }
+
+      this.hits.add(new Hit(left, top, SEARCH, 40.0F, Kind.SEARCH, null, 0));
+   }
+
+   /** How far a new title has come in, from 0 to 1. */
+   private float name(String title) {
+      if (!title.equals(this.titled)) {
+         this.titled = title;
+         this.titledAt = System.currentTimeMillis();
+      }
+
+      return since(this.titledAt, 240.0);
+   }
+
+   private static void center(class_332 context, UiFont font, String line, float y, float size, Color color) {
+      text(context, font, line, MIDDLE - font.width(line, size) / 2.0F, y, size, color);
+   }
+
+   private void index(class_332 context, List<Module> modules, float alpha, float slide) {
+      float top = INDEX_TOP;
+      float bottom = INDEX_BOTTOM;
+      float right = this.indexRight();
+      MenuStyle style = this.style;
+      if (modules.isEmpty()) {
+         String line = !this.search.isEmpty() ? "No module is called that" : "Middle click a module to keep it here";
+         text(context, style.text, line, 2.0F, top + 26.0F, 21.0F, fade(style.quiet, alpha));
+      }
+
+      int columns = this.columns();
+      float all = (modules.size() + columns - 1) / columns * ROW - GAP;
+      double limit = Math.max(0.0, all - (bottom - top));
+      this.scrollTarget = Math.max(0.0, Math.min(limit, this.scrollTarget));
+      this.scissor(-4.0F, top - 4.0F, right + 8.0F, bottom - top + 4.0F);
+
+      for (int i = 0; i < modules.size(); i++) {
+         Module module = modules.get(i);
+         // A card that has to make room for the settings moves there instead of jumping.
+         float x = this.glide(List.of(module, "x"), i % columns * (WIDE + GAP), 20.0F);
+         float down = this.glide(List.of(module, "y"), i / columns * ROW, 20.0F);
+         float y = top + down - (float)this.scroll;
+         if (y + CARD > top && y < bottom) {
+            // The first cards arrive one row after the other.
+            float late = Math.min(1.0F, Math.max(0.0F, 1.0F - slide / 26.0F * (1.0F + down / ROW * 0.35F)));
+            this.card(context, module, x, y + slide * (1.0F + down / ROW * 0.5F), WIDE, alpha * late);
+         }
+
+         float from = Math.max(top, top + i / columns * ROW - (float)this.scroll);
+         float to = Math.min(bottom, top + i / columns * ROW - (float)this.scroll + CARD);
+         if (to > from && this.inside) {
+            this.hits.add(new Hit(i % columns * (WIDE + GAP), from, WIDE, to - from, Kind.MODULE, module, i));
+         }
+      }
+
+      Draw.clearScissor();
+      if (limit > 0.0) {
+         float bar = (bottom - top) * (bottom - top) / all;
+         rect(context, fade(style.quiet, 0.6F * alpha), this.opened != null ? right + 3.0F : right + 10.0F, top + (float)(this.scroll / limit) * (bottom - top - bar), 3.0F, bar, 1.5F);
+      }
+
+      String help = this.opened != null ? "Right click: settings      Ctrl + wheel on a bar: one step" : "Left click: on or off      Right click: settings      Middle click: star      Esc: back";
+      text(context, style.text, help, 2.0F, HEIGHT - 18.0F, 16.0F, fade(style.quiet, alpha));
+   }
+
+   /** The updates, newest first: the version on the left, what it brought beside it. */
+   private void news(class_332 context, float alpha, float slide) {
+      float top = INDEX_TOP;
+      float bottom = INDEX_BOTTOM;
+      this.scissor(-4.0F, top - 4.0F, WIDTH + 8.0F, bottom - top + 4.0F);
+      float y = top + 12.0F + slide - (float)this.scroll;
+
+      for (Updates update : Updates.ALL) {
+         if (y > top - 30.0F && y < bottom) {
+            text(context, this.style.display, update.version(), 2.0F, y + 10.0F, 28.0F, fade(this.style.ink, alpha));
+         }
+
+         y = this.entries(context, "Added", update.added(), y, alpha);
+         y = this.entries(context, "Changed", update.changed(), y + 14.0F, alpha) + 34.0F;
+      }
+
+      Draw.clearScissor();
+      float all = y - 34.0F - slide + (float)this.scroll - top;
+      double limit = Math.max(0.0, all - (bottom - top));
+      this.scrollTarget = Math.max(0.0, Math.min(limit, this.scrollTarget));
+      if (limit > 0.0) {
+         float bar = (bottom - top) * (bottom - top) / all;
+         rect(context, fade(this.style.quiet, 0.6F * alpha), WIDTH + 10.0F, top + (float)(this.scroll / limit) * (bottom - top - bar), 3.0F, bar, 1.5F);
+      }
+
+      text(context, this.style.text, "Scroll: older versions      Esc: back", 2.0F, HEIGHT - 18.0F, 16.0F, fade(this.style.quiet, alpha));
+   }
+
+   private float entries(class_332 context, String heading, List<String> entries, float y, float alpha) {
+      if (entries.isEmpty()) {
+         return y;
+      }
+
+      if (y > INDEX_TOP - 30.0F && y < INDEX_BOTTOM) {
+         text(context, this.style.names, heading, NEWS_X, y + 10.0F, 22.0F, fade(this.style.ink, alpha));
+      }
+
+      y += 36.0F;
+
+      for (String entry : entries) {
+         boolean first = true;
+
+         for (String line : wrap(this.style.text, entry, 20.0F, WIDTH - NEWS_X - 40.0F)) {
+            if (y > INDEX_TOP - 30.0F && y < INDEX_BOTTOM) {
+               if (first) {
+                  dot(context, fade(this.style.quiet, alpha), NEWS_X + 5.0F, y + 11.0F, 3.0F);
+               }
+
+               text(context, this.style.text, line, NEWS_X + 22.0F, y + 10.0F, 20.0F, fade(mix(this.style.quiet, this.style.ink, 0.6F), alpha));
+            }
+
+            first = false;
+            y += 27.0F;
+         }
+
+         y += 4.0F;
+      }
+
+      return y;
+   }
+
+   private void card(class_332 context, Module module, float x, float y, float w, float alpha) {
+      MenuStyle style = this.style;
+      boolean over = module == this.hovered;
+      boolean open = module == this.opened || this.keyboard && module == this.selected;
+      float on = this.glide(module, module.isEnabled() ? 1.0F : 0.0F, 20.0F);
+      float near = this.glide(List.of(module, "near"), over ? 1.0F : 0.0F, 30.0F);
+      float marked = this.glide(List.of(module, "open"), open ? 1.0F : 0.0F, 24.0F);
+      float rim = Math.max(marked, (0.13F + 0.24F * near) * (1.0F - on));
+      rect(context, fade(style.accent, rim * alpha), x - 1.0F - marked, y - 1.0F - marked, w + 2.0F + marked * 2.0F, CARD + 2.0F + marked * 2.0F, 15.0F + marked);
+      rect(context, fade(mix(style.paper, style.accent, 0.075F + 0.06F * near), alpha * (style.dark() ? 0.94F : 1.0F)), x, y, w, CARD, 14.0F);
+      if (on > 0.0F) {
+         if (style.dark()) {
+            CARD_ON.draw(context, x, y, w, CARD, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(mix(Color.WHITE, style.quiet, 0.16F * near), on * alpha).getRGB());
+         } else {
+            rect(context, fade(mix(style.accent, style.quiet, 0.18F * near), on * alpha), x, y, w, CARD, 14.0F);
+         }
+      }
+
+      Color ink = mix(style.ink, style.paper, on);
+      Color quiet = mix(style.quiet, mix(style.accent, style.paper, 0.76F), on);
+      float end = x + w - 16.0F;
+      this.eyeSwitch(context, end - 38.0F, y + CARD / 2.0F, 38.0F, on, on > 0.5F ? style.paper : style.quiet, alpha);
+      end -= 50.0F;
+      if (module.isFavorite()) {
+         icon(context, SECTIONS.length - 1, end - 9.0F, y + CARD / 2.0F, 20.0F, fade(ink, alpha));
+         end -= 28.0F;
+      }
+
+      int key = module.getKey();
+      if (key != -1 && key != 0) {
+         String name = String.valueOf(KeyUtils.getKey(key));
+         float wide = style.text.width(name, 16.0F);
+         rect(context, fade(ink, 0.13F * alpha), end - wide - 16.0F, y + CARD / 2.0F - 13.0F, wide + 16.0F, 26.0F, 8.0F);
+         text(context, style.text, name, end - wide - 8.0F, y + CARD / 2.0F, 16.0F, fade(ink, alpha));
+         end -= wide + 28.0F;
+      }
+
+      text(context, style.names, fit(style.names, module.getName(), 22.0F, end - x - 18.0F), x + 18.0F, y + 27.0F, 22.0F, fade(ink, alpha));
+      if (module.getDescription() != null && ClickGUI.showDescription.getValue()) {
+         text(context, style.text, fit(style.text, module.getDescription(), 16.0F, end - x - 18.0F), x + 18.0F, y + 51.0F, 16.0F, fade(quiet, alpha));
+      }
+   }
+
+   // Settings
+
+   /** Where the choices of a mode stand under its name: x, y and width of each, and the height of all of them. */
+   private float[][] chips(ModeSetting<?> setting) {
+      Enum<?>[] all = setting.getMode().getDeclaringClass().getEnumConstants();
+      float[][] places = new float[all.length + 1][];
+      float x = 0.0F;
+      float y = 0.0F;
+
+      for (int i = 0; i < all.length; i++) {
+         float w = this.style.text.width(all[i].name().replace('_', ' '), 19.0F) + 26.0F;
+         if (x + w > PANE_WIDTH && x > 0.0F) {
+            x = 0.0F;
+            y += 38.0F;
+         }
+
+         places[i] = new float[]{x, y, w};
+         x += w + 6.0F;
+      }
+
+      places[all.length] = new float[]{y + 32.0F};
+      return places;
+   }
+
+   private float tall(Setting<?> setting) {
+      if (setting == MenuPreview.style) {
+         return (MenuPreview.Style.values().length + 1) / 2 * (pictureTall() + 46.0F) + 4.0F;
+      } else if (setting == AnimationPreview.pose) {
+         return 40.0F + 34.0F * ((AnimationPreview.Pose.values().length + 1) / 2);
+      } else if (setting instanceof ModeSetting<?> mode) {
+         float[][] chips = mode.getMode() instanceof Light.Tint ? null : this.chips(mode);
+         return chips == null ? 80.0F : 46.0F + chips[chips.length - 1][0];
+      } else if (setting instanceof NumberSetting || setting instanceof MinMaxSetting) {
+         return 60.0F;
+      } else {
+         return setting instanceof StringSetting ? 72.0F : setting instanceof ActionSetting ? 58.0F : 42.0F;
+      }
+   }
+
+   private void settings(class_332 context, Module module, float pane, float alpha) {
+      float slide = (1.0F - pane) * 30.0F;
+      Draw.pose(context).method_22903();
+      Draw.pose(context).method_46416(slide, 0.0F, 0.0F);
+      rect(context, fade(this.style.accent, 0.16F * alpha), PANE - 19.0F, PANE_TOP - 1.0F, PANE_WIDTH + 40.0F, HEIGHT - PANE_TOP + 2.0F, 19.0F);
+      rect(context, fade(mix(this.style.paper, this.style.ink, 0.045F), 0.95F * alpha), PANE - 18.0F, PANE_TOP, PANE_WIDTH + 38.0F, HEIGHT - PANE_TOP, 18.0F);
+      text(context, this.style.display, fit(this.style.display, module.getName(), 25.0F, PANE_WIDTH - 66.0F), PANE, PANE_TOP + 34.0F, 25.0F, fade(this.style.ink, alpha));
+      boolean overClose = this.mx >= PANE + PANE_WIDTH - 58.0F && this.mx < PANE + PANE_WIDTH + 8.0F && this.my >= PANE_TOP + 14.0F && this.my < PANE_TOP + 52.0F;
+      String close = "Close";
+      float closeWidth = this.style.text.width(close, 20.0F);
+      text(context, this.style.text, close, PANE + PANE_WIDTH - closeWidth, PANE_TOP + 35.0F, 20.0F, fade(overClose ? this.style.ink : this.style.quiet, alpha));
+      this.hits.add(new Hit(PANE + PANE_WIDTH - 58.0F, PANE_TOP + 14.0F, 66.0F, 38.0F, Kind.CLOSE, null, 0));
+      float from = PANE_TOP + 62.0F;
+      if (module.getDescription() != null) {
+         for (String line : wrap(this.style.text, module.getDescription().toString(), 18.0F, PANE_WIDTH)) {
+            text(context, this.style.text, line, PANE, from + 10.0F, 18.0F, fade(this.style.quiet, alpha));
+            from += 22.0F;
+         }
+      }
+
+      if (Stage.fits(module)) {
+         from += 6.0F;
+         this.stage(context, module, from, alpha);
+         from += STAGE + 4.0F;
+      }
+
+      from += 14.0F;
+      float bottom = HEIGHT - 16.0F;
+      float all = 0.0F;
+
+      for (Setting<?> setting : module.getSettings()) {
+         all += tall(setting);
+      }
+
+      double limit = Math.max(0.0, all - (bottom - from));
+      this.paneScrollTarget = Math.max(0.0, Math.min(limit, this.paneScrollTarget));
+      this.scissor(PANE - 12.0F, from, PANE_WIDTH + 26.0F, bottom - from);
+      float y = from - (float)this.paneScroll;
+
+      for (Setting<?> setting : module.getSettings()) {
+         float h = tall(setting);
+         if (y + h > from && y < bottom) {
+            this.setting(context, module, setting, y, h, from, bottom, alpha);
+         }
+
+         y += h;
+      }
+
+      Draw.clearScissor();
+      if (limit > 0.0) {
+         float bar = (bottom - from) * (bottom - from) / all;
+         rect(context, fade(this.style.quiet, 0.6F * alpha), PANE + PANE_WIDTH + 12.0F, from + (float)(this.paneScroll / limit) * (bottom - from - bar), 3.0F, bar, 1.5F);
+      }
+
+      Hit hit = this.hitAt(Kind.SETTING);
+      if (hit != null && ((Setting<?>)((Object[])hit.target())[1]).getDescription() != null && ClickGUI.showDescription.getValue()) {
+         this.tip(context, ((Setting<?>)((Object[])hit.target())[1]).getDescription().toString(), hit, alpha);
+      }
+
+      Draw.pose(context).method_22909();
+   }
+
+   /** The player with this effect on, in the dark whatever the menu looks like, because the effects are light. */
+   private void stage(class_332 context, Module module, float y, float alpha) {
+      float x = PANE - 4.0F;
+      float w = PANE_WIDTH + 8.0F;
+      rect(context, fade(this.style.quiet, 0.35F * alpha), x - 1.5F, y - 1.5F, w + 3.0F, STAGE + 3.0F, 13.5F);
+      rect(context, fade(new Color(0x0B0B0D), alpha), x, y, w, STAGE, 12.0F);
+      this.scissor(x, y, w, STAGE);
+      this.stage.draw(context, module, x, y, w, STAGE, this.k, still() ? 0.0 : this.delta, this.turningStage, alpha);
+      Draw.clearScissor();
+      this.hits.add(new Hit(x, y, w, STAGE, Kind.STAGE, null, 0));
+   }
+
+   /** A setting's explanation, beside it. */
+   private void tip(class_332 context, String text, Hit hit, float alpha) {
+      List<String> lines = wrap(this.style.text, text, 18.0F, 300.0F);
+      float w = 0.0F;
+
+      for (String line : lines) {
+         w = Math.max(w, this.style.text.width(line, 18.0F));
+      }
+
+      float h = lines.size() * 22.0F + 18.0F;
+      float x = PANE - 30.0F - w - 28.0F;
+      float y = Math.max(PANE_TOP, Math.min(HEIGHT - h - 12.0F, hit.y() + hit.h() / 2.0F - h / 2.0F));
+      this.tipAt = new float[]{x, y, w + 28.0F, h, alpha};
+      this.tipLines = lines;
+   }
+
+   private void setting(class_332 context, Module module, Setting<?> setting, float y, float h, float from, float bottom, float alpha) {
+      UiFont font = this.style.text;
+      Color ink = fade(this.style.ink, alpha);
+      Color quiet = fade(this.style.quiet, alpha);
+      Color accent = fade(this.style.accent, alpha);
+      float right = PANE + PANE_WIDTH;
+      float middle = y + h / 2.0F;
+      float clipTop = Math.max(y, from);
+      float clipBottom = Math.min(y + h, bottom);
+      Object[] target = {module, setting};
+      boolean whole = true;
+      if (setting == MenuPreview.style) {
+         this.styles(context, y, from, bottom, alpha);
+         whole = false;
+      } else if (setting == AnimationPreview.pose) {
+         this.poses(context, y, from, bottom, alpha);
+         whole = false;
+      } else if (setting instanceof BooleanSetting value) {
+         float on = this.glide(setting, value.getValue() ? 1.0F : 0.0F, 18.0F);
+         text(context, font, fit(font, setting.getName(), 22.0F, PANE_WIDTH - 60.0F), PANE, middle, 22.0F, ink);
+         this.eyeSwitch(context, right - 34.0F, middle, 34.0F, on, on > 0.5F ? this.style.accent : this.style.quiet, alpha);
+      } else if (setting instanceof NumberSetting value) {
+         String now = format(value.getValue(), value.getIncrement());
+         this.slider(context, setting, now, y, value.getMin(), value.getMax(), Double.NaN, value.getValue(), clipTop, clipBottom, alpha);
+      } else if (setting instanceof MinMaxSetting value) {
+         String now = format(value.getMinValue(), value.getIncrement()) + " to " + format(value.getMaxValue(), value.getIncrement());
+         this.slider(context, setting, now, y, value.getMin(), value.getMax(), value.getMinValue(), value.getMaxValue(), clipTop, clipBottom, alpha);
+      } else if (setting instanceof ModeSetting<?> value) {
+         this.modes(context, value, y, from, bottom, alpha);
+         whole = false;
+      } else if (setting instanceof KeybindSetting value) {
+         boolean waits = value == this.listening;
+         String now = waits ? "Press a key" : value.getKey() != -1 && value.getKey() != 0 ? String.valueOf(KeyUtils.getKey(value.getKey())) : "None";
+         float w = font.width(now, 22.0F);
+         text(context, font, fit(font, setting.getName(), 22.0F, PANE_WIDTH - w - 30.0F), PANE, middle, 22.0F, ink);
+         text(context, font, now, right - w, middle, 22.0F, waits ? accent : ink);
+         rect(context, waits ? accent : fade(this.style.quiet, 0.55F * alpha), right - w, middle + 12.0F, w, waits ? 2.0F : 1.0F, 0.0F);
+      } else if (setting instanceof StringSetting value) {
+         boolean writes = value == this.editing;
+         String now = value.getValue() == null ? "" : value.getValue();
+         text(context, font, setting.getName(), PANE, y + 18.0F, 22.0F, ink);
+         String fitted = now;
+
+         while (fitted.length() > 1 && font.width(fitted, 21.0F) > PANE_WIDTH - 8.0F) {
+            fitted = fitted.substring(1);
+         }
+
+         text(context, font, fitted, PANE, y + 45.0F, 21.0F, writes ? ink : quiet);
+         rect(context, writes ? accent : fade(this.style.quiet, 0.55F * alpha), PANE, y + 58.0F, PANE_WIDTH, writes ? 2.0F : 1.0F, 0.0F);
+         if (writes && System.currentTimeMillis() / 500L % 2L == 0L) {
+            rect(context, accent, PANE + font.width(fitted, 21.0F) + 2.0F, y + 36.0F, 1.5F, 18.0F, 0.0F);
+         }
+      } else if (setting instanceof ActionSetting value) {
+         boolean done = System.currentTimeMillis() - value.pressedAt < 1400L;
+         boolean over = this.mx >= PANE && this.mx < right && this.my >= clipTop && this.my < clipBottom;
+         float press = 1.0F - 0.03F * (1.0F - since(value.pressedAt, 160.0));
+         float w = PANE_WIDTH * press;
+         float tall = 42.0F * press;
+         rect(context, over && !done ? fade(mix(this.style.accent, this.style.quiet, 0.35F), alpha) : accent, PANE + (PANE_WIDTH - w) / 2.0F, middle - tall / 2.0F, w, tall, this.style == MenuStyle.ANIME_FLOWERS ? 21.0F : 12.0F);
+         String now = fit(font, done ? "Done" : setting.getName(), 21.0F, w - 24.0F);
+         text(context, font, now, PANE + (PANE_WIDTH - font.width(now, 21.0F)) / 2.0F, middle, 21.0F, fade(this.style.paper, alpha));
+      } else {
+         text(context, font, setting.getName(), PANE, middle, 22.0F, ink);
+      }
+
+      if (whole) {
+         this.hits.add(new Hit(PANE - 8.0F, clipTop, PANE_WIDTH + 16.0F, clipBottom - clipTop, Kind.SETTING, target, 0));
+      }
+   }
+
+   private void slider(class_332 context, Setting<?> setting, String now, float y, double min, double max, double low, double high, float clipTop, float clipBottom, float alpha) {
+      UiFont font = this.style.text;
+      float w = font.width(now, 22.0F);
+      text(context, font, fit(font, setting.getName(), 22.0F, PANE_WIDTH - w - 24.0F), PANE, y + 20.0F, 22.0F, fade(this.style.ink, alpha));
+      text(context, font, now, PANE + PANE_WIDTH - w, y + 20.0F, 22.0F, fade(this.style.ink, alpha));
+      double range = Math.max(1.0E-9, max - min);
+      boolean two = !Double.isNaN(low);
+      float to = PANE + PANE_WIDTH * this.glide(List.of(setting, 1), (float)((high - min) / range), 30.0F);
+      float from = two ? PANE + PANE_WIDTH * this.glide(List.of(setting, 0), (float)((low - min) / range), 30.0F) : PANE;
+      float line = y + 43.0F;
+      Color accent = fade(this.style.accent, alpha);
+      rect(context, fade(this.style.quiet, 0.45F * alpha), PANE, line - 0.75F, PANE_WIDTH, 1.5F, 0.0F);
+      rect(context, accent, from, line - 2.0F, to - from, 4.0F, 2.0F);
+      float radius = 7.0F + 2.0F * this.glide(List.of(setting, "held"), setting == this.dragging ? 1.0F : 0.0F, 30.0F);
+      for (int i = two ? 0 : 1; i < 2; i++) {
+         float x = i == 0 ? from : to;
+         dot(context, accent, x, line, radius);
+         dot(context, fade(this.style.paper, alpha), x, line, radius * 0.36F);
+      }
+
+      float top = Math.max(clipTop, y + 31.0F);
+      if (clipBottom > top) {
+         this.hits.add(new Hit(PANE - 8.0F, top, PANE_WIDTH + 16.0F, clipBottom - top, Kind.SLIDER, setting, 0));
+      }
+   }
+
+   private void modes(class_332 context, ModeSetting<?> setting, float y, float from, float bottom, float alpha) {
+      MenuStyle style = this.style;
+      Enum<?>[] all = setting.getMode().getDeclaringClass().getEnumConstants();
+      text(context, style.text, setting.getName(), PANE, y + 18.0F, 22.0F, fade(style.ink, alpha));
+      if (setting.getMode() instanceof Light.Tint) {
+         String now = setting.getMode().name();
+         text(context, style.text, now, PANE + PANE_WIDTH - style.text.width(now, 20.0F), y + 18.0F, 20.0F, fade(style.quiet, alpha));
+         float step = PANE_WIDTH / all.length;
+
+         for (int i = 0; i < all.length; i++) {
+            float x = PANE + step * (i + 0.5F);
+            float on = this.glide(List.of(setting, all[i]), i == setting.getModeIndex() ? 1.0F : 0.0F, 22.0F);
+            dot(context, fade(mix(style.quiet, style.accent, on), alpha), x, y + 52.0F, 13.0F + 3.0F * on);
+            dot(context, fade(style.paper, alpha), x, y + 52.0F, 12.0F + 1.8F * on);
+            Color ink = new Color(((Light.Tint)all[i]).at(all[i] == Light.Tint.Rainbow ? System.nanoTime() / 3.0E9 : 0.15));
+            dot(context, fade(ink, alpha), x, y + 52.0F, 11.0F);
+            this.choice(x - step / 2.0F, y + 32.0F, step, 40.0F, from, bottom, setting, i);
+         }
+
+         return;
+      }
+
+      float[][] places = this.chips(setting);
+
+      for (int i = 0; i < all.length; i++) {
+         float x = PANE + places[i][0];
+         float top = y + 36.0F + places[i][1];
+         float w = places[i][2];
+         boolean over = this.mx >= x && this.mx < x + w && this.my >= Math.max(top, from) && this.my < Math.min(top + 32.0F, bottom);
+         float on = this.glide(List.of(setting, all[i]), i == setting.getModeIndex() ? 1.0F : 0.0F, 24.0F);
+         rect(context, fade(style.ink, (over ? 0.14F : 0.07F) * (1.0F - on) * alpha), x, top, w, 32.0F, 16.0F);
+         rect(context, fade(style.accent, on * alpha), x, top, w, 32.0F, 16.0F);
+         text(context, style.text, all[i].name().replace('_', ' '), x + 13.0F, top + 16.0F, 19.0F, fade(mix(style.ink, style.paper, on), alpha));
+         this.choice(x, top, w, 32.0F, from, bottom, setting, i);
+      }
+   }
+
+   private static float pictureTall() {
+      return (PANE_WIDTH - 14.0F) / 2.0F * 0.5625F;
+   }
+
+   /** The other looks as small pictures. */
+   private void styles(class_332 context, float y, float from, float bottom, float alpha) {
+      MenuPreview.Style[] all = MenuPreview.Style.values();
+      float gap = 14.0F;
+      float w = (PANE_WIDTH - gap) / 2.0F;
+      float h = pictureTall();
+      float first = y;
+
+      for (int i = 0; i < all.length; i++) {
+         float x = PANE + i % 2 * (w + gap);
+         y = first + i / 2 * (h + 46.0F);
+         boolean on = MenuPreview.active() && MenuPreview.style.getMode() == all[i];
+         rect(context, fade(on ? this.style.accent : this.style.quiet, alpha), x - 3.0F, y + 5.0F, w + 6.0F, h + 6.0F, 0.0F);
+         MenuStyle look = MenuStyle.of(all[i]);
+         if (!look.picture()) {
+            rect(context, fade(look.paper, alpha), x, y + 8.0F, w, h, 0.0F);
+            EyeView.draw(context, this.eye, x + w / 2.0F, y + 8.0F + h / 2.0F, h, 1.0F, alpha, look.eye);
+         } else {
+            this.rooms.get(look).thumbnail(context, x, y + 8.0F, w, h, alpha);
+         }
+
+         String name = all[i].name().replace('_', ' ');
+         text(context, this.style.text, name, x, y + h + 28.0F, 15.0F, fade(on ? this.style.ink : this.style.quiet, alpha));
+         this.choice(x, y, w, h + 46.0F, from, bottom, MenuPreview.style, i);
+      }
+   }
+
+   private void poses(class_332 context, float y, float from, float bottom, float alpha) {
+      AnimationPreview.Pose[] all = AnimationPreview.Pose.values();
+      text(context, this.style.text, "What your player does", PANE, y + 18.0F, 22.0F, fade(this.style.ink, alpha));
+
+      for (int i = 0; i < all.length; i++) {
+         float x = PANE + i % 2 * PANE_WIDTH / 2.0F;
+         float top = y + 36.0F + i / 2 * 34.0F;
+         boolean on = AnimationPreview.active() && AnimationPreview.pose.getMode() == all[i];
+         boolean over = this.mx >= x && this.mx < x + PANE_WIDTH / 2.0F && this.my >= top && this.my < top + 34.0F;
+         String name = all[i].name().replace('_', ' ');
+         this.eyeSwitch(context, x, top + 17.0F, 26.0F, this.glide(all[i], on ? 1.0F : 0.0F, 18.0F), on ? this.style.accent : this.style.quiet, alpha);
+         text(context, this.style.text, name, x + 34.0F, top + 17.0F, 19.0F, fade(on || over ? this.style.ink : this.style.quiet, alpha));
+         this.choice(x, top, PANE_WIDTH / 2.0F, 34.0F, from, bottom, AnimationPreview.pose, i);
+      }
+   }
+
+   private void choice(float x, float y, float w, float h, float from, float bottom, ModeSetting<?> setting, int index) {
+      float top = Math.max(y, from);
+      float end = Math.min(y + h, bottom);
+      if (end > top) {
+         this.hits.add(new Hit(x, top, w, end - top, Kind.CHOICE, setting, index));
+      }
+   }
+
+   private static String format(double value, double increment) {
+      if (increment >= 1.0) {
+         return String.valueOf(Math.round(value));
+      }
+
+      int digits = Math.max(1, Math.min(3, (int)Math.ceil(-Math.log10(increment))));
+      return String.format(Locale.ROOT, "%." + digits + "f", value);
+   }
+
+   // Mouse and keyboard
+
+   private PictureRoom room() {
+      return this.rooms.get(this.style);
+   }
+
+   private Hit hitAt(Kind kind) {
+      for (int i = this.hits.size() - 1; i >= 0; i--) {
+         Hit hit = this.hits.get(i);
+         if (hit.kind() == kind && hit.contains(this.mx, this.my)) {
+            return hit;
+         }
+      }
+
+      return null;
+   }
+
+   public boolean clicked(double x, double y, int button) {
+      this.toDesign(x, y);
+      if (this.listening != null) {
+         this.bind(button);
+         return true;
+      }
+
+      this.keyboard = false;
+      this.editing = null;
+      this.searching = false;
+      Hit hit;
+      if (AnimationPreview.active() && this.hanger.contains(this.mx, this.my)) {
+         this.hanger.push(this.mx);
+      } else if ((hit = this.hitAt(Kind.SECTION)) != null) {
+         this.show(hit.index());
+      } else if (this.hitAt(Kind.HOME) != null) {
+         this.home();
+      } else if (this.hitAt(Kind.NEWS) != null) {
+         this.openNews();
+      } else if (this.hitAt(Kind.SEARCH) != null) {
+         this.seek();
+      } else if (this.hitAt(Kind.STAGE) != null) {
+         this.turningStage = true;
+         this.stagedAt = this.mx;
+      } else if (this.hitAt(Kind.CLOSE) != null) {
+         this.openSettings(this.opened);
+      } else if ((hit = this.hitAt(Kind.MODULE)) != null) {
+         Module module = (Module)hit.target();
+         this.selected = module;
+         if (button == 0) {
+            this.toggle(module);
+         } else if (button == 1) {
+            this.openSettings(module);
+         } else if (button == 2) {
+            module.toggleFavorite();
+         }
+      } else if ((hit = this.hitAt(Kind.CHOICE)) != null && button == 0) {
+         ((ModeSetting<?>)hit.target()).setModeIndex(hit.index());
+         if ((hit.target() == MenuPreview.style || hit.target() == AnimationPreview.pose) && this.shown != null && !this.shown.isEnabled()) {
+            this.toggle(this.shown);
+         }
+      } else if ((hit = this.hitAt(Kind.SLIDER)) != null && button == 0) {
+         this.dragging = (Setting<?>)hit.target();
+         if (this.dragging instanceof MinMaxSetting range) {
+            double at = this.along();
+            double span = Math.max(1.0E-9, range.getMax() - range.getMin());
+            double low = (range.getMinValue() - range.getMin()) / span;
+            double high = (range.getMaxValue() - range.getMin()) / span;
+            this.draggingMax = Math.abs(at - high) < Math.abs(at - low) || at > high;
+         }
+
+         this.drag();
+      } else if ((hit = this.hitAt(Kind.SETTING)) != null) {
+         Object[] target = (Object[])hit.target();
+         this.press((Module)target[0], (Setting<?>)target[1], button);
+      } else if (!this.inside) {
+         this.turning = true;
+         this.grabbedAt = this.mx;
+         this.grabbedFacing = this.facing;
+      }
+
+      return true;
+   }
+
+   /** Opens the list for a search; one begun on the ring ends there again. */
+   private void seek() {
+      this.searching = true;
+      if (this.news) {
+         // From here on the list shows modules again; the way back is the ring.
+         this.news = false;
+         this.passing = true;
+      }
+
+      if (!this.inside) {
+         this.inside = true;
+         this.passing = true;
+         this.scroll = 0.0;
+         this.scrollTarget = 0.0;
+      }
+   }
+
+   private void toggle(Module module) {
+      module.toggle();
+      if (module.isEnabled()) {
+         FrTlean.INSTANCE.getModuleManager().resolveClash(module);
+      }
+   }
+
+   private void press(Module module, Setting<?> setting, int button) {
+      if (button == 0) {
+         if (setting instanceof BooleanSetting value) {
+            value.toggle();
+         } else if (setting instanceof KeybindSetting value) {
+            this.listening = value;
+            this.listeningOwner = module;
+            value.setListening(true);
+         } else if (setting instanceof ActionSetting value) {
+            value.press();
+         } else if (setting instanceof StringSetting value) {
+            this.editing = value;
+            if (value.getValue() == null) {
+               value.setValue("");
+            }
+         }
+      }
+   }
+
+   private void bind(int key) {
+      this.listening.setKey(key);
+      if (this.listening.isModuleKey() && this.listeningOwner != null) {
+         this.listeningOwner.setKey(key);
+      }
+
+      this.boundAt = System.nanoTime();
+      this.stopListening();
+   }
+
+   private double along() {
+      return Math.max(0.0, Math.min(1.0, (this.mx - PANE) / PANE_WIDTH));
+   }
+
+   private void drag() {
+      double at = this.along();
+      if (this.dragging instanceof NumberSetting number) {
+         number.setValue(number.getMin() + at * (number.getMax() - number.getMin()));
+      } else if (this.dragging instanceof MinMaxSetting range) {
+         double value = range.getMin() + at * (range.getMax() - range.getMin());
+         if (this.draggingMax) {
+            range.setMaxValue(Math.max(value, range.getMinValue()));
+         } else {
+            range.setMinValue(Math.min(value, range.getMaxValue()));
+         }
+      }
+   }
+
+   /** Ctrl and the wheel over a slider: exactly one step. With two ends it moves the nearer one. */
+   private void nudge(Hit slider, double steps) {
+      if (slider.target() instanceof NumberSetting number) {
+         number.setValue(number.getValue() + steps * number.getIncrement());
+      } else if (slider.target() instanceof MinMaxSetting range) {
+         double at = range.getMin() + this.along() * (range.getMax() - range.getMin());
+         double step = steps * range.getIncrement();
+         if (at > (range.getMinValue() + range.getMaxValue()) / 2.0) {
+            range.setMaxValue(Math.max(range.getMaxValue() + step, range.getMinValue()));
+         } else {
+            range.setMinValue(Math.min(range.getMinValue() + step, range.getMaxValue()));
+         }
+      }
+   }
+
+   public boolean dragged(double x, double y, int button, double dx, double dy) {
+      this.toDesign(x, y);
+      if (this.turning) {
+         this.facing = this.grabbedFacing - (this.mx - this.grabbedAt) / RING_WIDE * 4.0 / Math.PI;
+         this.section = Math.floorMod((int)Math.rint(this.facing), SECTIONS.length);
+         return true;
+      }
+
+      if (this.turningStage) {
+         this.stage.turn((this.mx - this.stagedAt) * 0.8);
+         this.stagedAt = this.mx;
+         return true;
+      }
+
+      if (this.dragging == null) {
+         return super.dragged(x, y, button, dx, dy);
+      }
+
+      this.drag();
+      return true;
+   }
+
+   public boolean released(double x, double y, int button) {
+      if (this.dragging != null) {
+         this.toDesign(x, y);
+         this.drag();
+         this.dragging = null;
+      }
+
+      this.turningStage = false;
+      if (this.turning) {
+         // A quick throw carries it one section further.
+         this.turning = false;
+         this.facing += Math.max(-1.0, Math.min(1.0, this.turn.speed * 0.10));
+         this.turnBy(0);
+      }
+
+      return super.released(x, y, button);
+   }
+
+   public boolean method_25401(double x, double y, double across, double down) {
+      this.toDesign(x, y);
+      Hit slider = this.hitAt(Kind.SLIDER);
+      if (KeyUtils.isKeyPressed(341)) {
+         if (slider != null) {
+            this.nudge(slider, Math.signum(down));
+         }
+
+         return true;
+      }
+
+      if (!this.inside) {
+         this.keyboard = false;
+         if (!this.turning && down != 0.0) {
+            this.turnBy(down < 0.0 ? 1 : -1);
+         }
+
+         return true;
+      }
+
+      double by = down * ClickGUI.scrollSpeed.getValue() * 2.9;
+      if (this.opened != null && this.mx >= PANE - 14.0F) {
+         this.paneScrollTarget -= by;
+      } else {
+         this.scrollTarget -= by;
+      }
+
+      return true;
+   }
+
+   public boolean keyPressed(int key, int scancode, int modifiers) {
+      if (this.listening != null) {
+         if (key == 256) {
+            this.stopListening();
+         } else {
+            this.bind(key != 259 && key != 261 ? key : -1);
+         }
+
+         return true;
+      }
+
+      if (this.editing != null) {
+         String now = this.editing.getValue();
+         if (key == 259 && now != null && !now.isEmpty()) {
+            this.editing.setValue(now.substring(0, now.length() - 1));
+         } else if (key == 256 || key == 257 || key == 335) {
+            this.editing = null;
+         }
+
+         return true;
+      }
+
+      if (this.searching) {
+         if (key == 259) {
+            this.search = this.search.isEmpty() ? "" : this.search.substring(0, this.search.length() - 1);
+            this.searching = !this.search.isEmpty();
+            if (!this.searching && this.passing) {
+               this.home();
+            }
+
+            return true;
+         } else if (key == 256) {
+            this.search = "";
+            this.searching = false;
+            if (this.passing) {
+               this.home();
+            }
+
+            return true;
+         }
+      }
+
+      if (!this.inside) {
+         switch (key) {
+            case 258 -> this.turnBy((modifiers & 1) != 0 ? -1 : 1);
+            case 262, 263 -> this.turnBy(key == 262 ? 1 : -1);
+            case 257, 335, 264 -> {
+               this.keyboard = true;
+               this.show(this.section);
+            }
+            default -> {
+               return super.keyPressed(key, scancode, modifiers);
+            }
+         }
+
+         return true;
+      }
+
+      switch (key) {
+         case 256 -> this.home();
+         case 258 -> {
+            this.keyboard = true;
+            this.show((this.section + ((modifiers & 1) != 0 ? SECTIONS.length - 1 : 1)) % SECTIONS.length);
+         }
+         case 264, 265 -> this.step(key == 264 ? 1 : -1);
+         case 262, 263 -> {
+            if (this.selected != null && this.keyboard) {
+               this.openSettings(key == 262 && this.opened != this.selected || key == 263 && this.opened == this.selected ? this.selected : this.opened);
+            }
+         }
+         case 257, 335 -> {
+            this.keyboard = true;
+            this.searching = false;
+            if (this.selected == null) {
+               this.step(1);
+            }
+
+            if (this.selected != null) {
+               this.toggle(this.selected);
+            }
+         }
+         default -> {
+            return super.keyPressed(key, scancode, modifiers);
+         }
+      }
+
+      return true;
+   }
+
+   private void step(int by) {
+      if (this.news) {
+         this.scrollTarget += by * 60.0;
+         return;
+      }
+
+      List<Module> modules = this.modules();
+      if (!modules.isEmpty()) {
+         this.keyboard = true;
+         int at = this.selected == null ? -1 : modules.indexOf(this.selected);
+         at = at < 0 ? 0 : Math.max(0, Math.min(modules.size() - 1, at + by));
+         this.selected = modules.get(at);
+         double tall = INDEX_BOTTOM - INDEX_TOP;
+         double down = at / this.columns() * ROW;
+         this.scrollTarget = Math.max(down + ROW - tall, Math.min(down, this.scrollTarget));
+      }
+   }
+
+   public boolean typed(char letter, int modifiers) {
+      if (letter < ' ' || letter == 127 || System.nanoTime() - this.boundAt < 60_000_000L) {
+         return false;
+      } else if (this.editing != null) {
+         this.editing.setValue((this.editing.getValue() == null ? "" : this.editing.getValue()) + letter);
+         return true;
+      } else if (this.listening == null && (this.searching || Character.isLetterOrDigit(letter))) {
+         if (this.search.length() < 32) {
+            this.search = this.search + letter;
+         }
+
+         this.seek();
+         this.selected = null;
+         this.scrollTarget = 0.0;
+         return true;
+      } else {
+         return super.typed(letter, modifiers);
+      }
+   }
+
+   public boolean method_25421() {
+      return false;
+   }
+
+   protected void method_25426() {
+      super.method_25426();
+      this.openedAt = System.currentTimeMillis();
+      this.lastFrame = 0L;
+      this.eye.place(EyeMotion.Mood.CALM, 0.0);
+   }
+
+   public void method_25419() {
+      FrTlean.INSTANCE.getModuleManager().getModule(ClickGUI.class).setEnabledStatus(false);
+      this.onGuiClose();
+   }
+
+   public void onGuiClose() {
+      FrTlean.mc.method_1507(FrTlean.INSTANCE.previousScreen);
+      this.search = "";
+      this.searching = false;
+      this.editing = null;
+      this.dragging = null;
+      this.keyboard = false;
+      this.inside = false;
+      this.news = false;
+      this.passing = false;
+      this.turning = false;
+      this.opened = null;
+      this.shown = null;
+      this.selected = null;
+      this.depth.at = 0.0;
+      this.depth.speed = 0.0;
+      this.anim.clear();
+      this.hanger.hide();
+      this.stopListening();
+   }
+}

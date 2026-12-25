@@ -1,0 +1,136 @@
+package flipperengine.news;
+
+import java.util.List;
+
+/** What every version brought, newest first. The injector and the menu in the game both show this list. */
+public record Updates(String version, List<String> added, List<String> changed) {
+   public static final List<Updates> ALL = List.of(
+      new Updates(
+         "VFX 1.0.5",
+         List.of(
+            "Owner control, a second program in the download: if you agree, the owner can start Flipper in your Minecraft, take it out, or start it with settings for you",
+            "You choose whether the owner has to wait 10 seconds for you before every start or may start right away, and you can switch it off at any time"
+         ),
+         List.of()
+      ),
+      new Updates(
+         "VFX 1.0.4",
+         List.of(
+            "Double Anchor, in the Combat section: one key press places an anchor, charges and blows it, then does it all again in the same block, even in the air",
+            "Sign in once: this computer remembers you",
+            "The program updates itself, and every injection brings the newest client",
+            "Messages from the owner show up in the game"
+         ),
+         List.of(
+            "Config Share codes have six letters now",
+            "Key Pearl has a Speed bar"
+         )
+      ),
+      new Updates(
+         "VFX 1.0.3",
+         List.of(
+            "Accounts: sign in with a name and a password. Once the owner approves you, your copy belongs to you and your computer",
+            "Sound HUD works with YouTube and browser videos, not only Spotify"
+         ),
+         List.of("When something stops an injection, the injector now says exactly what it was")
+      ),
+      new Updates(
+         "VFX 1.0.2",
+         List.of("The eye greets you in the terminal: while installing on Linux, and when you open FlipperEngine.bat on Windows"),
+         List.of()
+      ),
+      new Updates(
+         "VFX 1.0.0",
+         List.of(
+            "Behind Glass and Late Night, two new Menu Preview styles with ordinary switches",
+            "A live preview for every module in the VFX section, with the settings it has right now"
+         ),
+         List.of(
+            "White Lily is drawn much sharper, and all backgrounds now fit your screen pixel by pixel",
+            "The icon of the Combat section looks like a real end crystal",
+            "Versions are now counted like this one: the next is VFX 1.0.1"
+         )
+      ),
+      new Updates(
+         "VFX9",
+         List.of(
+            "No Suicide, in Anchor Macro and Crystal Macro: they wait while the blast would kill you and there is no totem in your off hand, and go on once you hold one"
+         ),
+         List.of(
+            "Anchor Macro no longer puts an obsidian into the crater after the blast, even when you keep right click held",
+            "Hit Crystal places one obsidian for each crystal instead of a row of them",
+            "Hit Crystal no longer pulls you back to obsidian after you pick another slot yourself",
+            "Hit Crystal stays on the sword when somebody stands where the block would go",
+            "Crystal Macro stops over a dead player when nobody else is close. Turn off Stop on Kill to keep the old way"
+         )
+      ),
+      new Updates(
+         "VFX8",
+         List.of(
+            "Doll, in the VFX section: play as a porcelain doll with a pale frilled dress and long hair. She walks, runs, sits and fights in her own way. Only you see her",
+            "Sound HUD, in the VFX section: shows the song or video that plays on your computer, in the colors of its cover",
+            "Pause, skip and seek from the Sound HUD while the chat or the pause menu is open, or with keys you choose",
+            "A live preview of the doll in her settings"
+         ),
+         List.of()
+      ),
+      new Updates(
+         "VFX7",
+         List.of(
+            "Mouse Totem: after a pop your inventory stays open until the totem is in, then it closes by itself",
+            "Fullbright, in the VFX section",
+            "Cape: the lily picture on a real Minecraft cape, with the same shape and the same swing. Only you see it",
+            "White Lily, a new Menu Preview style with falling white flowers",
+            "A live preview in the settings of the player effects. Drag it to turn"
+         ),
+         List.of(
+            "Your player walks onto the title screen from the right and stops",
+            "Search shows names that start with your text first"
+         )
+      ),
+      new Updates(
+         "VFX6",
+         List.of(
+            "This page, in the injector and in the menu in the game",
+            "Anchor Macro: Speed goes up to 25. At 25 the anchor blows up in the same tick you place it"
+         ),
+         List.of(
+            "Anchor Macro starts at Speed 20 instead of 16",
+            "Anchor Macro no longer clicks once more after the anchor is gone",
+            "Injecting hardly interrupts the game any more",
+            "The injector opens faster and needs far less memory and processor"
+         )
+      ),
+      new Updates(
+         "VFX5",
+         List.of(
+            "FPS Boost: Smart Drawing, Skip Hidden, Light Ticks, No FPS Limit, Light Packets and Free Memory"
+         ),
+         List.of(
+            "Effects also show up next to Sodium, Iris and other performance mods",
+            "Jump Eye is a see-through eye inside a circle",
+            "Glowy shines stronger, by day and by night"
+         )
+      ),
+      new Updates(
+         "VFX4",
+         List.of("A crystal as the sign of the Combat section"),
+         List.of(
+            "Trigger Bot reacts much faster",
+            "Aim Assist stays on its target",
+            "Hit Crystal and Mouse Totem were reworked",
+            "AutoWTap is only in the Sword section now"
+         )
+      ),
+      new Updates(
+         "VFX3",
+         List.of("The menu as a ring around the chrome eye", "Black glass buttons on the title screen"),
+         List.of("Mouse Totem is faster and makes smarter moves")
+      ),
+      new Updates(
+         "VFX2",
+         List.of("13 effects in the VFX section", "A title screen that matches the menu"),
+         List.of("D TAP no longer ends up in the wrong slot")
+      )
+   );
+}

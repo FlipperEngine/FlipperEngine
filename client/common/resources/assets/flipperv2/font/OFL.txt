@@ -1,0 +1,6 @@
+Fonts in this folder, all under the SIL Open Font License 1.1. The licence of each is beside it.
+
+Anybody.ttf                      OFL-anybody.txt
+Host.ttf, Host-SemiBold.ttf      Host Grotesk, OFL-hostgrotesk.txt
+Geist-SemiBold.ttf               OFL-Geist.txt
+ZenMaru.ttf                      Zen Maru Gothic, OFL-zenmarugothic.txt

@@ -1,0 +1,15 @@
+# The license server is a Cloudflare Pages project, so its address, flipperengine-license.pages.dev, does not show the name of the account.
+# npm run deploy publishes it; npm run dev runs it here with a store of its own.
+name = "flipperengine-license"
+compatibility_date = "2024-11-01"
+pages_build_output_dir = "dist"
+
+# The store of members, their one device, the versions of the client, and the program for Windows and Linux.
+[[kv_namespaces]]
+binding = "LIC"
+id = "f173dc96bdb94a8d976b9a91edfa4ca4"
+
+# Secrets, set on the project and never written in a file here:
+#   ADMIN_KEY   the password of your control panel
+#   TOKEN_KEY   signs the short login passes
+#   CLIENT_KEY  wraps the clients in the store; after a change of it every client has to be uploaded again
