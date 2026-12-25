@@ -54,7 +54,7 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
    private final KeybindSetting activateKey = new KeybindSetting(EncryptedString.of("Activate Key"), GLFW.GLFW_KEY_R, false)
       .setDescription(EncryptedString.of("Each press does both anchors where you look. Look away and it waits, for up to two seconds. On right click it only starts with an anchor in your hand"));
    private final NumberSetting delay = new NumberSetting(EncryptedString.of("Delay"), 0.0, 10.0, 1.0, 0.1)
-      .setDescription(EncryptedString.of("Ticks between its six steps. Decimals count: 1 = one tick (50ms), 0 = everything at once"));
+      .setDescription(EncryptedString.of("Ticks between the steps of the first anchor. Decimals count: 1 = one tick (50ms), 0 = everything at once"));
    private final NumberSetting explodeSlot = new NumberSetting(EncryptedString.of("Explode Slot"), 1.0, 9.0, 1.0, 1.0)
       .setDescription(EncryptedString.of("The slot it blows both anchors up with. Anything but glowstone"));
    private final BooleanSetting noSuicide = new BooleanSetting(EncryptedString.of("No Suicide"), true)
@@ -65,9 +65,12 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
             "The game shields everybody for half a second after a hit. On: the second anchor is ready at once and goes off when that is over, or earlier if you are pushed out of reach. Off: it goes off at once and hardly hurts who was hit already"
          )
       );
+   private final NumberSetting secondDelay = new NumberSetting(EncryptedString.of("Second Delay"), 0.0, 20.0, 5.0, 0.1)
+      .setDescription(EncryptedString.of("Ticks before each step of the second anchor, so it comes slower than the first. The same as Delay = both equally fast"));
    /** Of the 20 ticks a hit is remembered the first 10 shield, and one more for a server that runs a little behind. */
    private static final int SHIELDED = 11;
    private final TickDelay pace = new TickDelay(this.delay::getValue);
+   private final TickDelay secondPace = new TickDelay(this.secondDelay::getValue);
    private volatile boolean wanted;
    /** The step that comes next, -1 while nothing happens. */
    private int step = -1;
@@ -86,7 +89,7 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
          -1,
          Category.COMBAT
       );
-      this.addSettings(new Setting[]{this.activateKey, this.delay, this.explodeSlot, this.noSuicide, this.fullDamage});
+      this.addSettings(new Setting[]{this.activateKey, this.delay, this.explodeSlot, this.noSuicide, this.fullDamage, this.secondDelay});
    }
 
    @Override
@@ -184,7 +187,7 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
 
       while (this.step >= 0 && this.clock == 0 && this.act()) {
          this.step = this.step + 1 == LAST ? -1 : this.step + 1;
-         this.clock = this.pace.next();
+         this.clock = (this.step < ROUND ? this.pace : this.secondPace).next();
       }
    }
 
