@@ -32,6 +32,7 @@ export const ADMIN_PAGE = `<!doctype html>
   .skin { width:40px; height:80px; flex:0 0 auto; image-rendering:pixelated; }
   .who { min-width:150px; }
   .who .plays { font-size:14px; }
+  .who .plays.none { color:var(--quiet); font-size:13px; }
   .who .name { font-weight:600; font-size:16px; }
   .who .meta { font-size:12px; color:var(--quiet); margin-top:1px; }
   .dot { display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:6px; vertical-align:middle; }
@@ -129,6 +130,8 @@ const UNITS = { minutes:1, hours:60, days:1440 };
 const typed = {}, codes = {}, helpers = {};
 /** What you asked a computer to do and how far that is: { id, until, text, bad }. */
 const asked = {};
+/** Whom you just removed. The store may still show them for a minute. */
+const gone = {};
 let shown = "";
 
 function when(ms){ if(!ms) return "never"; const d=new Date(ms); return d.toLocaleDateString()+" "+d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}); }
@@ -159,7 +162,7 @@ function remote(u){
 }
 
 /** The player as he stands in the game, seen from the front. */
-function skinOf(m){ return m ? '<canvas class="skin" width="16" height="32" role="img" aria-label="Skin of '+esc(m.name)+'" data-skin="'+esc(m.skin||"")+'"'+(m.slim?' data-slim="1"':"")+'></canvas>' : ""; }
+function skinOf(m){ return '<canvas class="skin" width="16" height="32" role="img" aria-label="'+(m?"Skin of "+esc(m.name):"No skin yet")+'" data-skin="'+esc(m&&m.skin||"")+'"'+(m&&m.slim?' data-slim="1"':"")+'></canvas>'; }
 function drawSkins(){
   for(const c of document.querySelectorAll("canvas.skin")){
     const g = c.getContext("2d"), arm = c.dataset.slim ? 3 : 4;
@@ -187,8 +190,8 @@ function row(u, now){
   const computers = u.devices.length ? (u.devices.length>1 ? u.devices.length+" computers" : "computer "+esc(u.devices[0])) : "no computer yet";
   const act = u.owner ? btn("reset","Sign out everywhere","ghost")
     : wait ? timeBox(u)+btn("allow","Allow in")+btn("del","Refuse","danger")
-    : timeBox(u)+btn("allow",live?"Set time":"Let in",live?"ghost":"")+(live?btn("block","Block","danger"):"")+btn("reset","Reset computer","ghost");
-  return '<div class="card'+(wait?" wait":"")+'" data-name="'+esc(u.name)+'">'+skinOf(u.minecraft)+'<div class="who"><div class="name"><span class="dot '+(wait?"wait":live?"ok":"bad")+'"></span>'+esc(u.name)+'</div>'+(u.minecraft?'<div class="plays">Plays as '+esc(u.minecraft.name)+'</div>':"")
+    : timeBox(u)+btn("allow",live?"Set time":"Let in",live?"ghost":"")+(live?btn("block","Block","danger"):"")+btn("reset","Reset computer","ghost")+btn("remove","Delete","danger");
+  return '<div class="card'+(wait?" wait":"")+'" data-name="'+esc(u.name)+'">'+(wait?"":skinOf(u.minecraft))+'<div class="who"><div class="name"><span class="dot '+(wait?"wait":live?"ok":"bad")+'"></span>'+esc(u.name)+'</div>'+(u.minecraft?'<div class="plays">Plays as '+esc(u.minecraft.name)+'</div>':wait?"":'<div class="plays none">Name and skin show up after the next inject</div>')
     + '<div class="meta">'+label+', '+computers+(wait?"":", last played "+when(u.seen))+'</div></div><span class="sp"></span><div class="act">'+act+'</div>'+remote(u)+'</div>';
 }
 
@@ -196,6 +199,7 @@ async function load(force){
   let data;
   try { data = await api("/api/admin/users"); } catch(e){ if(KEY) toast("The server did not answer"); return; }
   if(data.error || !data.users){ toast("The server did not answer"); return; }
+  data.users = data.users.filter((u)=>!(gone[u.name] >= u.createdAt && Date.now()-gone[u.name] < 120000));
   const waiting = data.users.filter((u)=>u.state==="pending"), members = data.users.filter((u)=>u.state!=="pending");
   const next = [waiting.map((u)=>row(u,data.now)).join("") || '<div class="empty">No new requests. When somebody makes an account in the program, it shows up here.</div>',
     members.map((u)=>row(u,data.now)).join("") || '<div class="empty">No members yet.</div>'];
@@ -219,7 +223,7 @@ document.addEventListener("input", (e)=>{
 document.addEventListener("click", async (e)=>{
   const b = e.target.closest("[data-act]"); if(!b) return;
   const card = b.closest(".card"), name = card.dataset.name;
-  const go = { allow, block, reset, del, inject:(n)=>order(n,"inject"), takeout:(n)=>order(n,"remove"), config:withCode }[b.dataset.act];
+  const go = { allow, block, reset, del, remove, inject:(n)=>order(n,"inject"), takeout:(n)=>order(n,"remove"), config:withCode }[b.dataset.act];
   b.disabled = true;
   try { await go(name, card); } catch(err){ if(KEY) toast("That did not work. Try again"); } finally { b.disabled = false; }
 });
@@ -232,7 +236,8 @@ async function allow(name, card){
 }
 async function block(name){ if(await send("/api/admin/block",{username:name})){ toast(name+" is blocked. An open game closes within a minute"); await load(true); } }
 async function reset(name){ if(await send("/api/admin/reset-device",{username:name})){ toast(name+" has to sign in again, from any computer"); await load(true); } }
-async function del(name){ if(await send("/api/admin/delete",{username:name})){ toast("Removed "+name); await load(true); } }
+async function del(name){ if(await send("/api/admin/delete",{username:name})){ gone[name] = Date.now(); toast("Removed "+name); await load(true); } }
+async function remove(name){ if(confirm("Delete "+name+" from the list? The account and its time are gone for good, and an open game closes the client within a minute.")) await del(name); }
 async function withCode(name, card){
   const code = card.querySelector(".with input").value.trim();
   if(!/^[2-9a-z]{6}$/i.test(code)){ toast("A config code has six letters and numbers"); return; }
