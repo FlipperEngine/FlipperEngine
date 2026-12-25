@@ -123,7 +123,7 @@ public final class ServerEye {
       float height = FrTlean.mc.method_22683().method_4506();
       Draw.begin(context);
       EyeView.room(context, room(), 1.0F);
-      EyeView.draw(context, MOTION, width / 2.0F, height * (phase == Phase.REFUSED ? 0.36F : 0.44F), size(width, height), 1.0F, 1.0F, eye());
+      EyeView.draw(context, MOTION, width / 2.0F, height * (phase == Phase.REFUSED && !Festive.hat() ? 0.36F : middle()), size(width, height), 1.0F, 1.0F, eye());
       if (phase == Phase.REFUSED) {
          // The reason and the buttons stay readable over the lid.
          EyeView.cover(context, 0.62F * (float)Math.min(1.0, age / 0.5));
@@ -160,14 +160,14 @@ public final class ServerEye {
          if (phase == Phase.LEAVING) {
             float left = 1.0F - (float)Math.max(0.0, (age - LEAVE) / CLEAR);
             EyeView.room(context, room(), left);
-            EyeView.draw(context, MOTION, width / 2.0F, height * 0.44F, size(width, height), 1.0F, left, eye());
+            EyeView.draw(context, MOTION, width / 2.0F, height * middle(), size(width, height), 1.0F, left, eye());
          } else if (age < SHOWN + DIVE) {
             double dive = Math.max(0.0, (age - SHOWN) / DIVE);
             float zoom = (float)Math.pow(12.0, dive * dive);
             float shake = (float)MOTION.shake() * height / 720.0F;
             EyeView.room(context, room(), 1.0F);
             EyeView.draw(
-               context, MOTION, width / 2.0F + shake * (float)Math.sin(age * 83.0), height * 0.44F + shake * (float)Math.cos(age * 71.0),
+               context, MOTION, width / 2.0F + shake * (float)Math.sin(age * 83.0), height * middle() + shake * (float)Math.cos(age * 71.0),
                size(width, height), zoom, 1.0F, eye());
             EyeView.cover(context, (float)Math.max(0.0, dive * 2.0 - 1.0));
          } else {
@@ -192,8 +192,13 @@ public final class ServerEye {
       return eye().isEmpty() ? Color.WHITE : Color.BLACK;
    }
 
+   /** With the hat on, the eye makes room for it. */
+   private static float middle() {
+      return Festive.hat() ? 0.54F : 0.44F;
+   }
+
    private static float size(float width, float height) {
-      return Math.min(height * 0.96F, width / 1.5F);
+      return Math.min(height * (Festive.hat() ? 0.70F : 0.96F), width / 1.5F);
    }
 
    private static String text(class_412 screen) {

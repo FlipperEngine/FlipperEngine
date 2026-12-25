@@ -54,7 +54,8 @@ final class PictureRoom {
          // The eye in the picture of the lily is where the ring of sections turns around.
          new PictureRoom(MenuStyle.WHITE_LILY, "flowers/lily-backdrop", 0.4805F, 1.06F, false, 26),
          new PictureRoom(MenuStyle.BEHIND_GLASS, "rooms/behind-glass", 0.5F, 1.06F, true, 0),
-         new PictureRoom(MenuStyle.LATE_NIGHT, "rooms/late-night", 0.5F, 1.02F, true, 0)
+         new PictureRoom(MenuStyle.LATE_NIGHT, "rooms/late-night", 0.5F, 1.02F, true, 0),
+         new PictureRoom(MenuStyle.CHRISTMAS, "rooms/christmas", 0.5F, 1.02F, true, 0)
       }) {
          rooms.put(room.style, room);
       }

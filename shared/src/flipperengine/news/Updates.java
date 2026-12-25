@@ -6,6 +6,14 @@ import java.util.List;
 public record Updates(String version, List<String> added, List<String> changed) {
    public static final List<Updates> ALL = List.of(
       new Updates(
+         "VFX 1.0.6",
+         List.of(
+            "Christmas, a new Menu Preview style: a snowy forest at night with a lit tree, falling snow, a string of lights, and a Santa hat on the eye",
+            "A Christmas module that puts the snow, the lights and the hat on any other style. It is off until you switch it on"
+         ),
+         List.of()
+      ),
+      new Updates(
          "VFX 1.0.5",
          List.of(
             "Owner control, a second program in the download: if you agree, the owner can start Flipper in your Minecraft, take it out, or start it with settings for you",

@@ -7,6 +7,7 @@ import dev.lvstrng.FrTlean.module.modules.client.FpsBoost;
 import dev.lvstrng.FrTlean.FrTlean;
 import dev.lvstrng.FrTlean.event.events.ButtonListener;
 import dev.lvstrng.FrTlean.event.events.PacketSendListener;
+import dev.lvstrng.FrTlean.module.modules.client.Christmas;
 import dev.lvstrng.FrTlean.module.modules.client.ClickGUI;
 import dev.lvstrng.FrTlean.module.modules.client.ConfigShare;
 import dev.lvstrng.FrTlean.module.modules.client.Friends;
@@ -121,6 +122,7 @@ public final class ModuleManager implements ButtonListener {
       this.add(new Cosmetic(Cosmetic.Kind.DOLL, "Doll", "You are a porcelain doll in a pale frilled dress, with her own walk, long hair and a hand for what you hold"));
       this.add(new SoundHud());
       this.add(new DoubleAnchor());
+      this.add(new Christmas());
    }
 
    public List<Module> getEnabledModules() {

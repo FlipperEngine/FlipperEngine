@@ -135,6 +135,7 @@ public final class ClickGui extends BaseScreen {
    private boolean turningStage;
    private double stagedAt;
    private final StarRoom stars = new StarRoom();
+   private final Festive festive = new Festive();
    /** 0 while the ring is open, 1 when a section is. */
    private final Spring depth = new Spring();
    private boolean inside;
@@ -582,6 +583,8 @@ public final class ClickGui extends BaseScreen {
             this.stars.draw(context, this.width, this.height, moved, (float)this.eye.lookX(), (float)this.eye.lookY(), ring, alpha);
          }
       }
+
+      this.festive.draw(context, this.width, this.height, moved, (float)this.eye.lookX(), style.dark(), alpha * fresh);
    }
 
    /** How much of the picture goes away while a section is open. */
@@ -589,7 +592,7 @@ public final class ClickGui extends BaseScreen {
       return switch (style) {
          case WHITE_LILY -> 0.74F;
          case BEHIND_GLASS -> 0.84F;
-         case LATE_NIGHT -> 0.64F;
+         case LATE_NIGHT, CHRISTMAS -> 0.64F;
          default -> 0.60F;
       };
    }
@@ -675,6 +678,12 @@ public final class ClickGui extends BaseScreen {
       float eyeX = between(MIDDLE, EYE_X, in);
       float eyeY = between(RING_Y, EYE_Y, in);
       float tall = between(372.0F, 122.0F, in);
+      if (Festive.hat()) {
+         // Room for the hat, under the name and the edge of the screen
+         eyeY += between(16.0F, 10.0F, in);
+         tall *= between(0.88F, 0.82F, in);
+      }
+
       float fresh = since(this.styledAt, 260.0);
       if (this.inside) {
          this.hits.add(new Hit(EYE_X - 74.0F, EYE_Y - 44.0F, 148.0F, 88.0F, Kind.HOME, null, 0));
@@ -1295,7 +1304,7 @@ public final class ClickGui extends BaseScreen {
          MenuStyle look = MenuStyle.of(all[i]);
          if (!look.picture()) {
             rect(context, fade(look.paper, alpha), x, y + 8.0F, w, h, 0.0F);
-            EyeView.draw(context, this.eye, x + w / 2.0F, y + 8.0F + h / 2.0F, h, 1.0F, alpha, look.eye);
+            EyeView.bare(context, this.eye, x + w / 2.0F, y + 8.0F + h / 2.0F, h, 1.0F, alpha, look.eye);
          } else {
             this.rooms.get(look).thumbnail(context, x, y + 8.0F, w, h, alpha);
          }

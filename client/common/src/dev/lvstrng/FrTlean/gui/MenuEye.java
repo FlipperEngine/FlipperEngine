@@ -16,6 +16,7 @@ public final class MenuEye {
    private static final EyeMotion MOTION = new EyeMotion();
    private static Puppet puppet = new Puppet();
    private static final StarRoom STARS = new StarRoom();
+   private static final Festive FESTIVE = new Festive();
    private static final Map<MenuStyle, PictureRoom> ROOMS = PictureRoom.all();
    private static final Picture GLOW = new Picture("gui/halo.png");
    private static long last;
@@ -68,17 +69,27 @@ public final class MenuEye {
          STARS.draw(context, width, height, (float)delta, (float)MOTION.lookX(), (float)MOTION.lookY(), 0.0F, 1.0F);
       }
 
+      boolean watches = style.watches();
+      boolean hat = Festive.hat();
+      FESTIVE.draw(context, width, height, (float)delta, (float)MOTION.lookX(), style.dark(), 1.0F);
       if (title) {
          // The eye and the name share whatever is left above the first button, at any GUI scale and with buttons of other mods.
          float edge = height * 0.018F;
          float space = firstButton(screen, height) - edge * 2.0F;
          float size = Math.min(height * 0.056F, space * 0.16F);
-         boolean chrome = style == MenuStyle.CHROME_EYE;
+         boolean chrome = style.eye.equals("chrome-");
          // How much of its picture an eye fills, and how far its middle is below the top of that.
          float filled = chrome ? 0.70F : 0.47F;
          float middle = chrome ? 0.385F : 0.22F;
+         if (hat) {
+            // The hat stands on top of that.
+            float above = chrome ? 0.37F : 0.48F;
+            filled += above;
+            middle += above;
+         }
+
          float eye = Math.min(Math.min((space - size * 1.3F) / filled, height * 0.64F), width / 1.5F);
-         if (!picture) {
+         if (watches) {
             EyeView.draw(context, MOTION, width / 2.0F, edge + (space - size * 1.3F - eye * filled) / 2.0F + eye * middle, eye * (style == MenuStyle.ANGRY_EYE ? 1.06F : 1.0F), 1.0F, 1.0F, style.eye);
          } else {
             // The picture is what counts here; over a face or a room the name stays small.
@@ -87,7 +98,7 @@ public final class MenuEye {
 
          EyeView.shade(context, false, style.dark() ? 0.0F : 1.0F);
          String name = "FlipperEngine V2.1";
-         float line = picture ? edge + space * (style == MenuStyle.ANIME_FLOWERS ? 0.62F : lily ? 0.24F : 0.20F) : edge + space - size * 0.46F;
+         float line = !watches ? edge + space * (style == MenuStyle.ANIME_FLOWERS ? 0.62F : lily ? 0.24F : 0.20F) : edge + space - size * 0.46F;
          if (lily) {
             float wide = style.display.width(name, size) * 1.5F;
 
@@ -108,8 +119,8 @@ public final class MenuEye {
          double lookY = (FrTlean.mc.field_1729.method_1604() / Math.max(1, FrTlean.mc.method_22683().method_4507()) - 0.50) * 2.0;
          puppet.draw(context, delta, width, height, Math.min(width * 0.87F, beside), Math.max(-1.0, Math.min(1.0, lookX)), Math.max(-1.0, Math.min(1.0, lookY)));
       } else {
-         if (!picture) {
-            EyeView.draw(context, MOTION, width / 2.0F, height * 0.50F, Math.min(height * 0.98F, width / 1.5F), 1.0F, 1.0F, style.eye);
+         if (watches) {
+            EyeView.draw(context, MOTION, width / 2.0F, height * (hat ? 0.57F : 0.50F), Math.min(height * (hat ? 0.72F : 0.98F), width / 1.5F), 1.0F, 1.0F, style.eye);
          }
 
          EyeView.shade(context, false, style.dark() ? 0.0F : 1.0F);

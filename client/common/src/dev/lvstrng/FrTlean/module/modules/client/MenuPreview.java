@@ -28,6 +28,7 @@ public final class MenuPreview extends Module {
       White_Eye,
       White_Lily,
       Behind_Glass,
-      Late_Night
+      Late_Night,
+      Christmas
    }
 }

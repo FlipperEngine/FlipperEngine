@@ -150,6 +150,19 @@ final class Picture {
       return Math.max(0, Math.min(255, Math.round(value)));
    }
 
+   /** The whole picture many times at once, with a colour for each. The places come from {@link #quad}. */
+   void many(class_332 context, float[] quads, int[] tints) {
+      class_1043 texture = this.texture();
+      if (texture != null) {
+         Draw.quads(context, Draw.pose(context).method_23760().method_23761(), texture, quads, tints);
+      }
+   }
+
+   static void quad(float[] quads, int index, float left, float top, float right, float bottom) {
+      float[] quad = {left, bottom, 0.0F, 1.0F, right, bottom, 1.0F, 1.0F, right, top, 1.0F, 0.0F, left, top, 0.0F, 0.0F};
+      System.arraycopy(quad, 0, quads, index * 16, 16);
+   }
+
    boolean draw(class_332 context, float x, float y, float width, float height, float alpha) {
       return this.draw(context, x, y, width, height, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, alpha);
    }

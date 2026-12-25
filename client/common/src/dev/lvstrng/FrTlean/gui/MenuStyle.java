@@ -11,7 +11,8 @@ enum MenuStyle {
    ANIME_FLOWERS("", new Color(0xFFFCFD), new Color(0x4B1C36), new Color(0x8A5872), new Color(0xC93A74), UiFont.MARU, UiFont.MARU, UiFont.MARU),
    WHITE_LILY("", new Color(0xFFFFFF), new Color(0x101012), new Color(0x4A4B50), new Color(0x101012), UiFont.HOST_BOLD, UiFont.WIDE, UiFont.HOST),
    BEHIND_GLASS("", new Color(0xFFFFFF), new Color(0x0D0D0F), new Color(0x4C4C52), new Color(0x0D0D0F), UiFont.HOST_BOLD, UiFont.WIDE, UiFont.HOST),
-   LATE_NIGHT("chrome-", new Color(0x090B13), new Color(0xF3F5FF), new Color(0xA9AFCB), new Color(0xD6DEFF), UiFont.HOST_BOLD, UiFont.WIDE, UiFont.HOST);
+   LATE_NIGHT("chrome-", new Color(0x090B13), new Color(0xF3F5FF), new Color(0xA9AFCB), new Color(0xD6DEFF), UiFont.HOST_BOLD, UiFont.WIDE, UiFont.HOST),
+   CHRISTMAS("chrome-", new Color(0x06141A), new Color(0xF3FAF8), new Color(0xA8C0BF), new Color(0xFFD893), UiFont.HOST_BOLD, UiFont.WIDE, UiFont.HOST);
 
    /** The set of pictures of this look's eye. */
    final String eye;
@@ -35,7 +36,7 @@ enum MenuStyle {
    }
 
    boolean dark() {
-      return this == CHROME_EYE || this == ANGRY_EYE || this == LATE_NIGHT;
+      return this == CHROME_EYE || this == ANGRY_EYE || this == LATE_NIGHT || this == CHRISTMAS;
    }
 
    /** A picture with flowers falling through it takes the place of the eye. */
@@ -48,14 +49,19 @@ enum MenuStyle {
       return this == BEHIND_GLASS || this == LATE_NIGHT;
    }
 
-   /** Whether a picture takes the place of the eye. */
+   /** Whether a picture fills the room. */
    boolean picture() {
-      return this.flowers() || this.plain();
+      return this.flowers() || this.plain() || this == CHRISTMAS;
+   }
+
+   /** Whether the eye itself is there, and nothing takes its place. */
+   boolean watches() {
+      return !this.picture() || this == CHRISTMAS;
    }
 
    /** Whether words need light behind them, because they lie on a picture with dark and bright places. */
    boolean busy() {
-      return this == WHITE_LILY || this.plain();
+      return this == WHITE_LILY || this == CHRISTMAS || this.plain();
    }
 
    static MenuStyle current() {
@@ -74,6 +80,7 @@ enum MenuStyle {
          case White_Lily -> WHITE_LILY;
          case Behind_Glass -> BEHIND_GLASS;
          case Late_Night -> LATE_NIGHT;
+         case Christmas -> CHRISTMAS;
       };
    }
 }

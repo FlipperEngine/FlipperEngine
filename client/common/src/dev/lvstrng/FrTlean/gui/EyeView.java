@@ -90,13 +90,25 @@ public final class EyeView {
       return texture;
    }
 
+   /** The eye with whatever it wears. Call between Draw.begin and Draw.end. */
+   public static void draw(class_332 context, EyeMotion motion, float centerX, float centerY, float height, float zoom, float alpha, String eye) {
+      bare(context, motion, centerX, centerY, height, zoom, alpha, eye);
+      if (Festive.hat()) {
+         float unit = height / HEIGHT * zoom;
+         float follow = (1.0F - 1.0F / zoom) * unit;
+         float x = centerX - (float)(motion.lookX() * 37.0) * follow;
+         float y = centerY - (5.0F + (float)(motion.lookY() * 21.0)) * follow;
+         Festive.wear(context, motion, x, y, unit, alpha, eye, height * Draw.pose(context).method_23760().method_23761().m00() < 220.0F);
+      }
+   }
+
    /**
     * Call between Draw.begin and Draw.end.
     *
     * @param eye which set of pictures, as in {@link MenuStyle#eye}
     * @param zoom 1 for the whole eye; larger values move into the pupil
     */
-   public static void draw(class_332 context, EyeMotion motion, float centerX, float centerY, float height, float zoom, float alpha, String eye) {
+   static void bare(class_332 context, EyeMotion motion, float centerX, float centerY, float height, float zoom, float alpha, String eye) {
       // A small eye drawn from the large pictures would flicker.
       float scale = Draw.pose(context).method_23760().method_23761().m00();
       String set = (height * scale < 220.0F ? "small-" : "") + eye;
