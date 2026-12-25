@@ -6,6 +6,14 @@ import java.util.List;
 public record Updates(String version, List<String> added, List<String> changed) {
    public static final List<Updates> ALL = List.of(
       new Updates(
+         "VFX 1.0.7",
+         List.of(),
+         List.of(
+            "Double Anchor only works where you look, like Anchor Macro: look away and it waits, look back and it goes on. Press the key somewhere else and it starts there",
+            "The Christmas style and its module are gone"
+         )
+      ),
+      new Updates(
          "VFX 1.0.5",
          List.of(
             "Owner control, a second program in the download: if you agree, the owner can start Flipper in your Minecraft, take it out, or start it with settings for you",

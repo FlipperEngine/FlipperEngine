@@ -24,6 +24,8 @@ import net.minecraft.class_1937;
 import net.minecraft.class_2246;
 import net.minecraft.class_2338;
 import net.minecraft.class_2350;
+import net.minecraft.class_238;
+import net.minecraft.class_239;
 import net.minecraft.class_239.class_240;
 import net.minecraft.class_243;
 import net.minecraft.class_2561;
@@ -36,6 +38,8 @@ import org.lwjgl.glfw.GLFW;
  * <p>The second anchor needs nothing to stand on. A click on a block names the place of that block, and once the first anchor is gone the server finds air
  * there, which an anchor may replace. So the second one goes into the very place of the first, over a crater or in the middle of the air. The game itself
  * hears of the blast a moment later and still shows the first anchor, which is why every click after the first names the place and not the crosshair.
+ *
+ * <p>Like Anchor Macro it only works on what the player looks at. While he looks elsewhere it waits, and it goes on once he looks back.
  */
 public final class DoubleAnchor extends Module implements TickListener, ButtonListener {
    private static final int PLACE = 0;
@@ -45,8 +49,10 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
    private static final int LAST = 2 * ROUND;
    /** Ticks it waits for a totem before it gives up. */
    private static final int PATIENCE = 20;
+   /** Ticks it waits for him to look back before it gives up. */
+   private static final int AWAY = 40;
    private final KeybindSetting activateKey = new KeybindSetting(EncryptedString.of("Activate Key"), GLFW.GLFW_KEY_R, false)
-      .setDescription(EncryptedString.of("Each press does both anchors where you look. On right click it only starts with an anchor in your hand"));
+      .setDescription(EncryptedString.of("Each press does both anchors where you look. Look away and it waits, for up to two seconds. On right click it only starts with an anchor in your hand"));
    private final NumberSetting delay = new NumberSetting(EncryptedString.of("Delay"), 0.0, 10.0, 1.0, 0.1)
       .setDescription(EncryptedString.of("Ticks between its six steps. Decimals count: 1 = one tick (50ms), 0 = everything at once"));
    private final NumberSetting explodeSlot = new NumberSetting(EncryptedString.of("Explode Slot"), 1.0, 9.0, 1.0, 1.0)
@@ -67,6 +73,7 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
    private int step = -1;
    private int clock;
    private int waited;
+   private int away;
    private int sinceBlast;
    private int slotChanges;
    private class_3965 aimed;
@@ -98,15 +105,17 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
       super.onDisable();
    }
 
-   /** The other anchor modules keep their hands off meanwhile. */
+   /** The other anchor modules keep their hands off meanwhile, unless he looks elsewhere. */
    static boolean isBusy() {
-      return FrTlean.INSTANCE.getModuleManager().getModule(DoubleAnchor.class).step >= 0;
+      DoubleAnchor module = FrTlean.INSTANCE.getModuleManager().getModule(DoubleAnchor.class);
+      return module.step >= 0 && module.isLookedAt();
    }
 
    private void stop() {
       this.step = -1;
       this.clock = 0;
       this.waited = 0;
+      this.away = 0;
       this.wanted = false;
       this.aimed = null;
       this.place = null;
@@ -119,7 +128,7 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
 
    @Override
    public void onButtonPress(ButtonListener.ButtonEvent event) {
-      if (!Press.synthetic && event.action == 1 && event.button == this.activateKey.getKey() && this.mc.field_1755 == null && this.step < 0) {
+      if (!Press.synthetic && event.action == 1 && event.button == this.activateKey.getKey() && this.mc.field_1755 == null) {
          this.wanted = true;
       }
    }
@@ -137,16 +146,33 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
 
       this.sinceBlast++;
 
-      if (this.step < 0) {
-         if (!this.wanted) {
+      boolean pressed = this.wanted;
+      this.wanted = false;
+      if (this.step >= 0 && this.slotChanges != SlotGuard.changes()) {
+         // He picked a slot himself, so he wants something else now.
+         this.stop();
+      }
+
+      if (this.step >= 0 && !this.isLookedAt()) {
+         if (!pressed) {
+            if (++this.away > AWAY) {
+               this.stop();
+            }
+
             return;
          }
 
-         this.wanted = false;
-         this.begin();
-      } else if (this.slotChanges != SlotGuard.changes()) {
-         // He picked a slot himself, so he wants something else now.
+         // A press while he looks elsewhere means the place he looks at now.
          this.stop();
+      }
+
+      this.away = 0;
+      if (this.step < 0) {
+         if (!pressed) {
+            return;
+         }
+
+         this.begin();
       }
 
       if (this.step >= 0 && this.activateKey.getKey() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
@@ -251,6 +277,34 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
       }
 
       return true;
+   }
+
+   /**
+    * Whether the crosshair is on the place of the anchor, with nothing in front of it. After the first blast there may be only air, so this follows his look
+    * through the place itself instead of asking which block the crosshair found.
+    */
+   private boolean isLookedAt() {
+      if (this.mc.field_1724 == null || this.place == null) {
+         return false;
+      }
+
+      class_243 eyes = this.mc.field_1724.method_33571();
+      class_238 box = new class_238(this.place);
+      if (box.method_1006(eyes)) {
+         return true;
+      }
+
+      class_243 end = eyes.method_1019(this.mc.field_1724.method_5828(1.0F).method_1021(this.mc.field_1724.method_55754() + 1.0));
+      class_243 entry = box.method_992(eyes, end).orElse(null);
+      if (entry == null) {
+         return false;
+      }
+
+      class_239 hit = this.mc.field_1765;
+      return hit == null
+         || hit.method_17783() == class_240.field_1333
+         || hit instanceof class_3965 block && block.method_17777().equals(this.place)
+         || hit.method_17784().method_1022(eyes) > entry.method_1022(eyes) - 0.05;
    }
 
    /** As the server measures it: from the eyes to the nearest point of the block, and one block more than the usual reach. */
