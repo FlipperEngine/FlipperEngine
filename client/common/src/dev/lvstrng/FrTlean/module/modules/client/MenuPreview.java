@@ -22,6 +22,13 @@ public final class MenuPreview extends Module {
       return instance != null && instance.isEnabled();
    }
 
+   /** Off, because other colours were chosen. */
+   public static void leave() {
+      if (active()) {
+         instance.toggle();
+      }
+   }
+
    public enum Style {
       Angry_Eye,
       Anime_Flowers,

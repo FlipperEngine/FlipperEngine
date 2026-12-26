@@ -6,11 +6,14 @@ import dev.lvstrng.FrTlean.module.Category;
 import dev.lvstrng.FrTlean.module.Module;
 import dev.lvstrng.FrTlean.module.modules.client.AnimationPreview;
 import dev.lvstrng.FrTlean.module.modules.client.ClickGUI;
+import dev.lvstrng.FrTlean.module.modules.client.Gui3D;
 import dev.lvstrng.FrTlean.module.modules.client.MenuPreview;
+import dev.lvstrng.FrTlean.module.modules.client.Theme;
 import dev.lvstrng.FrTlean.module.modules.misc.PanicKey;
 import dev.lvstrng.FrTlean.module.modules.vfx.Light;
 import dev.lvstrng.FrTlean.module.setting.ActionSetting;
 import dev.lvstrng.FrTlean.module.setting.BooleanSetting;
+import dev.lvstrng.FrTlean.module.setting.ColorSetting;
 import dev.lvstrng.FrTlean.module.setting.KeybindSetting;
 import dev.lvstrng.FrTlean.module.setting.MinMaxSetting;
 import dev.lvstrng.FrTlean.module.setting.ModeSetting;
@@ -23,6 +26,7 @@ import flipperengine.eye.EyeMotion;
 import flipperengine.news.Updates;
 import flipperv2.rt.BaseScreen;
 import flipperv2.rt.Draw;
+import flipperv2.rt.Warp;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -40,8 +44,8 @@ import org.joml.Matrix4f;
  * and the section's modules below. A module's card turns solid while it is on, and its settings open on the right.
  */
 public final class ClickGui extends BaseScreen {
-   private static final float WIDTH = 1160.0F;
-   private static final float HEIGHT = 736.0F;
+   static final float WIDTH = 1160.0F;
+   static final float HEIGHT = 736.0F;
    private static final float MIDDLE = WIDTH / 2.0F;
    /** The ring around the eye. */
    private static final float RING_Y = 286.0F;
@@ -54,18 +58,19 @@ public final class ClickGui extends BaseScreen {
    private static final float ROW_Y = 42.0F;
    private static final float EYE_X = 88.0F;
    private static final float EYE_Y = 46.0F;
-   private static final float INDEX_TOP = 170.0F;
-   private static final float INDEX_BOTTOM = HEIGHT - 44.0F;
+   static final float INDEX_TOP = 170.0F;
+   static final float INDEX_BOTTOM = HEIGHT - 44.0F;
    private static final float CARD = 74.0F;
    private static final float GAP = 10.0F;
    private static final float ROW = CARD + GAP;
    private static final float WIDE = (WIDTH - 2.0F * GAP) / 3.0F;
    private static final float SEARCH = 212.0F;
    private static final float NEWS = 116.0F;
+   private static final float PALETTE = 146.0F;
    private static final float NEWS_X = 210.0F;
-   private static final float PANE_WIDTH = 336.0F;
-   private static final float PANE = WIDTH - PANE_WIDTH - 22.0F;
-   private static final float PANE_TOP = 112.0F;
+   static final float PANE_WIDTH = 336.0F;
+   static final float PANE = WIDTH - PANE_WIDTH - 22.0F;
+   static final float PANE_TOP = 112.0F;
    private static final float STAGE = 214.0F;
    private static final String SEARCH_HINT = "Type to search";
    private static final Section[] SECTIONS = {
@@ -78,6 +83,7 @@ public final class ClickGui extends BaseScreen {
       new Section("Kill Effects", "What the world does when someone falls", Category.KILL_EFFECTS),
       new Section("Starred", "Modules you marked with the middle button", Category.CEFOURED)
    };
+   private static final int THEME_SECTION = 4;
    private static final int SWITCH_FRAMES = 12;
    private static final Picture SWITCH = new Picture("gui/switch.png");
    private static final Picture ANGRY_SWITCH = new Picture("gui/switch-angry.png");
@@ -97,11 +103,11 @@ public final class ClickGui extends BaseScreen {
    private record Section(String name, String about, Category category) {
    }
 
-   private enum Kind {
-      SECTION, MODULE, SETTING, SLIDER, CHOICE, SEARCH, CLOSE, HOME, NEWS, STAGE
+   enum Kind {
+      SECTION, MODULE, SETTING, SLIDER, CHOICE, SEARCH, CLOSE, HOME, NEWS, STAGE, RUN, DRAG
    }
 
-   private record Hit(float x, float y, float w, float h, Kind kind, Object target, int index) {
+   record Hit(float x, float y, float w, float h, Kind kind, Object target, int index) {
       boolean contains(double px, double py) {
          return px >= this.x && px < this.x + this.w && py >= this.y && py < this.y + this.h;
       }
@@ -117,6 +123,7 @@ public final class ClickGui extends BaseScreen {
             this.at = goal;
             this.speed = 0.0;
          } else {
+            pull *= pace();
             double away = this.at - goal;
             double rest = Math.exp(-pull * delta);
             double part = (this.speed + pull * away) * delta;
@@ -149,7 +156,7 @@ public final class ClickGui extends BaseScreen {
    private double grabbedAt;
    private double grabbedFacing;
    private final Map<Object, Float> anim = new HashMap<>();
-   private final List<Hit> hits = new ArrayList<>();
+   final List<Hit> hits = new ArrayList<>();
    private int section;
    private long switchedAt;
    /** The module the keyboard is on. */
@@ -164,8 +171,8 @@ public final class ClickGui extends BaseScreen {
    private long titledAt;
    private String search = "";
    private boolean searching;
-   private double scroll;
-   private double scrollTarget;
+   double scroll;
+   double scrollTarget;
    private double paneScroll;
    private double paneScrollTarget;
    private Setting<?> dragging;
@@ -177,6 +184,18 @@ public final class ClickGui extends BaseScreen {
    private StringSetting editing;
    private boolean keyboard;
    private long openedAt;
+   private final ThemePage page = new ThemePage(this);
+   /** Where the settings that are being drawn start; the theme page has two columns of them. */
+   float px = PANE;
+   /** The same for the bar that is held. */
+   private float heldX = PANE;
+   private Runnable pulling;
+   /** Which way the sections were changed, for the cards to come in from that side. */
+   private int cameFrom = 1;
+   private double yaw;
+   private double wander;
+   private double pitch;
+   private final Map<Module, Long> pressedAt = new HashMap<>();
    private long lastFrame;
    private float delta = 0.016F;
    private float k = 1.0F;
@@ -185,9 +204,9 @@ public final class ClickGui extends BaseScreen {
    /** Where the glass starts on the screen. */
    private float left;
    private float top;
-   private double mx;
-   private double my;
-   private MenuStyle style = MenuStyle.CHROME_EYE;
+   double mx;
+   double my;
+   MenuStyle style = MenuStyle.CHROME_EYE;
    private MenuStyle paintedStyle;
    private long styledAt;
 
@@ -197,11 +216,11 @@ public final class ClickGui extends BaseScreen {
 
    // Colours and motion
 
-   private static Color fade(Color color, float alpha) {
+   static Color fade(Color color, float alpha) {
       return new Color(color.getRed(), color.getGreen(), color.getBlue(), Math.round(255.0F * Math.max(0.0F, Math.min(1.0F, alpha))));
    }
 
-   private static Color mix(Color a, Color b, float t) {
+   static Color mix(Color a, Color b, float t) {
       return new Color(
          Math.round(a.getRed() + (b.getRed() - a.getRed()) * t),
          Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
@@ -209,11 +228,15 @@ public final class ClickGui extends BaseScreen {
       );
    }
 
-   private static boolean still() {
+   static boolean still() {
       return ClickGUI.animationMode.isMode(ClickGUI.AnimationMode.Off);
    }
 
-   private static float easeOut(double t) {
+   private static float pace() {
+      return ClickGUI.animationMode.isMode(ClickGUI.AnimationMode.Fast) ? 1.8F : 1.0F;
+   }
+
+   static float easeOut(double t) {
       if (still()) {
          return 1.0F;
       }
@@ -222,14 +245,14 @@ public final class ClickGui extends BaseScreen {
       return (float)(1.0 - rest * rest * rest * rest);
    }
 
-   private static float since(long moment, double millis) {
-      return easeOut((System.currentTimeMillis() - moment) / millis);
+   static float since(long moment, double millis) {
+      return easeOut((System.currentTimeMillis() - moment) / millis * pace());
    }
 
    /** Moves a remembered value towards its target; a value seen for the first time is there at once. */
-   private float glide(Object key, float target, float speed) {
+   float glide(Object key, float target, float speed) {
       float at = this.anim.getOrDefault(key, target);
-      at = still() || Math.abs(target - at) < 0.003F ? target : at + (target - at) * (1.0F - (float)Math.exp(-speed * this.delta));
+      at = still() || Math.abs(target - at) < 0.003F ? target : at + (target - at) * (1.0F - (float)Math.exp(-speed * pace() * this.delta));
       this.anim.put(key, at);
       return at;
    }
@@ -243,7 +266,10 @@ public final class ClickGui extends BaseScreen {
    public static void rect(class_332 context, Color color, float x, float y, float w, float h, float radius) {
       if (w > 0.0F && h > 0.0F && color.getAlpha() > 0) {
          radius = Math.min(radius, Math.min(w, h) / 2.0F);
-         if (radius < 0.5F) {
+         if (Warp.on && h < 5.0F && w > 40.0F) {
+            // A thin bar that leans would break into steps; this one has soft edges.
+            LINE.draw(context, x, y - h * 0.7F, w, h * 2.4F, 0.48F, 0.0F, 0.52F, 1.0F, 0.0F, color.getRGB());
+         } else if (radius < 0.5F) {
             Draw.fan(matrix(context), new float[]{x, y, x, y + h, x + w, y + h, x + w, y}, 4, color);
          } else {
             RenderUtils.renderRoundedQuad(Draw.pose(context), color, x, y, x + w, y + h, radius, Math.max(5.0, radius));
@@ -251,7 +277,7 @@ public final class ClickGui extends BaseScreen {
       }
    }
 
-   private static void dot(class_332 context, Color color, float x, float y, float radius) {
+   static void dot(class_332 context, Color color, float x, float y, float radius) {
       DOT.draw(context, x - radius, y - radius, radius * 2.0F, radius * 2.0F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, color.getRGB());
    }
 
@@ -282,7 +308,30 @@ public final class ClickGui extends BaseScreen {
          return;
       }
 
-      if (this.style.plain()) {
+      if (this.style == MenuStyle.THEMED && Theme.toggle.isMode(Theme.Toggle.Classic)) {
+         open = Math.max(0.0F, Math.min(1.0F, open));
+         float box = w * 0.62F;
+         float at = x + w - box;
+         rect(context, fade(mix(this.style.quiet, ink, open), alpha), at, y - box / 2.0F, box, box, box * 0.26F);
+         rect(context, fade(mix(this.style.paper, this.style.ink, 0.06F), alpha * (1.0F - open)), at + 1.5F, y - box / 2.0F + 1.5F, box - 3.0F, box - 3.0F, box * 0.22F);
+         if (open > 0.02F) {
+            // The tick writes itself.
+            Color mark = fade(ink.getGreen() * 0.7F + ink.getRed() * 0.3F > 127.0F ? new Color(0x0D0D0F) : Color.WHITE, alpha * open);
+            float half = Math.min(1.0F, open * 2.0F);
+            float rest = Math.max(0.0F, open * 2.0F - 1.0F);
+            float[] a = {at + box * 0.24F, y + box * 0.02F};
+            float[] b = {at + box * 0.43F, y + box * 0.21F};
+            float[] c = {at + box * 0.77F, y - box * 0.20F};
+            stroke(context, mark, new float[]{a[0], a[1], a[0] + (b[0] - a[0]) * half, a[1] + (b[1] - a[1]) * half}, 2, 2.4F, 2.4F);
+            if (rest > 0.0F) {
+               stroke(context, mark, new float[]{b[0], b[1], b[0] + (c[0] - b[0]) * rest, b[1] + (c[1] - b[1]) * rest}, 2, 2.4F, 2.4F);
+            }
+         }
+
+         return;
+      }
+
+      if (this.style.plain() || this.style == MenuStyle.THEMED && Theme.toggle.isMode(Theme.Toggle.Modern)) {
          open = Math.max(0.0F, Math.min(1.0F, open));
          float h = w * 0.58F;
          float in = h * 0.12F;
@@ -303,11 +352,11 @@ public final class ClickGui extends BaseScreen {
       picture.draw(context, x, y - w / 2.0F, w, w, (float)frame / SWITCH_FRAMES, 0.0F, (frame + 1.0F) / SWITCH_FRAMES, 1.0F, 0.0F, fade(ink, alpha).getRGB());
    }
 
-   private static void text(class_332 context, UiFont font, CharSequence text, float x, float y, float size, Color color) {
+   public static void text(class_332 context, UiFont font, CharSequence text, float x, float y, float size, Color color) {
       font.draw(context, text, x, y, size, color.getRGB());
    }
 
-   private static String fit(UiFont font, CharSequence text, float size, float space) {
+   static String fit(UiFont font, CharSequence text, float size, float space) {
       String whole = text.toString();
       if (font.width(whole, size) <= space) {
          return whole;
@@ -338,14 +387,35 @@ public final class ClickGui extends BaseScreen {
       return lines;
    }
 
-   private void scissor(float x, float y, float w, float h) {
+   void scissor(float x, float y, float w, float h) {
+      if (Warp.on) {
+         // The edge leans, the cut cannot: as much as is needed to have all of it.
+         float[] xs = new float[4];
+         float[] ys = new float[4];
+
+         for (int i = 0; i < 4; i++) {
+            float px = (x + (i & 1) * w + this.left) * this.k;
+            float py = (y + (i >> 1) * h + this.top) * this.k;
+            xs[i] = Warp.x(px, py);
+            ys[i] = Warp.y(px, py);
+         }
+
+         int from = Math.round(Math.min(Math.min(xs[0], xs[1]), Math.min(xs[2], xs[3])));
+         int above = Math.round(Math.min(Math.min(ys[0], ys[1]), Math.min(ys[2], ys[3])));
+         int to = Math.round(Math.max(Math.max(xs[0], xs[1]), Math.max(xs[2], xs[3])));
+         int below = Math.round(Math.max(Math.max(ys[0], ys[1]), Math.max(ys[2], ys[3])));
+         Draw.scissor(from, above, to - from, below - above);
+         return;
+      }
+
       Draw.scissor(Math.round((x + this.left) * this.k), Math.round((y + this.top) * this.k), Math.round(w * this.k), Math.round(h * this.k));
    }
 
    private void toDesign(double x, double y) {
       double scale = FrTlean.mc.method_22683().method_4495();
-      this.mx = x * scale / this.k - this.left;
-      this.my = y * scale / this.k - this.top;
+      double[] at = Warp.under(x * scale, y * scale);
+      this.mx = at[0] / this.k - this.left;
+      this.my = at[1] / this.k - this.top;
    }
 
    // What is on the page
@@ -373,8 +443,14 @@ public final class ClickGui extends BaseScreen {
    }
 
    private void show(int wanted) {
+      this.cameFrom = wanted < this.section ? -1 : 1;
       this.face(wanted);
       this.passing = false;
+      if (this.themed() && wanted == this.section) {
+         this.openSettings(this.opened);
+         return;
+      }
+
       if (!this.inside || wanted != this.section || !this.search.isEmpty() || this.news) {
          this.inside = true;
          this.news = false;
@@ -424,8 +500,28 @@ public final class ClickGui extends BaseScreen {
       this.section = Math.floorMod((int)this.facing, SECTIONS.length);
    }
 
-   private void openSettings(Module module) {
+   /** The page of the Theme module takes the whole width instead of a pane beside the cards. */
+   private boolean themed() {
+      return this.opened instanceof Theme;
+   }
+
+   private void openTheme() {
+      this.show(THEME_SECTION);
+      if (!this.themed()) {
+         this.openSettings(FrTlean.INSTANCE.getModuleManager().getModule(Theme.class));
+      }
+   }
+
+   void openSettings(Module module) {
+      boolean page = this.themed();
       this.opened = this.opened == module ? null : module;
+      if (page != this.themed()) {
+         this.scroll = 0.0;
+         this.scrollTarget = 0.0;
+         this.switchedAt = System.currentTimeMillis();
+         this.page.open();
+      }
+
       if (this.opened != null) {
          this.shown = this.opened;
          this.paneScroll = 0.0;
@@ -471,6 +567,8 @@ public final class ClickGui extends BaseScreen {
       this.height = windowHeight / this.k;
       this.left = Math.round((this.width - WIDTH) / 2.0F);
       this.top = Math.round((this.height - HEIGHT) / 2.0F);
+      this.lean(windowWidth, windowHeight);
+      Warp.on = false;
       this.toDesign(mouseX, mouseY);
       this.scroll += (this.scrollTarget - this.scroll) * (1.0 - Math.exp(-20.0F * this.delta));
       this.paneScroll += (this.paneScrollTarget - this.paneScroll) * (1.0 - Math.exp(-20.0F * this.delta));
@@ -499,8 +597,47 @@ public final class ClickGui extends BaseScreen {
          Draw.clearScissor();
       }
 
+      Warp.on = false;
       pose.method_22909();
       Draw.end(context);
+   }
+
+   /** Places the sheet the menu is drawn on: how it comes in, and with 3D GUI on how it leans. */
+   private void lean(float windowWidth, float windowHeight) {
+      float in = since(this.openedAt, 460.0);
+      double yaw = 0.0;
+      double pitch = 0.0;
+      if (Gui3D.active()) {
+         double across = Math.max(-1.0, Math.min(1.0, HudBox.mouseX() / windowWidth * 2.0 - 1.0));
+         double down = Math.max(-1.0, Math.min(1.0, HudBox.mouseY() / windowHeight * 2.0 - 1.0));
+         double tilt = Gui3D.tilt.getValue();
+         double t = System.nanoTime() / 1.0E9;
+         boolean sways = Gui3D.drift.getValue() && !still();
+         yaw = Gui3D.angle.getValue() - across * tilt + (sways ? Math.sin(t * 0.7) * 1.3 : 0.0);
+         pitch = down * tilt * 0.62 + (sways ? Math.cos(t * 0.53) * 0.9 : 0.0);
+      }
+
+      double follow = still() ? 1.0 : 1.0 - Math.exp(-(14.0 - Gui3D.smooth.getValue() * 1.15) * this.delta);
+      this.yaw += (yaw - this.yaw) * follow;
+      this.pitch += (pitch - this.pitch) * follow;
+      double wide = 1.0;
+      double tall = 1.0;
+      double flip = 0.0;
+      if (in < 1.0F) {
+         // A little past its place and back again
+         double over = Math.sin(Math.PI * in) * 0.018;
+         switch (Theme.opening.getMode()) {
+            case Rise -> wide = tall = 0.955 + 0.045 * in + over * 0.4;
+            case Zoom -> wide = tall = 0.72 + 0.28 * in + over;
+            case Flip -> flip = -72.0 * (1.0 - in);
+            case Unfold -> {
+               wide = Math.min(1.0, 0.03 + 0.97 * Math.min(1.0, in * 1.5)) + over * 0.5;
+               tall = Math.max(0.012, Math.min(1.0, (in - 0.45) / 0.55));
+            }
+         }
+      }
+
+      Warp.set((this.left + MIDDLE) * this.k, (this.top + HEIGHT / 2.0F) * this.k, 1750.0 * this.k, this.yaw, this.pitch + flip, wide, tall);
    }
 
    private void page(class_332 context, float alpha) {
@@ -517,8 +654,9 @@ public final class ClickGui extends BaseScreen {
       this.hovered = null;
       this.watch(this.hitUnder(modules) != null, in);
       this.backdrop(context, alpha, in, ring);
+      Warp.on = true;
       pose.method_22903();
-      pose.method_46416(this.left, this.top + (1.0F - alpha) * 14.0F, 0.0F);
+      pose.method_46416(this.left, this.top + (Theme.opening.isMode(Theme.Opening.Rise) ? (1.0F - since(this.openedAt, 460.0)) * 46.0F : 0.0F), 0.0F);
       if (AnimationPreview.active()) {
          // A beam comes in from the edge of the screen, and he hangs from it.
          float room = this.left - 12.0F;
@@ -533,14 +671,20 @@ public final class ClickGui extends BaseScreen {
       this.head(context, alpha, in);
       float list = Math.max(0.0F, in * 2.0F - 1.0F);
       if (list > 0.0F) {
-         float turned = since(this.switchedAt, 200.0);
-         if (this.news) {
+         float turned = since(this.switchedAt, 260.0);
+         if (this.shown instanceof Theme && !this.news) {
+            if (this.themed()) {
+               this.page.draw(context, alpha * turned * list, (1.0F - turned) * 30.0F);
+            } else {
+               this.index(context, modules, alpha * turned * list, (1.0F - list) * 26.0F);
+            }
+         } else if (this.news) {
             this.news(context, alpha * turned * list, (1.0F - list) * 26.0F);
          } else {
             this.index(context, modules, alpha * turned * list, (1.0F - list) * 26.0F);
          }
 
-         if (this.shown != null) {
+         if (this.shown != null && !(this.shown instanceof Theme)) {
             this.settings(context, this.shown, pane, alpha * pane * list);
          }
       }
@@ -570,17 +714,39 @@ public final class ClickGui extends BaseScreen {
          // This eye and the angry one are painted on their paper, which has to reach as far as the screen.
          rect(context, fade(style.paper, 0.985F * alpha), 0.0F, 0.0F, this.width, this.height, 0.0F);
       } else {
-         float dark = style == MenuStyle.ANGRY_EYE ? 0.985F : blurred ? 0.62F + 0.08F * in : 0.90F;
+         float dark = style == MenuStyle.ANGRY_EYE ? 0.985F : style == MenuStyle.THEMED ? Math.min(0.985F, 1.0F - Theme.seeThrough.getValueFloat() / 100.0F + 0.05F * in) : blurred ? 0.62F + 0.08F * in : 0.90F;
          rect(context, fade(style.paper, dark * alpha), 0.0F, 0.0F, this.width, this.height, 0.0F);
          // The corners fall away into the dark.
-         for (int i = 0; i < 2; i++) {
+         for (int i = 0; i < 2 && style.dark(); i++) {
             float x = i == 0 ? -this.width * 0.42F : this.width * 0.72F;
             GLOW.draw(context, x, -this.height * 0.25F, this.width * 0.7F, this.height * 1.5F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(Color.BLACK, 0.55F * alpha).getRGB());
          }
 
-         if (ClickGUI.stars.getValue()) {
+         if (style == MenuStyle.THEMED && Theme.ambient.getValue()) {
+            this.ambient(context, alpha);
+         }
+
+         if (ClickGUI.stars.getValue() && style.dark()) {
             this.stars.draw(context, this.width, this.height, moved, (float)this.eye.lookX(), (float)this.eye.lookY(), ring, alpha);
          }
+      }
+   }
+
+   /** Two soft lights that wander behind the menu. */
+   private void ambient(class_332 context, float alpha) {
+      if (Theme.drift.getValue() && !still()) {
+         this.wander += this.delta * Theme.speed.getValue();
+      }
+
+      float strength = Theme.intensity.getValueFloat() / 100.0F * alpha * (this.style.dark() ? 0.62F : 0.5F);
+      float size = Math.max(this.width, this.height) * 0.62F * Theme.radius.getValueFloat();
+
+      for (int i = 0; i < 3; i++) {
+         double t = this.wander * (0.31 + 0.07 * i) + i * 2.1;
+         float x = this.width * (float)(0.5 + 0.36 * Math.cos(t) * (i == 1 ? -1.0 : 1.0));
+         float y = this.height * (float)(0.52 + 0.34 * Math.sin(t * 1.27 + i));
+         float s = size * (1.0F - 0.16F * i);
+         GLOW.draw(context, x - s / 2.0F, y - s / 2.0F, s, s, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(Theme.light(i % 2), strength * (i == 2 ? 0.6F : 1.0F)).getRGB());
       }
    }
 
@@ -612,7 +778,7 @@ public final class ClickGui extends BaseScreen {
    }
 
    private Hit hitUnder(List<Module> modules) {
-      if (this.inside && !this.news && this.mx >= 0.0 && this.mx < this.indexRight() && this.my >= INDEX_TOP && this.my < INDEX_BOTTOM) {
+      if (this.inside && !this.news && !this.themed() && this.mx >= 0.0 && this.mx < this.indexRight() && this.my >= INDEX_TOP && this.my < INDEX_BOTTOM) {
          int columns = this.columns();
          int column = Math.min(columns - 1, (int)(this.mx / (WIDE + GAP)));
          double down = this.my - INDEX_TOP + this.scroll;
@@ -703,9 +869,9 @@ public final class ClickGui extends BaseScreen {
    }
 
    private void eye(class_332 context, float x, float y, float tall, float alpha, float in) {
-      if (this.style == MenuStyle.CHROME_EYE) {
+      if (this.style == MenuStyle.CHROME_EYE || this.style == MenuStyle.THEMED) {
          float size = tall * 2.5F;
-         GLOW.draw(context, x - size / 2.0F, y - size * 0.32F, size, size * 0.64F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(Color.WHITE, 0.13F * alpha).getRGB());
+         GLOW.draw(context, x - size / 2.0F, y - size * 0.32F, size, size * 0.64F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(this.style == MenuStyle.THEMED ? this.style.accent : Color.WHITE, (this.style == MenuStyle.THEMED ? 0.34F : 0.13F) * alpha).getRGB());
       }
 
       if (this.style == MenuStyle.WHITE_LILY) {
@@ -735,17 +901,17 @@ public final class ClickGui extends BaseScreen {
       float light = alpha * between(0.34F + 0.66F * near, 1.0F, in);
       if (style.dark()) {
          float glow = radius * 4.4F;
-         GLOW.draw(context, x - glow / 2.0F, y - glow / 2.0F, glow, glow, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(Color.WHITE, (0.34F * on + 0.08F * lit) * light).getRGB());
+         GLOW.draw(context, x - glow / 2.0F, y - glow / 2.0F, glow, glow, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(style == MenuStyle.THEMED ? style.accent : Color.WHITE, ((style == MenuStyle.THEMED ? 0.62F : 0.34F) * on + 0.10F * lit) * light).getRGB());
          dot(context, fade(style.paper, alpha), x, y, radius * 0.97F);
          ORB.draw(context, x - radius, y - radius, radius * 2.0F, radius * 2.0F, light);
-         ORB_ON.draw(context, x - radius, y - radius, radius * 2.0F, radius * 2.0F, on * light);
+         ORB_ON.draw(context, x - radius, y - radius, radius * 2.0F, radius * 2.0F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(style == MenuStyle.THEMED ? style.accent : Color.WHITE, on * light).getRGB());
       } else {
          dot(context, fade(mix(style.quiet, style.accent, Math.max(on, lit)), light), x, y, radius);
          dot(context, fade(style.paper, alpha), x, y, radius - 1.5F);
          dot(context, fade(style.accent, on * light), x, y, radius);
       }
 
-      Color ink = mix(mix(style.ink, style.quiet, 0.35F * (1.0F - lit)), style.paper, on);
+      Color ink = mix(mix(style.ink, style.quiet, 0.35F * (1.0F - lit)), style.over(), on);
       icon(context, i, x, y, radius * 1.06F, fade(ink, light));
       if (in > 0.5F) {
          float shown = (in - 0.5F) * 2.0F * alpha;
@@ -781,7 +947,7 @@ public final class ClickGui extends BaseScreen {
       MenuStyle style = this.style;
       Section section = SECTIONS[this.section];
       boolean searches = !this.search.isEmpty();
-      String title = searches ? "Search" : this.news ? "Updates" : section.name();
+      String title = searches ? "Search" : this.news ? "Updates" : this.themed() ? "Theme" : section.name();
       float ring = 1.0F - Math.min(1.0F, in * 2.0F);
       float named = still() ? 1.0F : this.name(title);
       float size = between(68.0F, 34.0F, in);
@@ -814,7 +980,7 @@ public final class ClickGui extends BaseScreen {
       }
 
       int on = this.on(section.category());
-      if (on > 0 && !searches && !this.news) {
+      if (on > 0 && !searches && !this.news && !this.themed()) {
          String count = on + (on == 1 ? " module on" : " modules on");
          center(context, style.text, count, 634.0F, 17.0F, fade(style.quiet, 0.8F * alpha * named * ring));
          text(context, style.text, on + " on", x + 12.0F + style.display.width(title, size), between(549.0F, 137.0F, in), 18.0F, fade(style.quiet, alpha * Math.max(0.0F, in * 2.0F - 1.0F)));
@@ -835,6 +1001,12 @@ public final class ClickGui extends BaseScreen {
          }
       }
 
+      if (!this.themed()) {
+         // Four drops of colour that open the theme page
+         this.palette(context, NEWS + 12.0F, top, alpha * ring, !this.inside);
+         this.palette(context, WIDTH - PALETTE, 114.0F, alpha * Math.max(0.0F, in * 2.0F - 1.0F) * (1.0F - this.anim.getOrDefault("pane", 0.0F)), this.inside && this.opened == null);
+      }
+
       boolean over = this.mx >= left && this.mx < WIDTH && this.my >= top && this.my < top + 40.0F;
       float lit = this.glide("search", this.searching ? 1.0F : over ? 0.6F : 0.0F, 22.0F);
       rect(context, fade(style.ink, (0.16F + 0.30F * lit) * alpha), left - 1.0F, top - 1.0F, SEARCH + 2.0F, 42.0F, 21.0F);
@@ -848,6 +1020,32 @@ public final class ClickGui extends BaseScreen {
       }
 
       this.hits.add(new Hit(left, top, SEARCH, 40.0F, Kind.SEARCH, null, 0));
+   }
+
+   private void palette(class_332 context, float x, float y, float alpha, boolean live) {
+      if (alpha <= 0.01F) {
+         return;
+      }
+
+      boolean over = live && this.mx >= x && this.mx < x + PALETTE && this.my >= y && this.my < y + 40.0F;
+      float lit = this.glide(live ? "palette" : "palette off", over ? 1.0F : 0.0F, 20.0F);
+      rect(context, fade(this.style.ink, (0.16F + 0.22F * lit) * alpha), x - 1.0F, y - 1.0F, PALETTE + 2.0F, 42.0F, 21.0F);
+      rect(context, fade(this.style.paper, 0.86F * alpha), x, y, PALETTE, 40.0F, 20.0F);
+
+      for (int i = 3; i >= 0; i--) {
+         // They lie on top of each other and move apart under the mouse.
+         float at = x + 23.0F + i * (12.0F + 6.0F * lit);
+         float bob = still() ? 0.0F : lit * 2.2F * (float)Math.sin(System.nanoTime() / 1.6E8 + i * 1.1);
+         dot(context, fade(this.style.paper, alpha), at, y + 20.0F + bob, 10.5F);
+         dot(context, fade(mix(this.style.ink, this.style.paper, 0.55F), alpha), at, y + 20.0F + bob, 9.2F);
+         dot(context, fade(new Color(Theme.colors.get(i)), alpha), at, y + 20.0F + bob, 8.0F);
+      }
+
+      String word = "Colors";
+      text(context, this.style.text, word, x + PALETTE - 16.0F - this.style.text.width(word, 18.0F), y + 20.0F, 18.0F, fade(mix(this.style.quiet, this.style.ink, 0.4F + 0.6F * lit), alpha));
+      if (live) {
+         this.hits.add(new Hit(x, y, PALETTE, 40.0F, Kind.RUN, (Runnable)this::openTheme, 0));
+      }
    }
 
    /** How far a new title has come in, from 0 to 1. */
@@ -889,7 +1087,13 @@ public final class ClickGui extends BaseScreen {
          if (y + CARD > top && y < bottom) {
             // The first cards arrive one row after the other.
             float late = Math.min(1.0F, Math.max(0.0F, 1.0F - slide / 26.0F * (1.0F + down / ROW * 0.35F)));
-            this.card(context, module, x, y + slide * (1.0F + down / ROW * 0.5F), WIDE, alpha * late);
+            float turned = 1.0F - since(this.switchedAt + (long)(i % columns * 28 + i / columns * 22), 300.0);
+            if (Warp.on) {
+               // What leans is not cut off straight, so it fades at the edges instead.
+               late *= Math.max(0.0F, Math.min(1.0F, Math.min((y + CARD - top) / CARD, (bottom - y) / CARD) * 1.25F));
+            }
+
+            this.card(context, module, x + turned * 54.0F * this.cameFrom, y + slide * (1.0F + down / ROW * 0.5F), WIDE, alpha * late * (1.0F - turned));
          }
 
          float from = Math.max(top, top + i / columns * ROW - (float)this.scroll);
@@ -977,21 +1181,33 @@ public final class ClickGui extends BaseScreen {
       float on = this.glide(module, module.isEnabled() ? 1.0F : 0.0F, 20.0F);
       float near = this.glide(List.of(module, "near"), over ? 1.0F : 0.0F, 30.0F);
       float marked = this.glide(List.of(module, "open"), open ? 1.0F : 0.0F, 24.0F);
+      boolean themed = style == MenuStyle.THEMED;
+      // It rises under the mouse, sinks when it is pressed, and jumps when it goes on.
+      float pressed = 1.0F - since(this.pressedAt.getOrDefault(module, 0L), 340.0);
+      y += pressed * 4.0F * (float)Math.cos(pressed * 5.0F) - near * 2.0F;
+      Warp.lift(Gui3D.active() ? (near * Gui3D.depth.getValue() + on * Gui3D.depth.getValue() * 0.22) * this.k : 0.0);
+      if (themed && Theme.cardGlow.getValue() && on > 0.0F) {
+         float breath = still() ? 1.0F : 0.86F + 0.14F * (float)Math.sin(System.nanoTime() / 7.0E8 + x);
+         GLOW.draw(context, x - w * 0.16F, y - CARD * 0.75F, w * 1.32F, CARD * 2.5F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(style.accent, 0.46F * on * breath * alpha).getRGB());
+      }
+
       float rim = Math.max(marked, (0.13F + 0.24F * near) * (1.0F - on));
       rect(context, fade(style.accent, rim * alpha), x - 1.0F - marked, y - 1.0F - marked, w + 2.0F + marked * 2.0F, CARD + 2.0F + marked * 2.0F, 15.0F + marked);
       rect(context, fade(mix(style.paper, style.accent, 0.075F + 0.06F * near), alpha * (style.dark() ? 0.94F : 1.0F)), x, y, w, CARD, 14.0F);
       if (on > 0.0F) {
-         if (style.dark()) {
+         if (themed) {
+            CARD_ON.blend(context, x, y, w, CARD, fade(mix(style.accent, style.quiet, 0.10F * near), on * alpha).getRGB(), fade(mix(Theme.other(), style.quiet, 0.10F * near), on * alpha).getRGB());
+         } else if (style.dark()) {
             CARD_ON.draw(context, x, y, w, CARD, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(mix(Color.WHITE, style.quiet, 0.16F * near), on * alpha).getRGB());
          } else {
             rect(context, fade(mix(style.accent, style.quiet, 0.18F * near), on * alpha), x, y, w, CARD, 14.0F);
          }
       }
 
-      Color ink = mix(style.ink, style.paper, on);
-      Color quiet = mix(style.quiet, mix(style.accent, style.paper, 0.76F), on);
+      Color ink = mix(style.ink, style.over(), on);
+      Color quiet = mix(style.quiet, mix(style.accent, style.over(), 0.76F), on);
       float end = x + w - 16.0F;
-      this.eyeSwitch(context, end - 38.0F, y + CARD / 2.0F, 38.0F, on, on > 0.5F ? style.paper : style.quiet, alpha);
+      this.eyeSwitch(context, end - 38.0F, y + CARD / 2.0F, 38.0F, on, on > 0.5F ? style.over() : style.quiet, alpha);
       end -= 50.0F;
       if (module.isFavorite()) {
          icon(context, SECTIONS.length - 1, end - 9.0F, y + CARD / 2.0F, 20.0F, fade(ink, alpha));
@@ -1011,6 +1227,8 @@ public final class ClickGui extends BaseScreen {
       if (module.getDescription() != null && ClickGUI.showDescription.getValue()) {
          text(context, style.text, fit(style.text, module.getDescription(), 16.0F, end - x - 18.0F), x + 18.0F, y + 51.0F, 16.0F, fade(quiet, alpha));
       }
+
+      Warp.lift(0.0);
    }
 
    // Settings
@@ -1037,7 +1255,7 @@ public final class ClickGui extends BaseScreen {
       return places;
    }
 
-   private float tall(Setting<?> setting) {
+   float tall(Setting<?> setting) {
       if (setting == MenuPreview.style) {
          return (MenuPreview.Style.values().length + 1) / 2 * (pictureTall() + 46.0F) + 4.0F;
       } else if (setting == AnimationPreview.pose) {
@@ -1142,12 +1360,12 @@ public final class ClickGui extends BaseScreen {
       this.tipLines = lines;
    }
 
-   private void setting(class_332 context, Module module, Setting<?> setting, float y, float h, float from, float bottom, float alpha) {
+   void setting(class_332 context, Module module, Setting<?> setting, float y, float h, float from, float bottom, float alpha) {
       UiFont font = this.style.text;
       Color ink = fade(this.style.ink, alpha);
       Color quiet = fade(this.style.quiet, alpha);
       Color accent = fade(this.style.accent, alpha);
-      float right = PANE + PANE_WIDTH;
+      float right = this.px + PANE_WIDTH;
       float middle = y + h / 2.0F;
       float clipTop = Math.max(y, from);
       float clipBottom = Math.min(y + h, bottom);
@@ -1161,7 +1379,7 @@ public final class ClickGui extends BaseScreen {
          whole = false;
       } else if (setting instanceof BooleanSetting value) {
          float on = this.glide(setting, value.getValue() ? 1.0F : 0.0F, 18.0F);
-         text(context, font, fit(font, setting.getName(), 22.0F, PANE_WIDTH - 60.0F), PANE, middle, 22.0F, ink);
+         text(context, font, fit(font, setting.getName(), 22.0F, PANE_WIDTH - 60.0F), this.px, middle, 22.0F, ink);
          this.eyeSwitch(context, right - 34.0F, middle, 34.0F, on, on > 0.5F ? this.style.accent : this.style.quiet, alpha);
       } else if (setting instanceof NumberSetting value) {
          String now = format(value.getValue(), value.getIncrement());
@@ -1176,54 +1394,62 @@ public final class ClickGui extends BaseScreen {
          boolean waits = value == this.listening;
          String now = waits ? "Press a key" : value.getKey() != -1 && value.getKey() != 0 ? String.valueOf(KeyUtils.getKey(value.getKey())) : "None";
          float w = font.width(now, 22.0F);
-         text(context, font, fit(font, setting.getName(), 22.0F, PANE_WIDTH - w - 30.0F), PANE, middle, 22.0F, ink);
+         text(context, font, fit(font, setting.getName(), 22.0F, PANE_WIDTH - w - 30.0F), this.px, middle, 22.0F, ink);
          text(context, font, now, right - w, middle, 22.0F, waits ? accent : ink);
          rect(context, waits ? accent : fade(this.style.quiet, 0.55F * alpha), right - w, middle + 12.0F, w, waits ? 2.0F : 1.0F, 0.0F);
       } else if (setting instanceof StringSetting value) {
          boolean writes = value == this.editing;
          String now = value.getValue() == null ? "" : value.getValue();
-         text(context, font, setting.getName(), PANE, y + 18.0F, 22.0F, ink);
+         text(context, font, setting.getName(), this.px, y + 18.0F, 22.0F, ink);
          String fitted = now;
 
          while (fitted.length() > 1 && font.width(fitted, 21.0F) > PANE_WIDTH - 8.0F) {
             fitted = fitted.substring(1);
          }
 
-         text(context, font, fitted, PANE, y + 45.0F, 21.0F, writes ? ink : quiet);
-         rect(context, writes ? accent : fade(this.style.quiet, 0.55F * alpha), PANE, y + 58.0F, PANE_WIDTH, writes ? 2.0F : 1.0F, 0.0F);
+         text(context, font, fitted, this.px, y + 45.0F, 21.0F, writes ? ink : quiet);
+         rect(context, writes ? accent : fade(this.style.quiet, 0.55F * alpha), this.px, y + 58.0F, PANE_WIDTH, writes ? 2.0F : 1.0F, 0.0F);
          if (writes && System.currentTimeMillis() / 500L % 2L == 0L) {
-            rect(context, accent, PANE + font.width(fitted, 21.0F) + 2.0F, y + 36.0F, 1.5F, 18.0F, 0.0F);
+            rect(context, accent, this.px + font.width(fitted, 21.0F) + 2.0F, y + 36.0F, 1.5F, 18.0F, 0.0F);
          }
       } else if (setting instanceof ActionSetting value) {
          boolean done = System.currentTimeMillis() - value.pressedAt < 1400L;
-         boolean over = this.mx >= PANE && this.mx < right && this.my >= clipTop && this.my < clipBottom;
+         boolean over = this.mx >= this.px && this.mx < right && this.my >= clipTop && this.my < clipBottom;
          float press = 1.0F - 0.03F * (1.0F - since(value.pressedAt, 160.0));
          float w = PANE_WIDTH * press;
          float tall = 42.0F * press;
-         rect(context, over && !done ? fade(mix(this.style.accent, this.style.quiet, 0.35F), alpha) : accent, PANE + (PANE_WIDTH - w) / 2.0F, middle - tall / 2.0F, w, tall, this.style == MenuStyle.ANIME_FLOWERS ? 21.0F : 12.0F);
+         rect(context, over && !done ? fade(mix(this.style.accent, this.style.quiet, 0.35F), alpha) : accent, this.px + (PANE_WIDTH - w) / 2.0F, middle - tall / 2.0F, w, tall, this.style == MenuStyle.ANIME_FLOWERS ? 21.0F : 12.0F);
          String now = fit(font, done ? "Done" : setting.getName(), 21.0F, w - 24.0F);
-         text(context, font, now, PANE + (PANE_WIDTH - font.width(now, 21.0F)) / 2.0F, middle, 21.0F, fade(this.style.paper, alpha));
+         text(context, font, now, this.px + (PANE_WIDTH - font.width(now, 21.0F)) / 2.0F, middle, 21.0F, fade(this.style.over(), alpha));
+      } else if (setting instanceof ColorSetting value) {
+         text(context, font, fit(font, setting.getName(), 22.0F, PANE_WIDTH - 24.0F - value.size() * 34.0F), this.px, middle, 22.0F, ink);
+
+         for (int i = 0; i < value.size(); i++) {
+            this.page.swatch(context, value, i, right - 15.0F - (value.size() - 1 - i) * 34.0F, middle, 13.0F, alpha, clipTop, clipBottom);
+         }
+
+         whole = false;
       } else {
-         text(context, font, setting.getName(), PANE, middle, 22.0F, ink);
+         text(context, font, setting.getName(), this.px, middle, 22.0F, ink);
       }
 
       if (whole) {
-         this.hits.add(new Hit(PANE - 8.0F, clipTop, PANE_WIDTH + 16.0F, clipBottom - clipTop, Kind.SETTING, target, 0));
+         this.hits.add(new Hit(this.px - 8.0F, clipTop, PANE_WIDTH + 16.0F, clipBottom - clipTop, Kind.SETTING, target, 0));
       }
    }
 
    private void slider(class_332 context, Setting<?> setting, String now, float y, double min, double max, double low, double high, float clipTop, float clipBottom, float alpha) {
       UiFont font = this.style.text;
       float w = font.width(now, 22.0F);
-      text(context, font, fit(font, setting.getName(), 22.0F, PANE_WIDTH - w - 24.0F), PANE, y + 20.0F, 22.0F, fade(this.style.ink, alpha));
-      text(context, font, now, PANE + PANE_WIDTH - w, y + 20.0F, 22.0F, fade(this.style.ink, alpha));
+      text(context, font, fit(font, setting.getName(), 22.0F, PANE_WIDTH - w - 24.0F), this.px, y + 20.0F, 22.0F, fade(this.style.ink, alpha));
+      text(context, font, now, this.px + PANE_WIDTH - w, y + 20.0F, 22.0F, fade(this.style.ink, alpha));
       double range = Math.max(1.0E-9, max - min);
       boolean two = !Double.isNaN(low);
-      float to = PANE + PANE_WIDTH * this.glide(List.of(setting, 1), (float)((high - min) / range), 30.0F);
-      float from = two ? PANE + PANE_WIDTH * this.glide(List.of(setting, 0), (float)((low - min) / range), 30.0F) : PANE;
+      float to = this.px + PANE_WIDTH * this.glide(List.of(setting, 1), (float)((high - min) / range), 30.0F);
+      float from = two ? this.px + PANE_WIDTH * this.glide(List.of(setting, 0), (float)((low - min) / range), 30.0F) : this.px;
       float line = y + 43.0F;
       Color accent = fade(this.style.accent, alpha);
-      rect(context, fade(this.style.quiet, 0.45F * alpha), PANE, line - 0.75F, PANE_WIDTH, 1.5F, 0.0F);
+      rect(context, fade(this.style.quiet, 0.45F * alpha), this.px, line - 0.75F, PANE_WIDTH, 1.5F, 0.0F);
       rect(context, accent, from, line - 2.0F, to - from, 4.0F, 2.0F);
       float radius = 7.0F + 2.0F * this.glide(List.of(setting, "held"), setting == this.dragging ? 1.0F : 0.0F, 30.0F);
       for (int i = two ? 0 : 1; i < 2; i++) {
@@ -1234,21 +1460,21 @@ public final class ClickGui extends BaseScreen {
 
       float top = Math.max(clipTop, y + 31.0F);
       if (clipBottom > top) {
-         this.hits.add(new Hit(PANE - 8.0F, top, PANE_WIDTH + 16.0F, clipBottom - top, Kind.SLIDER, setting, 0));
+         this.hits.add(new Hit(this.px - 8.0F, top, PANE_WIDTH + 16.0F, clipBottom - top, Kind.SLIDER, setting, 0));
       }
    }
 
    private void modes(class_332 context, ModeSetting<?> setting, float y, float from, float bottom, float alpha) {
       MenuStyle style = this.style;
       Enum<?>[] all = setting.getMode().getDeclaringClass().getEnumConstants();
-      text(context, style.text, setting.getName(), PANE, y + 18.0F, 22.0F, fade(style.ink, alpha));
+      text(context, style.text, setting.getName(), this.px, y + 18.0F, 22.0F, fade(style.ink, alpha));
       if (setting.getMode() instanceof Light.Tint) {
          String now = setting.getMode().name();
-         text(context, style.text, now, PANE + PANE_WIDTH - style.text.width(now, 20.0F), y + 18.0F, 20.0F, fade(style.quiet, alpha));
+         text(context, style.text, now, this.px + PANE_WIDTH - style.text.width(now, 20.0F), y + 18.0F, 20.0F, fade(style.quiet, alpha));
          float step = PANE_WIDTH / all.length;
 
          for (int i = 0; i < all.length; i++) {
-            float x = PANE + step * (i + 0.5F);
+            float x = this.px + step * (i + 0.5F);
             float on = this.glide(List.of(setting, all[i]), i == setting.getModeIndex() ? 1.0F : 0.0F, 22.0F);
             dot(context, fade(mix(style.quiet, style.accent, on), alpha), x, y + 52.0F, 13.0F + 3.0F * on);
             dot(context, fade(style.paper, alpha), x, y + 52.0F, 12.0F + 1.8F * on);
@@ -1263,14 +1489,14 @@ public final class ClickGui extends BaseScreen {
       float[][] places = this.chips(setting);
 
       for (int i = 0; i < all.length; i++) {
-         float x = PANE + places[i][0];
+         float x = this.px + places[i][0];
          float top = y + 36.0F + places[i][1];
          float w = places[i][2];
          boolean over = this.mx >= x && this.mx < x + w && this.my >= Math.max(top, from) && this.my < Math.min(top + 32.0F, bottom);
          float on = this.glide(List.of(setting, all[i]), i == setting.getModeIndex() ? 1.0F : 0.0F, 24.0F);
          rect(context, fade(style.ink, (over ? 0.14F : 0.07F) * (1.0F - on) * alpha), x, top, w, 32.0F, 16.0F);
          rect(context, fade(style.accent, on * alpha), x, top, w, 32.0F, 16.0F);
-         text(context, style.text, all[i].name().replace('_', ' '), x + 13.0F, top + 16.0F, 19.0F, fade(mix(style.ink, style.paper, on), alpha));
+         text(context, style.text, all[i].name().replace('_', ' '), x + 13.0F, top + 16.0F, 19.0F, fade(mix(style.ink, style.over(), on), alpha));
          this.choice(x, top, w, 32.0F, from, bottom, setting, i);
       }
    }
@@ -1288,7 +1514,7 @@ public final class ClickGui extends BaseScreen {
       float first = y;
 
       for (int i = 0; i < all.length; i++) {
-         float x = PANE + i % 2 * (w + gap);
+         float x = this.px + i % 2 * (w + gap);
          y = first + i / 2 * (h + 46.0F);
          boolean on = MenuPreview.active() && MenuPreview.style.getMode() == all[i];
          rect(context, fade(on ? this.style.accent : this.style.quiet, alpha), x - 3.0F, y + 5.0F, w + 6.0F, h + 6.0F, 0.0F);
@@ -1308,10 +1534,10 @@ public final class ClickGui extends BaseScreen {
 
    private void poses(class_332 context, float y, float from, float bottom, float alpha) {
       AnimationPreview.Pose[] all = AnimationPreview.Pose.values();
-      text(context, this.style.text, "What your player does", PANE, y + 18.0F, 22.0F, fade(this.style.ink, alpha));
+      text(context, this.style.text, "What your player does", this.px, y + 18.0F, 22.0F, fade(this.style.ink, alpha));
 
       for (int i = 0; i < all.length; i++) {
-         float x = PANE + i % 2 * PANE_WIDTH / 2.0F;
+         float x = this.px + i % 2 * PANE_WIDTH / 2.0F;
          float top = y + 36.0F + i / 2 * 34.0F;
          boolean on = AnimationPreview.active() && AnimationPreview.pose.getMode() == all[i];
          boolean over = this.mx >= x && this.mx < x + PANE_WIDTH / 2.0F && this.my >= top && this.my < top + 34.0F;
@@ -1366,9 +1592,15 @@ public final class ClickGui extends BaseScreen {
       this.keyboard = false;
       this.editing = null;
       this.searching = false;
+      this.page.leave();
       Hit hit;
       if (AnimationPreview.active() && this.hanger.contains(this.mx, this.my)) {
          this.hanger.push(this.mx);
+      } else if ((hit = this.hitAt(Kind.RUN)) != null) {
+         ((Runnable)hit.target()).run();
+      } else if ((hit = this.hitAt(Kind.DRAG)) != null) {
+         this.pulling = (Runnable)hit.target();
+         this.pulling.run();
       } else if ((hit = this.hitAt(Kind.SECTION)) != null) {
          this.show(hit.index());
       } else if (this.hitAt(Kind.HOME) != null) {
@@ -1399,6 +1631,7 @@ public final class ClickGui extends BaseScreen {
          }
       } else if ((hit = this.hitAt(Kind.SLIDER)) != null && button == 0) {
          this.dragging = (Setting<?>)hit.target();
+         this.heldX = hit.x() + 8.0F;
          if (this.dragging instanceof MinMaxSetting range) {
             double at = this.along();
             double span = Math.max(1.0E-9, range.getMax() - range.getMin());
@@ -1438,7 +1671,15 @@ public final class ClickGui extends BaseScreen {
    }
 
    private void toggle(Module module) {
+      this.pressedAt.put(module, System.currentTimeMillis());
       module.toggle();
+      // One look at a time: the one that was chosen last.
+      if (module.isEnabled() && module instanceof MenuPreview) {
+         Theme.wear(null);
+      } else if (module.isEnabled() && module instanceof Theme) {
+         MenuPreview.leave();
+      }
+
       if (module.isEnabled()) {
          FrTlean.INSTANCE.getModuleManager().resolveClash(module);
       }
@@ -1474,7 +1715,7 @@ public final class ClickGui extends BaseScreen {
    }
 
    private double along() {
-      return Math.max(0.0, Math.min(1.0, (this.mx - PANE) / PANE_WIDTH));
+      return Math.max(0.0, Math.min(1.0, (this.mx - this.heldX) / PANE_WIDTH));
    }
 
    private void drag() {
@@ -1508,6 +1749,11 @@ public final class ClickGui extends BaseScreen {
 
    public boolean dragged(double x, double y, int button, double dx, double dy) {
       this.toDesign(x, y);
+      if (this.pulling != null) {
+         this.pulling.run();
+         return true;
+      }
+
       if (this.turning) {
          this.facing = this.grabbedFacing - (this.mx - this.grabbedAt) / RING_WIDE * 4.0 / Math.PI;
          this.section = Math.floorMod((int)Math.rint(this.facing), SECTIONS.length);
@@ -1536,6 +1782,7 @@ public final class ClickGui extends BaseScreen {
       }
 
       this.turningStage = false;
+      this.pulling = null;
       if (this.turning) {
          // A quick throw carries it one section further.
          this.turning = false;
@@ -1551,6 +1798,7 @@ public final class ClickGui extends BaseScreen {
       Hit slider = this.hitAt(Kind.SLIDER);
       if (KeyUtils.isKeyPressed(341)) {
          if (slider != null) {
+            this.heldX = slider.x() + 8.0F;
             this.nudge(slider, Math.signum(down));
          }
 
@@ -1584,6 +1832,10 @@ public final class ClickGui extends BaseScreen {
             this.bind(key != 259 && key != 261 ? key : -1);
          }
 
+         return true;
+      }
+
+      if (this.themed() && this.page.key(key, modifiers)) {
          return true;
       }
 
@@ -1635,7 +1887,13 @@ public final class ClickGui extends BaseScreen {
       }
 
       switch (key) {
-         case 256 -> this.home();
+         case 256 -> {
+            if (this.themed()) {
+               this.openSettings(this.opened);
+            } else {
+               this.home();
+            }
+         }
          case 258 -> {
             this.keyboard = true;
             this.show((this.section + ((modifiers & 1) != 0 ? SECTIONS.length - 1 : 1)) % SECTIONS.length);
@@ -1686,6 +1944,8 @@ public final class ClickGui extends BaseScreen {
    public boolean typed(char letter, int modifiers) {
       if (letter < ' ' || letter == 127 || System.nanoTime() - this.boundAt < 60_000_000L) {
          return false;
+      } else if (this.themed() && this.page.typed(letter)) {
+         return true;
       } else if (this.editing != null) {
          this.editing.setValue((this.editing.getValue() == null ? "" : this.editing.getValue()) + letter);
          return true;
@@ -1710,6 +1970,7 @@ public final class ClickGui extends BaseScreen {
    protected void method_25426() {
       super.method_25426();
       this.openedAt = System.currentTimeMillis();
+      this.pulling = null;
       this.lastFrame = 0L;
       this.eye.place(EyeMotion.Mood.CALM, 0.0);
    }

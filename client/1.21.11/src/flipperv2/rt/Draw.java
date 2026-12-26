@@ -272,6 +272,11 @@ public final class Draw {
       float scale = active ? guiScale : 1.0F;
       float px = matrix.m00() * x + matrix.m10() * y + matrix.m30();
       float py = matrix.m01() * x + matrix.m11() * y + matrix.m31();
+      if (Warp.on && active) {
+         target.add(Warp.x(px, py) / scale, Warp.y(px, py) / scale, u, v, argb);
+         return;
+      }
+
       target.add(px / scale, py / scale, u, v, argb);
    }
 

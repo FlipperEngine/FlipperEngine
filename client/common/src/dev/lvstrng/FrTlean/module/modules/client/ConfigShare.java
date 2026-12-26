@@ -6,6 +6,7 @@ import dev.lvstrng.FrTlean.module.Category;
 import dev.lvstrng.FrTlean.module.Module;
 import dev.lvstrng.FrTlean.module.setting.ActionSetting;
 import dev.lvstrng.FrTlean.module.setting.BooleanSetting;
+import dev.lvstrng.FrTlean.module.setting.ColorSetting;
 import dev.lvstrng.FrTlean.module.setting.KeybindSetting;
 import dev.lvstrng.FrTlean.module.setting.MinMaxSetting;
 import dev.lvstrng.FrTlean.module.setting.ModeSetting;
@@ -305,6 +306,8 @@ public final class ConfigShare extends Module {
          return var5.getMinValue() + "~" + var5.getMaxValue();
       } else if (var0 instanceof ModeSetting var4) {
          return var4.getMode().name();
+      } else if (var0 instanceof ColorSetting color) {
+         return color.write();
       } else if (var0 instanceof StringSetting var3) {
          return var3.getValue() == null ? "" : var3.getValue();
       } else if (var0 instanceof KeybindSetting var2) {
@@ -341,7 +344,9 @@ public final class ConfigShare extends Module {
                return false;
             }
 
-            if (var0 instanceof StringSetting var7) {
+            if (var0 instanceof ColorSetting color) {
+               color.read(var1);
+            } else if (var0 instanceof StringSetting var7) {
                var7.setValue(var1);
             } else {
                if (!(var0 instanceof KeybindSetting var2)) {

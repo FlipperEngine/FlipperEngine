@@ -6,6 +6,23 @@ import java.util.List;
 public record Updates(String version, List<String> added, List<String> changed) {
    public static final List<Updates> ALL = List.of(
       new Updates(
+         "VFX 1.0.11",
+         List.of(
+            "Theme, in the Client section: 16 sets of colors, a light behind the menu, three kinds of switches, and four ways for the menu to open",
+            "Colors: one button, and you pick four colors of your own. The whole menu wears them at once",
+            "3D GUI: the menu hangs in space and leans after your mouse, and the card under it comes out to you",
+            "Sword Inspect, in VFX: six moves that show the sword in your hand. Press H, or keep it down to look longer",
+            "Sword Bot has a card on your screen: both healths, how many hits each side has left, how good every hit was, and the next move",
+            "Sword Bot can fight in four styles, eats a golden apple when it is low, and opens shields with your axe"
+         ),
+         List.of(
+            "Sword Bot thinks anew: it measures every hit it deals and takes, weighs your health against theirs, and picks the move that wins the most for its risk",
+            "Sword Bot and Sword Inspect show what they do in a small preview",
+            "The menu moves softer: cards slide in, rise under the mouse and sink when you press them",
+            "Options of the Menu module that did nothing are gone"
+         )
+      ),
+      new Updates(
          "VFX 1.0.10",
          List.of(
             "Our Discord is one click away: Join our Discord, under the credits"

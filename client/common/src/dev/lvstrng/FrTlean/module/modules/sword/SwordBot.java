@@ -4,8 +4,10 @@ import flipperv2.rt.Mc;
 import dev.lvstrng.FrTlean.FrTlean;
 import dev.lvstrng.FrTlean.event.events.ButtonListener;
 import dev.lvstrng.FrTlean.event.events.GameRenderListener;
+import dev.lvstrng.FrTlean.event.events.HudListener;
 import dev.lvstrng.FrTlean.event.events.MouseMoveListener;
 import dev.lvstrng.FrTlean.event.events.TickListener;
+import dev.lvstrng.FrTlean.gui.SwordBotHud;
 import dev.lvstrng.FrTlean.module.Category;
 import dev.lvstrng.FrTlean.module.Module;
 import dev.lvstrng.FrTlean.module.setting.BooleanSetting;
@@ -13,22 +15,38 @@ import dev.lvstrng.FrTlean.module.setting.MinMaxSetting;
 import dev.lvstrng.FrTlean.module.setting.ModeSetting;
 import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
+import dev.lvstrng.FrTlean.utils.DamageUtils;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
 import dev.lvstrng.FrTlean.utils.Human;
 import dev.lvstrng.FrTlean.utils.Press;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.class_1294;
+import net.minecraft.class_1304;
+import net.minecraft.class_1322.class_1323;
 import net.minecraft.class_1657;
+import net.minecraft.class_1743;
 import net.minecraft.class_1799;
+import net.minecraft.class_1802;
+import net.minecraft.class_1887;
+import net.minecraft.class_1893;
 import net.minecraft.class_243;
 import net.minecraft.class_304;
 import net.minecraft.class_315;
+import net.minecraft.class_332;
 import net.minecraft.class_3532;
 import net.minecraft.class_3966;
+import net.minecraft.class_5134;
+import net.minecraft.class_6880;
 import net.minecraft.class_746;
+import net.minecraft.class_9304;
 import org.lwjgl.glfw.GLFW;
 
-public final class SwordBot extends Module implements TickListener, GameRenderListener, MouseMoveListener, ButtonListener {
+public final class SwordBot extends Module implements TickListener, GameRenderListener, MouseMoveListener, ButtonListener, HudListener {
    private final NumberSetting range = new NumberSetting(EncryptedString.of("Range"), 3.0, 200.0, 8.0, 0.5)
       .setDescription(EncryptedString.of("Looks for players this many blocks around you"));
    private final BooleanSetting seeOnly = new BooleanSetting(EncryptedString.of("See Only"), true)
@@ -56,7 +74,38 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
       .setDescription(EncryptedString.of("Turns off when you swipe the mouse or press W, A, S, D or jump"));
    private final NumberSetting stopHealth = new NumberSetting(EncryptedString.of("Stop At Health"), 0.0, 20.0, 0.0, 1.0)
       .setDescription(EncryptedString.of("Turns off when your health is this low (2 = one heart). 0 = never"));
-   private static final float CRIT_CHARGE = 0.91F;
+   private final ModeSetting<SwordBot.Style> style = new ModeSetting<>(EncryptedString.of("Style"), SwordBot.Style.Adaptive, SwordBot.Style.class)
+      .setDescription(EncryptedString.of("Adaptive weighs both healths. Pressure: always on them. Counter: careful, hits back. Combo: keeps them in the air"));
+   private final NumberSetting eatAt = new NumberSetting(EncryptedString.of("Eat At Health"), 0.0, 20.0, 8.0, 1.0)
+      .setDescription(EncryptedString.of("Steps away and eats a golden apple from your hotbar when this low. 0 = never"));
+   private final BooleanSetting breakShields = new BooleanSetting(EncryptedString.of("Break Shields"), true)
+      .setDescription(EncryptedString.of("Hits a raised shield with the axe in your hotbar, then takes the sword again"));
+   private final BooleanSetting card = new BooleanSetting(EncryptedString.of("Status Card"), true)
+      .setDescription(EncryptedString.of("Shows the fight on your screen: both healths, how good every hit was, and the next move. Press T to move it"));
+   private static SwordBot instance;
+   /** What is known of every enemy met in this game; somebody who comes back is no stranger. */
+   private final Map<UUID, SwordMind> minds = new HashMap<>();
+   private SwordMind mind = new SwordMind();
+   private final SwordBotHud hud = new SwordBotHud();
+   private SwordMind.Choice choice;
+   private SwordMind.Mark dealt;
+   private long dealtAt;
+   private SwordMind.Mark took;
+   private long tookAt;
+   /** The hit whose result is still awaited */
+   private Move awaited;
+   private long awaitedAt;
+   private double awaitedHit;
+   private float awaitedHealth;
+   private double awaitedDistance;
+   private int awaitedTicks;
+   /** Own health over the last ticks, newest first, to tell what a hit took */
+   private final float[] health = new float[6];
+   private int hurtTicks;
+   private long eatUntil;
+   private long eatNext;
+   private boolean eating;
+   private long axeAt;
    private class_1657 target;
    private long lostSince;
    private SwordBot.Move plan;
@@ -65,6 +114,8 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
    private boolean jumped;
    private boolean jumpNow;
    private long missAt;
+   private long theirSwingAt;
+   private long watchedAt;
    private boolean retreating;
    private long retreatAt;
    private boolean spacingBack;
@@ -154,9 +205,14 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
             this.aimSpeed,
             this.autoSword,
             this.stopOnInput,
-            this.stopHealth
+            this.stopHealth,
+            this.style,
+            this.eatAt,
+            this.breakShields,
+            this.card
          }
       );
+      instance = this;
    }
 
    @Override
@@ -190,12 +246,21 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
       this.mouseMoved = 0.0;
       this.graceUntil = System.currentTimeMillis() + 500L;
       this.screenWasOpen = this.mc.field_1755 != null;
+      this.choice = null;
+      this.dealt = null;
+      this.took = null;
+      this.awaited = null;
+      this.hurtTicks = 0;
+      this.eating = false;
+      this.eatNext = 0L;
+      Arrays.fill(this.health, 0.0F);
       this.clearPlan();
       this.pauseOthers();
       this.eventManager.add(TickListener.class, this);
       this.eventManager.add(GameRenderListener.class, this);
       this.eventManager.add(MouseMoveListener.class, this);
       this.eventManager.add(ButtonListener.class, this);
+      this.eventManager.add(HudListener.class, this);
       super.onEnable();
    }
 
@@ -205,6 +270,8 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
       this.eventManager.remove(GameRenderListener.class, this);
       this.eventManager.remove(MouseMoveListener.class, this);
       this.eventManager.remove(ButtonListener.class, this);
+      this.eventManager.remove(HudListener.class, this);
+      this.stopEating();
       this.releaseKeys();
       this.target = null;
       this.resumeOthers();
@@ -275,55 +342,227 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
       return var0.method_30950(1.0F).method_1020(var0.method_30950(0.0F));
    }
 
-   private SwordBot.Move choose(class_746 var1, class_1657 var2, double var3, long var5) {
-      boolean var7 = var1.method_24828();
-      boolean var8 = this.crits.isMode(SwordBot.Crits.Always);
-      if (this.comboed(var5)) {
-         if (var7 || !this.critsAllowed() || !(ticksTo(var1, 0.91F) <= 8.0F) || !(this.target.method_6032() <= 4.0F) && !Human.chance(0.2)) {
-            return var5 - this.gotHitAt < 300L && this.critOnUs && var3 < 3.6 ? SwordBot.Move.DEFLECT : SwordBot.Move.HIT_SELECT;
-         } else {
-            return SwordBot.Move.PCRIT;
-         }
-      } else if (var8) {
-         return SwordBot.Move.CRIT;
-      } else if (this.comboing(var5)) {
-         if (this.critsAllowed() && var2.method_6032() <= 3.0F) {
-            return SwordBot.Move.CRIT;
-         } else if ((this.lastMove == SwordBot.Move.CRIT || this.lastMove == SwordBot.Move.PCRIT)
-            && !var2.method_24828()
-            && var3 < 3.2
-            && this.critsAllowed()
-            && Human.chance(0.1)) {
-            return SwordBot.Move.CRIT;
-         } else {
-            if (this.uppercuts.getValue()) {
-               boolean var12 = awaySpeed(var1, var2) > 0.05 && var3 >= 2.8 && var3 <= 4.6;
-               boolean var13 = this.theyJumpReset >= 2;
-               boolean var11 = var3 >= 3.0 && var3 <= 3.8 && this.lastMove != SwordBot.Move.UPPERCUT;
-               if (var12 && Human.chance(0.8) || var13 && Human.chance(0.4) || var11 && Human.chance(0.25)) {
-                  return SwordBot.Move.UPPERCUT;
-               }
-            }
+   // What the fight is worth
 
-            return SwordBot.Move.SPRINT;
+   /** What a full hit of this player takes from that one, by the weapon that can be seen and the armour. */
+   private double hitOf(class_1657 from, class_1657 to) {
+      double[] damage = {1.0};
+      class_1799 weapon = from.method_6047();
+      weapon.method_57354(class_1304.field_6173, (kind, change) -> {
+         if (kind.equals(class_5134.field_23721) && change.comp_2450() == class_1323.field_6328) {
+            damage[0] += change.comp_2449();
          }
-      } else if (this.uppercuts.getValue() && var3 >= 3.0 && var3 <= 5.0 && awaySpeed(var1, var2) > 0.05 && Human.chance(0.7)) {
-         return SwordBot.Move.UPPERCUT;
-      } else {
-         if (this.uppercuts.getValue() && var3 >= 3.2 && var3 <= 5.0) {
-            boolean var9 = var5 - this.ourHitAt < 4000L || var5 - this.gotHitAt < 4000L;
-            double var10 = Human.uniform(0.0, 1.0);
-            if (var10 < (var9 ? 0.1 : 0.05)) {
-               return SwordBot.Move.UPPERCUT;
-            }
+      });
+      class_9304 enchantments = weapon.method_58657();
 
-            if (var10 < (var9 ? 0.15 : 0.08)) {
-               return SwordBot.Move.FALL_SPRINT;
-            }
+      for (class_6880<class_1887> kind : enchantments.method_57534()) {
+         if (kind.method_40225(class_1893.field_9118)) {
+            damage[0] += 0.5 + 0.5 * enchantments.method_57536(kind);
          }
-
-         return this.critsAllowed() && var3 < 3.0 && var2.method_6032() <= 3.0F ? SwordBot.Move.CRIT : SwordBot.Move.SPRINT;
       }
+
+      if (from.method_6112(class_1294.field_5910) != null) {
+         damage[0] += 3.0 * (from.method_6112(class_1294.field_5910).method_5578() + 1);
+      }
+
+      return Math.max(0.1, DamageUtils.calculateReductions((float)damage[0], to, this.mc.field_1687.method_48963().method_48802(from)));
+   }
+
+   private static float healthOf(class_1657 player) {
+      return player.method_6032() + player.method_6067();
+   }
+
+   private SwordMind.Scene scene(class_746 me, double distance, long now) {
+      return new SwordMind.Scene(
+         distance, ticksTo(me, 0.91F), this.theirTicks(now), me.method_24828() && me.method_18798().field_1351 < 0.1, awaySpeed(me, this.target), healthOf(me), healthOf(this.target), this.hitOf(me, this.target),
+         this.hitOf(this.target, me), this.comboing(now), this.comboed(now), this.critThreat(me, distance), this.critsAllowed(), this.uppercuts.getValue(),
+         this.theyJumpReset, this.style.getMode()
+      );
+   }
+
+   private SwordBot.Move choose(class_746 me, double distance, long now) {
+      this.choice = this.mind.choose(this.scene(me, distance, now), Human.uniform(0.0, 1.0));
+      if (this.crits.isMode(SwordBot.Crits.Always)) {
+         return SwordBot.Move.CRIT;
+      }
+
+      return this.choice.move();
+   }
+
+   /** Looks at what the last hit of each side really did. */
+   private void judge(class_746 me, long now) {
+      if (this.awaited != null) {
+         float lost = this.awaitedHealth - healthOf(this.target);
+         this.awaitedTicks++;
+         boolean flinches = this.target.field_6235 > 0 && this.awaitedTicks > 1 || lost > 0.3F;
+         if (flinches && this.awaitedTicks >= 3) {
+            boolean unseen = lost < 0.3F;
+            double damage = unseen ? this.awaitedHit : lost;
+            this.dealt = this.mind.dealt(this.awaited, this.awaitedHit, damage, me.method_5739(this.target) - this.awaitedDistance);
+            this.dealtAt = now;
+            this.awaited = null;
+         } else if (now - this.awaitedAt > 520L) {
+            this.dealt = this.mind.missed(this.awaited);
+            this.dealtAt = now;
+            this.awaited = null;
+            // It was no hit, so it is no combo either.
+            this.ourStreak = Math.max(0, this.ourStreak - 1);
+         }
+      }
+
+      if (this.hurtTicks > 0 && --this.hurtTicks == 0) {
+         float before = 0.0F;
+
+         for (float one : this.health) {
+            before = Math.max(before, one);
+         }
+
+         double damage = before - healthOf(me);
+         if (damage > 0.05) {
+            this.took = this.mind.took(this.hitOf(this.target, me), damage, this.critOnUs);
+            this.tookAt = now;
+         }
+      }
+
+      System.arraycopy(this.health, 0, this.health, 1, this.health.length - 1);
+      this.health[0] = healthOf(me);
+   }
+
+   // Apples and shields
+
+   private int hotbar(class_746 me, java.util.function.Predicate<class_1799> wanted) {
+      for (int i = 0; i < 9; i++) {
+         if (wanted.test(me.method_31548().method_5438(i))) {
+            return i;
+         }
+      }
+
+      return -1;
+   }
+
+   /** Steps back and eats when low. True while it is at it. */
+   private boolean eat(class_746 me, double distance, long now) {
+      boolean holds = this.apple(me.method_6047());
+      if (this.eating) {
+         boolean done = now > this.eatUntil || !holds && now > this.eatNext;
+         // Not while they stand right here and it has not begun yet
+         if (done) {
+            this.stopEating();
+            this.eatNext = now + 2500L;
+            return false;
+         }
+
+         if (holds) {
+            this.mc.field_1690.field_1904.method_23481(true);
+         }
+
+         return true;
+      }
+
+      if (this.eatAt.getValue() <= 0.0 || now < this.eatNext || healthOf(me) > this.eatAt.getValue() || distance < 3.6 || me.field_6235 > 0) {
+         return false;
+      }
+
+      int slot = this.hotbar(me, this::apple);
+      if (slot < 0) {
+         return false;
+      }
+
+      Press.hotbar(slot);
+      this.eating = true;
+      this.eatNext = now + 250L;
+      this.eatUntil = now + 2100L;
+      return true;
+   }
+
+   private boolean apple(class_1799 stack) {
+      return stack.method_7909() == class_1802.field_8463 || stack.method_7909() == class_1802.field_8367;
+   }
+
+   private void stopEating() {
+      if (this.eating) {
+         this.eating = false;
+         this.mc.field_1690.field_1904.method_23481(this.physical(this.mc.field_1690.field_1904));
+      }
+   }
+
+   /** Wants to be alone for a moment: low, with something to eat. */
+   private boolean hungry(class_746 me, long now) {
+      return this.eatAt.getValue() > 0.0 && now >= this.eatNext && healthOf(me) <= this.eatAt.getValue() && this.hotbar(me, this::apple) >= 0;
+   }
+
+   /** An axe through a raised shield. True while it is at it. */
+   private boolean openShield(class_746 me, double distance, long now) {
+      if (!this.breakShields.getValue() || !this.target.method_6039() || distance > 3.0) {
+         return false;
+      }
+
+      if (me.method_6047().method_7909() instanceof class_1743) {
+         if (now - this.axeAt > 60L && this.mc.field_1765 instanceof class_3966 at && at.method_17782() == this.target) {
+            Press.key(this.mc.field_1690.field_1886);
+            this.axeAt = now;
+            this.swordAt = now + 70L;
+         }
+
+         return true;
+      }
+
+      int slot = this.hotbar(me, stack -> stack.method_7909() instanceof class_1743);
+      if (slot < 0 || now - this.axeAt < 700L) {
+         return false;
+      }
+
+      Press.hotbar(slot);
+      this.axeAt = now;
+      return true;
+   }
+
+   // What others show of it
+
+   public String style() {
+      return this.style.getMode().name();
+   }
+
+   @Override
+   public void onRenderHud(HudListener.HudEvent event) {
+      if (this.card.getValue()) {
+         this.hud.draw(event.context, this.report());
+      }
+   }
+
+   public static void edit(class_332 context) {
+      if (instance != null && instance.isEnabled() && instance.card.getValue()) {
+         instance.hud.edit(context);
+      }
+   }
+
+   private SwordBotHud.Report report() {
+      class_746 me = this.mc.field_1724;
+      class_1657 them = this.target;
+      if (me == null || them == null) {
+         return new SwordBotHud.Report(this.style(), null, 0.0, 0.0F, 0.0F, 0.0F, 0.0F, 0, 0, null, 0L, null, 0L, "", "", 0, 0);
+      }
+
+      SwordMind.Choice now = this.choice;
+      String next = this.eating ? "Eating" : this.retreating ? "Stepping back" : now == null ? "" : words(now.move());
+      String why = this.eating ? "Health first" : this.retreating ? "Recharges out of reach" : now == null ? "" : now.why();
+      return new SwordBotHud.Report(
+         this.style(), them.method_5477().getString(), me.method_5739(them), healthOf(me), me.method_6063() + me.method_6067(), healthOf(them), them.method_6063() + them.method_6067(),
+         this.mind.hitsLeft(healthOf(me), this.hitOf(them, me), true), this.mind.hitsLeft(healthOf(them), this.hitOf(me, them), false),
+         this.dealt, this.dealtAt, this.took, this.tookAt, next, why, this.mind.landed, this.mind.landed + this.mind.missed
+      );
+   }
+
+   public static String words(SwordBot.Move move) {
+      return switch (move) {
+         case SPRINT -> "Sprint hit";
+         case CRIT, PCRIT -> "Crit";
+         case UPPERCUT -> "Uppercut";
+         case FALL_SPRINT -> "Falling hit";
+         case HIT_SELECT -> "Counter hit";
+         case DEFLECT -> "Deflect";
+         case SIDESWEEP -> "Sweep";
+      };
    }
 
    @Override
@@ -354,6 +593,7 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
                   this.theirStreak++;
                   this.ourStreak = 0;
                   this.gotHitAt = var2;
+                  this.hurtTicks = 2;
                   this.critOnUs = !this.target.method_24828() && motion(this.target).field_1351 < 0.0;
                   if (this.strafe.getValue()) {
                      this.strafeDir = this.strafeDir == 0 ? (Human.chance(0.5) ? -1 : 1) : -this.strafeDir;
@@ -367,29 +607,36 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
                }
 
                this.prevHurt = var4;
+               this.judge(var1, var2);
                if (!this.resetCounted && var2 - this.ourHitAt < 200L && !this.target.method_24828() && motion(this.target).field_1351 > 0.2) {
                   this.resetCounted = true;
                   this.theyJumpReset++;
                }
 
                double var5 = var1.method_5739(this.target);
-               if (this.target.field_6252 && this.target.field_6279 == 0 && var5 > 3.1 && var5 < 4.6) {
-                  this.missAt = var2;
+               if (this.target.field_6252 && this.target.field_6279 == 0) {
+                  this.theirSwingAt = var2;
+                  if (var5 > 3.1 && var5 < 4.6) {
+                     this.missAt = var2;
+                  }
                }
 
-               float var7 = var1.method_6032();
-               if (this.retreating || (!(var7 <= 5.0F) || !(var7 < this.target.method_6032() - 6.0F) || !this.comboed(var2)) && this.theirStreak < 6) {
-                  if (this.retreating && (var5 > 4.8 && var1.method_7261(0.5F) >= 0.95F && var1.field_6235 == 0 || var2 - this.retreatAt > 2500L)) {
+               if (this.retreating) {
+                  // Back in as soon as the sword is ready and the health is no longer the problem
+                  boolean ready = var5 > 4.8 && var1.method_7261(0.5F) >= 0.95F && var1.field_6235 == 0 && !this.hungry(var1, var2);
+                  if (ready || var2 - this.retreatAt > 2500L) {
                      this.retreating = false;
                      this.theirStreak = 0;
                      this.clearPlan();
                   }
-               } else {
+               } else if (this.hungry(var1, var2) && (this.theirStreak >= 3 || this.mind.leaves(this.scene(var1, var5, var2)))) {
+                  // Walking backwards from somebody who runs only gives hits away; it is worth it for an apple alone.
                   this.retreating = true;
                   this.retreatAt = var2;
                }
 
-               if (this.autoSword.getValue()) {
+               boolean busy = this.eat(var1, var5, var2) || this.openShield(var1, var5, var2);
+               if (this.autoSword.getValue() && !busy) {
                   this.holdSword(var1);
                }
 
@@ -397,9 +644,16 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
                   this.waitTicks--;
                }
 
+               this.watch(var1, var2);
+
                double var8 = var1.method_5739(this.target);
+               if (this.plan == SwordBot.Move.PCRIT && var1.method_24828() && var2 - this.planAt > 120L) {
+                  // Landed without it. On the ground a jump would only come too late.
+                  this.clearPlan();
+               }
+
                if (this.plan == null || !this.jumped && var2 - this.planAt > 1600L) {
-                  this.plan = this.choose(var1, this.target, var8, var2);
+                  this.plan = this.choose(var1, var8, var2);
                   this.planAt = var2;
                   this.jumped = false;
                   this.sHold = (this.plan == SwordBot.Move.CRIT || this.plan == SwordBot.Move.PCRIT) && Human.chance(0.25);
@@ -409,8 +663,17 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
                   }
                }
 
+               // Thrown up by their hit with the sword ready before the ground: the way down is a crit for free.
+               if (!this.jumped && this.plan != SwordBot.Move.PCRIT && this.critsAllowed() && !this.crits.isMode(SwordBot.Crits.Never) && var8 < 3.8 && !var1.method_24828()
+                  && var2 - this.gotHitAt < 500L && ticksTo(var1, 0.91F) <= 2.0F + Math.max(0.0, var1.method_18798().field_1351) * 24.0) {
+                  this.plan = SwordBot.Move.PCRIT;
+                  this.planAt = var2;
+               }
+
                this.move(var1, var8, var2);
-               this.attack(var1, var8, var2);
+               if (!busy) {
+                  this.attack(var1, var8, var2);
+               }
             }
          }
       }
@@ -418,6 +681,8 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
 
    private void idle() {
       this.target = null;
+      this.awaited = null;
+      this.stopEating();
       this.tapTicks = 0;
       this.noKbTicks = 0;
       this.releaseKeys();
@@ -465,6 +730,12 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
          this.ourStreak = 0;
          this.theirStreak = 0;
          this.lastMove = null;
+         this.mind = var6 == null ? this.mind : this.minds.computeIfAbsent(var6.method_5667(), id -> new SwordMind());
+         this.awaited = null;
+         this.dealt = null;
+         this.took = null;
+         this.hurtTicks = 0;
+         Arrays.fill(this.health, 0.0F);
       }
 
       return var6;
@@ -494,6 +765,38 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
       }
    }
 
+   /** Where to wait for the sword: closer when winning, further out when the next hits would lose it. */
+   private double waits(class_746 me) {
+      double wanted = this.waitDistance.getValue();
+      return switch (this.style.getMode()) {
+         case Pressure -> wanted - 0.25;
+         case Counter -> wanted + 0.30;
+         default -> wanted + Math.max(-0.1, Math.min(0.35, -0.45 * this.mind.lead(this.scene(me, me.method_5739(this.target), System.currentTimeMillis()))));
+      };
+   }
+
+   private double theirTicks(long now) {
+      return Math.max(0.0, 11.5 - (now - this.theirSwingAt) / 50.0);
+   }
+
+   /** A full sword takes a sixth more than one at 0.91; the tick for it is free while they cannot answer. */
+   private boolean charged(class_746 me, float charge, long now) {
+      return charge >= 0.99F || charge >= this.needCharge && this.theirTicks(now) < 1.5 && me.method_5739(this.target) < 3.4 && !this.comboing(now);
+   }
+
+   /** Since when the sight has stayed on them, near enough to be next. */
+   private void watch(class_746 me, long now) {
+      class_243 eye = me.method_33571();
+      class_243 to = this.target.method_5829().method_1005().method_1020(eye);
+      float[] angles = rotationTo(eye, eye.method_1019(to));
+      boolean on = to.method_1033() < 7.0 && Math.abs(class_3532.method_15393(angles[0] - me.method_36454())) < 14.0F;
+      if (!on) {
+         this.watchedAt = 0L;
+      } else if (this.watchedAt == 0L) {
+         this.watchedAt = now;
+      }
+   }
+
    private boolean critPlan() {
       return this.plan == SwordBot.Move.CRIT || this.plan == SwordBot.Move.PCRIT;
    }
@@ -518,7 +821,7 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
          this.noKbTicks--;
          var11 = true;
          var14 = false;
-      } else if (var17 || this.retreating) {
+      } else if (var17 || this.retreating || this.eating) {
          var12 = true;
          var14 = false;
       } else if (!this.critPlan() && this.critThreat(var1, var2) && var7 < 0.91F) {
@@ -559,7 +862,7 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
             boolean var22 = var7 >= this.needCharge - 0.22F;
             if (var22) {
                this.spacingBack = false;
-               var11 = var2 > 2.75;
+               var11 = var2 > 1.5;
             } else {
                if (var2 < 2.7) {
                   this.spacingBack = true;
@@ -571,7 +874,7 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
                var11 = !var12 && var2 > 3.3;
             }
          } else if (var7 < 0.15F) {
-            double var18 = this.comboing(var4) ? 2.8 : this.waitDistance.getValue();
+            double var18 = this.comboing(var4) ? 2.8 : this.waits(var1);
             if (var2 < var18 - 0.55) {
                this.spacingBack = true;
             } else if (var2 > var18 - 0.1) {
@@ -626,7 +929,7 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
          if (this.theirStreak >= 2) {
             var24 = Math.min(1.0, var24 + 0.1);
          } else {
-            var24 *= 0.5;
+            var24 *= 0.85;
          }
 
          this.jumpAt = Human.chance(var24) ? (Human.chance(0.8) ? 9 : 8) : -1;
@@ -680,7 +983,11 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
       if (this.waitTicks <= 0 && !var1.method_6115() && Mc.isSword(var1.method_6047().method_7909())) {
          boolean var6 = this.mc.field_1765 instanceof class_3966 var7 && var7.method_17782() == this.target;
          if (var6) {
-            if (var4 - this.lastOnTarget > 300L) {
+            // Somebody who was watched the whole way in is no surprise: the swing is already on its way.
+            boolean expected = this.watchedAt > 0L && var4 - this.watchedAt > 250L;
+            if (var4 - this.lastOnTarget > 300L && expected) {
+               this.reactUntil = var4;
+            } else if (var4 - this.lastOnTarget > 300L) {
                this.reactUntil = var4 + Human.reactionMs(this.reaction.getMinValue(), (this.reaction.getMinValue() + this.reaction.getMaxValue()) / 2.0 + 1.0);
             }
 
@@ -690,8 +997,8 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
                boolean var16 = var1.method_24828();
                double var9 = var1.method_18798().field_1351;
                boolean var11 = !var16 && var9 < 0.0;
-               boolean var12 = var11 && var1.field_6017 > 0.0F && !var1.method_5624() && var15 >= 0.91F;
-               boolean var13 = var15 >= this.needCharge;
+               boolean var12 = var11 && var1.field_6017 > 0.0F && !var1.method_5624() && (var15 >= 0.99F || var15 >= 0.91F && var9 < -0.3);
+               boolean var13 = this.charged(var1, var15, var4);
                SwordBot.Move var14 = this.plan == null ? SwordBot.Move.SPRINT : this.plan;
                if (!this.jumpNow
                   || var14 != SwordBot.Move.CRIT && var14 != SwordBot.Move.PCRIT && var14 != SwordBot.Move.UPPERCUT && var14 != SwordBot.Move.FALL_SPRINT) {
@@ -778,6 +1085,12 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
       this.theirStreak = 0;
       this.ourHitAt = var3;
       this.lastMove = var2;
+      this.awaited = var2;
+      this.awaitedAt = var3;
+      this.awaitedTicks = 0;
+      this.awaitedHit = this.hitOf(var1, this.target);
+      this.awaitedHealth = healthOf(this.target);
+      this.awaitedDistance = var1.method_5739(this.target);
       this.resetCounted = false;
       if (var2 == SwordBot.Move.UPPERCUT) {
          this.theyJumpReset = 0;
@@ -855,6 +1168,7 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
 
    @Override
    public void onButtonPress(ButtonListener.ButtonEvent var1) {
+      this.hud.press(var1.button, var1.action);
       if (this.stopOnInput.getValue()
          && this.target != null
          && !Press.synthetic
@@ -1043,6 +1357,13 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
       HIT_SELECT,
       DEFLECT,
       SIDESWEEP;
+   }
+
+   public static enum Style {
+      Adaptive,
+      Pressure,
+      Counter,
+      Combo;
    }
 
    public static enum Tap {

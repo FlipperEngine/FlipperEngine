@@ -2,7 +2,6 @@ package flipperv2.rt;
 
 import com.mojang.blaze3d.platform.TextureUtil;
 import com.mojang.blaze3d.systems.RenderSystem;
-import dev.lvstrng.FrTlean.module.modules.client.ClickGUI;
 import java.awt.Color;
 import java.util.HashMap;
 import java.util.Map;
@@ -101,6 +100,16 @@ public final class Draw {
       shape(class_5596.field_27380, matrix, xy, count, color);
    }
 
+   private static class_4588 point(class_287 buffer, Matrix4f matrix, float x, float y) {
+      if (!Warp.on) {
+         return buffer.method_22918(matrix, x, y, 0.0F);
+      }
+
+      float px = matrix.m00() * x + matrix.m10() * y + matrix.m30();
+      float py = matrix.m01() * x + matrix.m11() * y + matrix.m31();
+      return buffer.method_22912(Warp.x(px, py), Warp.y(px, py), matrix.m02() * x + matrix.m12() * y + matrix.m32());
+   }
+
    private static void shape(class_5596 mode, Matrix4f matrix, float[] xy, int count, Color color) {
       RenderSystem.enableBlend();
       RenderSystem.defaultBlendFunc();
@@ -109,7 +118,7 @@ public final class Draw {
       class_287 buffer = class_289.method_1348().method_60827(mode, class_290.field_1576);
 
       for (int i = 0; i < count; i++) {
-         buffer.method_22918(matrix, xy[i * 2], xy[i * 2 + 1], 0.0F).method_39415(color.getRGB());
+         point(buffer, matrix, xy[i * 2], xy[i * 2 + 1]).method_39415(color.getRGB());
       }
 
       class_286.method_43433(buffer.method_60800());
@@ -128,7 +137,7 @@ public final class Draw {
       class_287 buffer = class_289.method_1348().method_60827(class_5596.field_27382, class_290.field_1585);
 
       for (int i = 0; i < quads * 16; i += 4) {
-         buffer.method_22918(matrix, xyuv[i], xyuv[i + 1], 0.0F).method_22913(xyuv[i + 2], xyuv[i + 3]);
+         point(buffer, matrix, xyuv[i], xyuv[i + 1]).method_22913(xyuv[i + 2], xyuv[i + 3]);
       }
 
       class_286.method_43433(buffer.method_60800());
@@ -145,7 +154,7 @@ public final class Draw {
       class_287 buffer = class_289.method_1348().method_60827(class_5596.field_27382, class_290.field_1575);
 
       for (int i = 0; i < argb.length * 16; i += 4) {
-         buffer.method_22918(matrix, xyuv[i], xyuv[i + 1], 0.0F).method_22913(xyuv[i + 2], xyuv[i + 3]).method_39415(argb[i / 16]);
+         point(buffer, matrix, xyuv[i], xyuv[i + 1]).method_22913(xyuv[i + 2], xyuv[i + 3]).method_39415(argb[i / 16]);
       }
 
       class_286.method_43433(buffer.method_60800());
@@ -171,7 +180,7 @@ public final class Draw {
       class_287 buffer = class_289.method_1348().method_60827(class_5596.field_27382, class_290.field_1575);
 
       for (int i = 0; i < corners; i++) {
-         buffer.method_22918(matrix, xyuv[i * 4], xyuv[i * 4 + 1], 0.0F).method_22913(xyuv[i * 4 + 2], xyuv[i * 4 + 3]).method_39415(argb[i]);
+         point(buffer, matrix, xyuv[i * 4], xyuv[i * 4 + 1]).method_22913(xyuv[i * 4 + 2], xyuv[i * 4 + 3]).method_39415(argb[i]);
       }
 
       class_286.method_43433(buffer.method_60800());
@@ -259,13 +268,9 @@ public final class Draw {
 
    /** A see-through-walls line in camera space. */
    public static void worldLine(Matrix4f matrix, class_243 from, class_243 to, Color color, float width) {
-      boolean smooth = ClickGUI.antiAliasing.getValue();
-      if (smooth) {
-         GL11.glEnable(32925);
-         GL11.glEnable(2848);
-         GL11.glHint(3154, 4354);
-      }
-
+      GL11.glEnable(32925);
+      GL11.glEnable(2848);
+      GL11.glHint(3154, 4354);
       GL11.glDepthFunc(519);
       GL11.glLineWidth(width);
       RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
@@ -280,10 +285,8 @@ public final class Draw {
       RenderSystem.disableBlend();
       GL11.glLineWidth(1.0F);
       GL11.glDepthFunc(515);
-      if (smooth) {
-         GL11.glDisable(2848);
-         GL11.glDisable(32925);
-      }
+      GL11.glDisable(2848);
+      GL11.glDisable(32925);
    }
 
    public static class_4588 buffer(class_4597 buffers, class_1921 layer) {

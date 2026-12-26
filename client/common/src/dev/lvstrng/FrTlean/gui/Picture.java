@@ -159,6 +159,23 @@ final class Picture {
       return this.draw(context, x, y, width, height, u, v, u2, v2, angle, Math.round(255.0F * Math.max(0.0F, Math.min(1.0F, alpha))) << 24 | 0xFFFFFF);
    }
 
+   /** The whole picture, tinted from one colour on the left into another on the right. */
+   boolean blend(class_332 context, float x, float y, float width, float height, int left, int right) {
+      return this.corners(context, x, y, width, height, left, right, right, left);
+   }
+
+   /** The whole picture with a colour for each corner: top left, top right, bottom right, bottom left. */
+   boolean corners(class_332 context, float x, float y, float width, float height, int a, int b, int c, int d) {
+      class_1043 texture = this.texture();
+      if (texture == null) {
+         return false;
+      }
+
+      float[] quad = {x, y + height, 0.0F, 1.0F, x + width, y + height, 1.0F, 1.0F, x + width, y, 1.0F, 0.0F, x, y, 0.0F, 0.0F};
+      Draw.corners(context, Draw.pose(context).method_23760().method_23761(), texture, quad, new int[]{d, c, b, a}, 4, false);
+      return true;
+   }
+
    boolean draw(class_332 context, float x, float y, float width, float height, float u, float v, float u2, float v2, float angle, int tint) {
       class_1043 texture = this.texture();
       if (texture == null) {

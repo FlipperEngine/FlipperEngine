@@ -73,7 +73,7 @@ public final class MenuEye {
          float edge = height * 0.018F;
          float space = firstButton(screen, height) - edge * 2.0F;
          float size = Math.min(height * 0.056F, space * 0.16F);
-         boolean chrome = style == MenuStyle.CHROME_EYE;
+         boolean chrome = style == MenuStyle.CHROME_EYE || style == MenuStyle.THEMED;
          // How much of its picture an eye fills, and how far its middle is below the top of that.
          float filled = chrome ? 0.70F : 0.47F;
          float middle = chrome ? 0.385F : 0.22F;
