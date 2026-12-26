@@ -1,4 +1,4 @@
-// The two 3D scenes of the site: the menu taken apart, and the people who made it. Built into site/depth.js.
+// The 3D scenes of the site: the menu taken apart, the player who dances in the pictures of the effects, and the people who made it. Built into site/depth.js.
 import {
   AmbientLight, BackSide, BoxGeometry, BufferAttribute, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, ExtrudeGeometry, Group, Mesh,
   MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Raycaster, RingGeometry, Scene, ShaderMaterial,
@@ -195,45 +195,106 @@ const MOVES = [
 ];
 const POSE = ["rx", "rz", "lx", "lz", "tilt", "twist", "nod", "roll", "look", "shift", "rl", "ll", "rs", "ls", "hop"];
 const LONG = 8 * Math.PI;                    // a move lasts eight beats
+const dancer = map => ({ ...person(map), y: 0, speed: 0, fly: false, landed: 9, wave: 0, waving: 0, spin: 0, vs: 0, lookX: 0, lookY: 0, squash: 0, beat: 0, move: 0, until: LONG, pose: Object.fromEntries(POSE.map(n => [n, 0])) });
+const crispMap = t => { t.magFilter = t.minFilter = NearestFilter; t.generateMipmaps = false; return t; };
+const jump = p => { if (p.fly) return; p.fly = true; p.speed = 56; p.vs = 15; p.move = (p.move + 1) % MOVES.length; p.until = p.beat + LONG; };
+/** One step of the dance: turn is what the whole body turns on, home where it faces, look where the head wants to go. */
+function dance(p, dt, { still, on, turn, home, look: [lx, ly], s, held }) {
+  const k = 1 - Math.exp(-dt * 7);
+  if (p.fly) { p.speed -= 190 * dt; p.y += p.speed * dt; if (p.y <= 0) { p.squash = clamp(-p.speed / 110, .2, 1); p.y = 0; p.speed = 0; p.fly = false; p.landed = 0; } }
+  p.landed += dt; p.squash *= Math.exp(-dt * 7); p.wave += (p.waving - p.wave) * k;
+  // It dances by itself; under the mouse it throws its hands up and speeds up, and a click brings the next move.
+  p.beat += dt * (6 + 3 * p.wave); if (p.beat > p.until) { p.move = (p.move + 1) % MOVES.length; p.until = p.beat + LONG; }
+  const to = still || !on ? {} : MOVES[p.waving && !p.fly ? 1 : p.move](p.beat), d = p.pose, quick = still ? 1 : 1 - Math.exp(-dt * 16); for (const n of POSE) d[n] += ((to[n] ?? 0) - d[n]) * quick;
+  p.all.position.set(d.shift, p.y - p.squash * 2.2 + (p.fly ? 0 : d.hop * Math.abs(Math.sin(p.beat))), 0); p.all.rotation.z = d.tilt;
+  if (!held) { p.spin += p.vs * dt; p.vs *= Math.exp(-dt * 2.4); if (Math.abs(p.vs) < .3) p.spin += (Math.round(p.spin / TAU) * TAU - p.spin) * (1 - Math.exp(-dt * 1.3)); }
+  turn.rotation.y = home + p.spin + d.twist;
+  // The head follows the mouse, as far as a neck lets it.
+  p.lookX += ((still ? 0 : lx) - p.lookX) * k; p.lookY += ((still ? 0 : ly) - p.lookY) * k;
+  p.head.rotation.set(p.lookY * .5 + d.nod, p.lookX * .85 - home * .8 - d.twist * .7 + d.look, d.roll); const breath = Math.sin(s * 1.7), air = clamp(p.y / 9);
+  p.right.rotation.set(d.rx - air * .5, 0, d.rz - .07 - .035 * breath - air * .5); p.left.rotation.set(d.lx - air * .5, 0, d.lz + .07 + .035 * breath + air * .5);
+  p.rightLeg.rotation.x = d.rl + air * .55 - p.squash * .5; p.leftLeg.rotation.x = d.ll - air * .35 - p.squash * .5; p.rightLeg.rotation.z = d.rs - .02; p.leftLeg.rotation.z = d.ls + .02; p.all.scale.y = 1 - p.squash * .07;
+}
+
+// ---- the pictures of the effects ---- the player in them is taken out, and this one dances in the same place with the effects around it
+const LINE = new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, uniforms: { power: { value: 1 }, thin: { value: .03 }, soft: { value: .12 } },
+  vertexShader: "varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+  fragmentShader: "varying vec2 q;uniform float power,thin,soft;void main(){float d=abs(length(q)-.72);float l=(1.-smoothstep(thin*.6,thin,d))+.42*exp(-d*d/(soft*soft))*(1.-smoothstep(.9,1.,length(q)));gl_FragColor=vec4(vec3(1.),clamp(l,0.,1.)*power);}" });
+/** A glowing ring that lies flat. Its radius is that of the line. */
+function hoop(radius, thin, soft) { const m = new Mesh(new PlaneGeometry(radius * 2 / .72, radius * 2 / .72), LINE.clone()); m.material.uniforms.thin.value = thin; m.material.uniforms.soft.value = soft; m.rotation.x = -Math.PI / 2; return m; }
+const TAIL = 1.5;
+function comet(spark, radius) {
+  const tail = new Mesh(new TorusGeometry(radius, .34, 6, 48, TAIL), new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending,
+    vertexShader: "varying float a;void main(){a=uv.x;vec3 c=position-normal*.34;gl_Position=projectionMatrix*modelViewMatrix*vec4(c+normal*.34*a*a,1.);}", fragmentShader: "varying float a;void main(){gl_FragColor=vec4(vec3(1.),a*a*.85);}" }));
+  const head = new Sprite(new SpriteMaterial({ map: spark, transparent: true, depthWrite: false, blending: AdditiveBlending })), g = new Group(), flat = new Group(); head.position.set(Math.cos(TAIL) * radius, Math.sin(TAIL) * radius, 0); head.scale.setScalar(5.4);
+  flat.add(tail, head); flat.rotation.x = Math.PI / 2; flat.scale.z = -1; g.add(flat); return g;
+}
+/**
+ * pictures: { canvas, photo, empty, at: [x, y] of the piece without the player, size of it, feet: where it stands in the photo, scale: pixels of one pixel of a skin,
+ * zoom: how much finer the canvas is than the photo, light, lights, circles }. Gives one draw function for each.
+ */
+export async function effects(pictures, url, { mouse }) {
+  const map = crispMap(await picture(url)), W = 900, H = 640, r = new WebGLRenderer({ antialias: true, alpha: true, failIfMajorPerformanceCaveat: true }); r.setPixelRatio(1); r.setSize(W, H, false); r.setClearColor(0, 0); r.autoClear = false;
+  const spark = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), l = g.createRadialGradient(32, 32, 0, 32, 32, 32); [[0, 1], [.16, 1], [.26, .5], [.5, .14], [1, 0]].forEach(([f, a]) => l.addColorStop(f, `rgba(255,255,255,${a})`)); g.fillStyle = l; g.fillRect(0, 0, 64, 64); return new CanvasTexture(c); })();
+  return pictures.map((o, n) => {
+    const { canvas, zoom = 1 } = o, g = canvas.getContext("2d"), [x, y] = o.at, w = Math.round(o.size[0] * zoom), h = Math.round(o.size[1] * zoom), scene = new Scene(), turn = new Group(), p = dancer(map), away = 100, camera = new PerspectiveCamera(2 * Math.atan(o.size[1] / (2 * o.scale * away)) * 180 / Math.PI, w / h, 1, 400);
+    camera.position.set(0, 16 + away * Math.sin(o.above), away * Math.cos(o.above)); camera.lookAt(0, 16, 0); camera.updateMatrixWorld();
+    // The camera is moved over the picture until the feet stand where they stood.
+    const feet = new Vector3(0, 0, 0).project(camera); camera.setViewOffset(w, h, (feet.x * .5 + .5) * w - (o.feet[0] - x) * zoom, (.5 - feet.y * .5) * h - (o.feet[1] - y) * zoom, w, h);
+    const [sky, sun, back] = o.light, a = new AmbientLight(sky[0], sky[1]), b = new DirectionalLight(sun[0], sun[1]), c = new DirectionalLight(back[0], back[1]); b.position.set(4, 7, 9); c.position.set(-5, 6, -7);
+    turn.add(p.all); scene.add(a, b, c, turn); p.move = n; p.beat = n * 2;
+    const solid = []; p.all.traverse(m => m.isMesh && solid.push(m.material));
+    const fx = new Group(); scene.add(fx);
+    const halo = hoop(5.2, .035, .11); halo.position.y = 12.6; p.head.add(halo);
+    const comets = Array.from({ length: o.lights }, (_, i) => { const q = comet(spark, 11.5 + i % 2); fx.add(q); return q; }), circles = Array.from({ length: o.circles }, () => { const q = hoop(1, .016, .07); q.position.y = .2; fx.add(q); return q; });
+    const host = canvas.closest("figure, .dusk"); let age = n * 3, next = 2.4;
+    host.addEventListener("pointermove", e => { if (e.pointerType === "mouse") p.waving = 1; }); host.addEventListener("pointerleave", () => p.waving = 0); host.addEventListener("click", () => jump(p));
+    canvas.width = o.photo.naturalWidth * zoom; canvas.height = o.photo.naturalHeight * zoom; g.imageSmoothingQuality = "high"; g.drawImage(o.photo, 0, 0, canvas.width, canvas.height);
+    return dt => {
+      age += dt; const box = canvas.getBoundingClientRect(), moved = performance.now() - mouse.at < 5000, cx = box.left + box.width / 2, cy = box.top + box.height * .4;
+      if (o.circles && age > next) { jump(p); next = age + 3.6; }
+      dance(p, dt, { still: false, on: true, turn, home: -.3, s: age, held: false, look: moved ? [clamp((mouse.x - cx) / 420, -1, 1), clamp((mouse.y - cy) / 420, -1, 1)] : [.5 * Math.sin(age * .5), .15 * Math.sin(age * .37)] });
+      comets.forEach((q, i) => { q.position.y = 13 + 7 * Math.sin(age * .8 + i * 2.1); q.rotation.set(.32 * Math.sin(age * .5 + i), age * -2.3 + i * TAU / o.lights, .3 * Math.cos(age * .43 + i * 1.7), "ZXY"); });
+      circles.forEach((q, i) => { const t = (p.landed - i * .2) / 1.5; q.visible = t > 0 && t < 1; if (q.visible) { q.scale.setScalar(5 + 21 * out(t)); q.material.uniforms.power.value = (1 - t) ** 1.2 * (1 - i * .3); } });
+      const show = () => g.drawImage(r.domElement, 0, H - h, w, h, 0, 0, w, h);
+      g.save(); g.beginPath(); g.rect(x * zoom, y * zoom, w, h); g.clip(); g.translate(x * zoom, y * zoom); g.drawImage(o.empty, 0, 0, w, h);
+      // its shadow, then the player with a glow around the body, then the lights: those are hidden where the body stands before them
+      g.save(); g.translate((o.feet[0] - x) * zoom, (o.feet[1] - y) * zoom); g.scale(1, .42); const wide = 8.5 * o.scale * zoom, dark = g.createRadialGradient(0, 0, 0, 0, 0, wide); dark.addColorStop(0, `rgba(0,0,4,${.6 * (1 - clamp(p.y / 16))})`); dark.addColorStop(1, "rgba(0,0,4,0)"); g.fillStyle = dark; g.fillRect(-wide, -wide, wide * 2, wide * 2); g.restore();
+      r.setViewport(0, 0, w, h); r.clear(); fx.visible = halo.visible = false; r.render(scene, camera);
+      if (o.glow) { g.shadowColor = `rgba(226,226,255,${o.glow})`; g.shadowBlur = 2.6 * o.scale * zoom; } show(); g.shadowColor = "transparent";
+      for (const m of solid) m.colorWrite = false; r.clear(); fx.visible = halo.visible = true; r.render(scene, camera); for (const m of solid) m.colorWrite = true;
+      g.globalCompositeOperation = "lighter"; show(); g.restore();
+    };
+  });
+}
+
 export async function makers(canvas, skins, { mouse, calm }) {
-  const maps = await Promise.all(skins.map(picture)); for (const t of maps) { t.magFilter = t.minFilter = NearestFilter; t.generateMipmaps = false; }
+  const maps = await Promise.all(skins.map(picture)); maps.forEach(crispMap);
   const r = renderer(canvas), scene = new Scene(), camera = new PerspectiveCamera(24, 1, 1, 500);
   const key = new DirectionalLight(0xffffff, 2.3), rim = new DirectionalLight(0xffffff, 5), rim2 = new DirectionalLight(0xffffff, 3.4); key.position.set(-3, 5, 9); rim.position.set(6, 5, -7); rim2.position.set(-7, 3, -6);
   scene.add(new AmbientLight(0xffffff, 1.15), key, rim, rim2);
   const people = maps.map((m, i) => {
-    const p = person(m), g = new Group(), turn = new Group(); turn.add(p.all); g.add(turn); scene.add(g);
+    const p = dancer(m), g = new Group(), turn = new Group(); turn.add(p.all); g.add(turn); scene.add(g);
     const rings = [0, 1, 2].map(() => { const q = new Mesh(new RingGeometry(.93, 1, 96), new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: DoubleSide })); q.rotation.x = -Math.PI / 2; q.position.y = .05; g.add(q); return q; });
     const floor = new Mesh(new RingGeometry(8.7, 8.9, 96), new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: DoubleSide })); floor.rotation.x = -Math.PI / 2; g.add(floor);
-    return { ...p, g, turn, rings, floor, y: 0, speed: 0, fly: false, landed: 9, wave: 0, waving: 0, spin: 0, vs: 0, lookX: 0, lookY: 0, side: i ? 1 : -1, at: maps.length < 2 ? 0 : i ? 1 : -1, off: i * 1.7, start: .15 + i * .28, begun: false, squash: 0, beat: 0, move: 0, until: LONG, pose: Object.fromEntries(POSE.map(n => [n, 0])) };
+    return { ...p, g, turn, rings, floor, side: i ? 1 : -1, at: maps.length < 2 ? 0 : i ? 1 : -1, off: i * 1.7, start: .15 + i * .28, begun: false };
   });
   let age = 0, down = null, half = 30; const v = new Vector3();
   const over = e => { const b = canvas.getBoundingClientRect(); return people[(e.clientX - b.left) / b.width < .5 ? 0 : people.length - 1]; };
-  const jump = p => { if (!p.fly && p.begun) { p.fly = true; p.speed = 56; p.vs = 15; p.move = (p.move + 1) % MOVES.length; p.until = p.beat + LONG; } };
   canvas.addEventListener("pointerdown", e => { down = { x: e.clientX, far: 0, p: over(e), id: e.pointerId }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener("pointermove", e => { if (down) { const dx = e.clientX - down.x; down.x = e.clientX; down.far += Math.abs(dx); if (down.far > 5) { down.p.spin += dx * .012; down.p.vs = dx * .012 * 45; if (calm()) draw(0); } } else if (e.pointerType === "mouse") for (const p of people) p.waving = p === over(e) ? 1 : 0; });
-  canvas.addEventListener("pointerup", () => { if (down && down.far <= 5) jump(down.p); down = null; }); canvas.addEventListener("pointercancel", () => down = null); canvas.addEventListener("pointerleave", () => { for (const p of people) p.waving = 0; });
+  canvas.addEventListener("pointerup", () => { if (down && down.far <= 5 && down.p.begun) jump(down.p); down = null; }); canvas.addEventListener("pointercancel", () => down = null); canvas.addEventListener("pointerleave", () => { for (const p of people) p.waving = 0; });
 
   function draw(dt) {
     const still = calm(), a = fit(r, camera), box = canvas.getBoundingClientRect(), tan = Math.tan(camera.fov * Math.PI / 360), away = Math.max(47 / (2 * tan), (people.length < 2 ? 26 : 42) / (2 * tan * a));
     camera.position.set(0, 21, away); camera.lookAt(0, 17.5, 0); half = tan * away * a; age += dt;
     const moved = performance.now() - mouse.at < 5000;
     for (const p of people) {
-      const s = still ? 0 : age + p.off, home = -p.side * .3, k = 1 - Math.exp(-dt * 7);
+      const s = still ? 0 : age + p.off, home = -p.side * .3;
       if (still) { p.begun = true; p.y = 0; } else if (!p.begun) { if (age > p.start) { p.begun = true; p.fly = true; p.y = 46; p.speed = -20; } }
-      if (p.fly) { p.speed -= 190 * dt; p.y += p.speed * dt; if (p.y <= 0) { p.squash = clamp(-p.speed / 110, .2, 1); p.y = 0; p.speed = 0; p.fly = false; p.landed = 0; } }
-      p.landed += dt; p.squash *= Math.exp(-dt * 7); p.wave += (p.waving - p.wave) * k;
-      // It dances by itself; under the mouse it throws its hands up and speeds up, and a click brings the next move.
-      p.beat += dt * (6 + 3 * p.wave); if (p.beat > p.until) { p.move = (p.move + 1) % MOVES.length; p.until = p.beat + LONG; }
-      const to = still || !p.begun ? {} : MOVES[p.waving && !p.fly ? 1 : p.move](p.beat), d = p.pose, quick = still ? 1 : 1 - Math.exp(-dt * 16); for (const n of POSE) d[n] += ((to[n] ?? 0) - d[n]) * quick;
-      p.g.visible = p.begun; p.g.position.set(p.at * half * .5, 0, 0); p.all.position.set(d.shift, p.y - p.squash * 2.2 + (p.fly ? 0 : d.hop * Math.abs(Math.sin(p.beat))), 0); p.all.rotation.z = d.tilt; p.floor.material.opacity = still ? .3 : .3 * soft(p.landed * 2) * (p.fly ? .3 : 1);
-      if (down?.p !== p) { p.spin += p.vs * dt; p.vs *= Math.exp(-dt * 2.4); if (Math.abs(p.vs) < .3) p.spin += (Math.round(p.spin / TAU) * TAU - p.spin) * (1 - Math.exp(-dt * 1.3)); }
-      p.turn.rotation.y = home + p.spin + d.twist;
-      // The head follows the mouse, as far as a neck lets it.
-      const cx = box.left + box.width * (.5 + p.at * .25), cy = box.top + box.height * .28, lx = moved ? clamp((mouse.x - cx) / 420, -1, 1) : .5 * Math.sin(s * .5), ly = moved ? clamp((mouse.y - cy) / 420, -1, 1) : .15 * Math.sin(s * .37);
-      p.lookX += ((still ? 0 : lx) - p.lookX) * k; p.lookY += ((still ? 0 : ly) - p.lookY) * k;
-      p.head.rotation.set(p.lookY * .5 + d.nod, p.lookX * .85 - home * .8 - d.twist * .7 + d.look, d.roll); const breath = Math.sin(s * 1.7), air = clamp(p.y / 9);
-      p.right.rotation.set(d.rx - air * .5, 0, d.rz - .07 - .035 * breath - air * .5); p.left.rotation.set(d.lx - air * .5, 0, d.lz + .07 + .035 * breath + air * .5);
-      p.rightLeg.rotation.x = d.rl + air * .55 - p.squash * .5; p.leftLeg.rotation.x = d.ll - air * .35 - p.squash * .5; p.rightLeg.rotation.z = d.rs - .02; p.leftLeg.rotation.z = d.ls + .02; p.all.scale.y = 1 - p.squash * .07;
+      const cx = box.left + box.width * (.5 + p.at * .25), cy = box.top + box.height * .28;
+      dance(p, dt, { still, on: p.begun, turn: p.turn, home, s, held: down?.p === p, look: moved ? [clamp((mouse.x - cx) / 420, -1, 1), clamp((mouse.y - cy) / 420, -1, 1)] : [.5 * Math.sin(s * .5), .15 * Math.sin(s * .37)] });
+      p.g.visible = p.begun; p.g.position.set(p.at * half * .5, 0, 0); p.floor.material.opacity = still ? .3 : .3 * soft(p.landed * 2) * (p.fly ? .3 : 1);
       p.rings.forEach((q, i) => { const t = (p.landed - i * .11) / .9, l = t > 0 && t < 1; q.visible = l; if (l) { q.scale.setScalar(4 + 13 * out(t)); q.material.opacity = (1 - t) ** 1.5 * (.95 - i * .25); } });
     }
     r.render(scene, camera);
