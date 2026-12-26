@@ -31,7 +31,14 @@ import dev.lvstrng.FrTlean.module.modules.misc.Lost;
 import dev.lvstrng.FrTlean.module.modules.misc.PanicKey;
 import dev.lvstrng.FrTlean.module.modules.misc.Prevent;
 import dev.lvstrng.FrTlean.module.modules.render.PlayerESP;
+import dev.lvstrng.FrTlean.module.modules.spear.LungeSwap;
+import dev.lvstrng.FrTlean.module.modules.spear.PearlCatch;
+import dev.lvstrng.FrTlean.module.modules.spear.StunSlam;
+import dev.lvstrng.FrTlean.module.modules.sword.AutoElytra;
+import dev.lvstrng.FrTlean.module.modules.sword.AxeKey;
+import dev.lvstrng.FrTlean.module.modules.sword.BucketKey;
 import dev.lvstrng.FrTlean.module.modules.sword.SwordAimAssist;
+import dev.lvstrng.FrTlean.module.modules.sword.WebAssist;
 import dev.lvstrng.FrTlean.module.modules.sword.SwordAutoJumpReset;
 import dev.lvstrng.FrTlean.module.modules.sword.SwordAutoWTap;
 import dev.lvstrng.FrTlean.module.modules.sword.SwordBot;
@@ -49,6 +56,7 @@ import dev.lvstrng.FrTlean.utils.CtrlHold;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
 import dev.lvstrng.FrTlean.utils.Press;
 import dev.lvstrng.FrTlean.utils.SlotGuard;
+import flipperv2.rt.Mc;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -114,7 +122,9 @@ public final class ModuleManager implements ButtonListener {
       this.add(new Keystrokes());
 
       for (Light.Kind kind : Light.Kind.values()) {
-         this.add(new Light(kind));
+         if (kind.ordinal() < Light.Kind.WINGS.ordinal()) {
+            this.add(new Light(kind));
+         }
       }
 
       this.add(new Fullbright());
@@ -123,6 +133,22 @@ public final class ModuleManager implements ButtonListener {
       this.add(new SoundHud());
       this.add(new DoubleAnchor());
       this.add(new Theme());
+      this.add(new BucketKey(BucketKey.Kind.WATER));
+      this.add(new BucketKey(BucketKey.Kind.LAVA));
+      this.add(new WebAssist());
+      this.add(new AutoElytra());
+      this.add(new AxeKey());
+      this.add(new StunSlam());
+      this.add(new PearlCatch());
+      if (Mc.hasSpears()) {
+         this.add(new LungeSwap());
+      }
+
+      for (Light.Kind kind : Light.Kind.values()) {
+         if (kind.ordinal() >= Light.Kind.WINGS.ordinal()) {
+            this.add(new Light(kind));
+         }
+      }
    }
 
    public List<Module> getEnabledModules() {
@@ -138,7 +164,7 @@ public final class ModuleManager implements ButtonListener {
 
       for (Module var2 : this.modules) {
          if (CtrlHold.covers(var2)) {
-            var2.addSetting(CtrlHold.SETTING);
+            var2.addSetting(CtrlHold.KEY);
          }
 
          var2.addSetting(new KeybindSetting(EncryptedString.of("Keybind"), var2.getKey(), true).setDescription(EncryptedString.of("The key that turns this on and off")));

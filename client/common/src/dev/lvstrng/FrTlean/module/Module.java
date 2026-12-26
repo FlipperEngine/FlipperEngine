@@ -111,7 +111,7 @@ public abstract class Module implements Serializable {
    public void onDisable() {
    }
 
-   /** Left Ctrl went down with Ctrl Stops All on: drop what is half done. No events come until it is up again. */
+   /** The Stop Key went down: drop what is half done. No events come until it is up again. */
    public void onHold() {
    }
 

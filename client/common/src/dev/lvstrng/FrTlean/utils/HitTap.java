@@ -28,7 +28,8 @@ public final class HitTap {
       return FrTlean.mc;
    }
 
-   private static boolean physical(class_304 var0) {
+   /** Whether the player really holds the key right now. */
+   public static boolean physical(class_304 var0) {
       int var1 = Press.keyCode(var0);
       if (var1 < 0) {
          return false;
@@ -56,7 +57,7 @@ public final class HitTap {
             }
          }
          this.useS = switch (var1) {
-            case W_Tap -> false;
+            case W_Tap, Uppercut -> false;
             case S_Tap -> true;
             case Smart -> var3 > 0.0 ? smartS(var5, var6, var3) : chooseS(var5);
          };
@@ -161,6 +162,10 @@ public final class HitTap {
       }
    }
 
+   public boolean isIdle() {
+      return this.phase == HitTap.Phase.IDLE;
+   }
+
    public void reset() {
       this.phase = HitTap.Phase.IDLE;
       this.sprintDown = false;
@@ -179,7 +184,8 @@ public final class HitTap {
    public static enum Mode {
       W_Tap,
       S_Tap,
-      Smart;
+      Smart,
+      Uppercut;
    }
 
    private static enum Phase {

@@ -1,0 +1,11 @@
+Always inject: open it once, and every Minecraft you start gets Flipper by itself, with your settings.
+
+1) Open FlipperEngine once and sign in.
+2) In the game: Right Shift, Client, Config Share. Turn on Include Keybinds, then press Copy Share Code.
+3) Paste the code of six letters on a line of its own below, and save this file.
+4) Open "Always inject". Leave it open and start Minecraft.
+
+No code = Flipper starts with its usual settings. A friend's code works too. A code lasts one year.
+
+Your code:
+

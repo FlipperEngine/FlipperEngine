@@ -278,6 +278,12 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
       super.onDisable();
    }
 
+   @Override
+   public void onHold() {
+      this.stopEating();
+      this.releaseKeys();
+   }
+
    private void pauseOthers() {
       if (FrTlean.INSTANCE != null) {
          Class[] var1 = new Class[]{SwordAimAssist.class, SwordTriggerBot.class, SwordAutoWTap.class, SwordAutoJumpReset.class};

@@ -12,7 +12,8 @@ public enum Category {
    SWORD(EncryptedString.of("Combat"), new Color(255, 255, 255)),
    COSMETICS(EncryptedString.of("Cosmetics"), new Color(255, 255, 255)),
    KILL_EFFECTS(EncryptedString.of("Kill Effects"), new Color(255, 255, 255)),
-   VFX(EncryptedString.of("VFX"), new Color(255, 255, 255));
+   VFX(EncryptedString.of("VFX"), new Color(255, 255, 255)),
+   SPEAR_MACE(EncryptedString.of("SpearMace"), new Color(255, 255, 255));
 
    public final CharSequence name;
    public final Color color;

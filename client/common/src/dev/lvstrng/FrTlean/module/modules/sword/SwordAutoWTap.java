@@ -1,5 +1,6 @@
 package dev.lvstrng.FrTlean.module.modules.sword;
 
+import dev.lvstrng.FrTlean.FrTlean;
 import dev.lvstrng.FrTlean.event.events.HudListener;
 import dev.lvstrng.FrTlean.event.events.PacketSendListener;
 import dev.lvstrng.FrTlean.module.Category;
@@ -11,6 +12,9 @@ import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
 import dev.lvstrng.FrTlean.utils.HitTap;
+import net.minecraft.class_746;
+import net.minecraft.class_304;
+import net.minecraft.class_1297;
 import net.minecraft.class_1268;
 import net.minecraft.class_243;
 import net.minecraft.class_2824;
@@ -20,7 +24,7 @@ public final class SwordAutoWTap extends Module implements PacketSendListener, H
    private final ModeSetting<HitTap.Mode> mode = new ModeSetting<>(EncryptedString.of("Mode"), HitTap.Mode.W_Tap, HitTap.Mode.class)
       .setDescription(
          EncryptedString.of(
-            "W Tap: lets go of W for a moment after a hit, so the next hit is a fresh sprint hit and you don't run into them. S Tap: taps S after a hit, stops your run and gives more space (good against walls or laggy players). Smart: S when they are closer than S Tap Under or you are trading hits, W when you have room"
+            "W Tap: lets go of W for a moment after a hit, so the next hit is a fresh sprint hit and you don't run into them. S Tap: taps S after a hit, stops your run and gives more space (good against walls or laggy players). Smart: S when they are closer than S Tap Under or you are trading hits, W when you have room. Uppercut: W tap, then it jumps just before your sword is ready, so the next hit lands on your way up and follows them into the air"
          )
       );
    private final MinMaxSetting delay = new MinMaxSetting(EncryptedString.of("W Release"), 20.0, 400.0, 1.0, 55.0, 95.0)
@@ -46,10 +50,17 @@ public final class SwordAutoWTap extends Module implements PacketSendListener, H
          EncryptedString.of("Smart: S tap when the target is closer than this many blocks after the hit (you would run into them), W tap when farther")
       );
    private final BooleanSetting inAir = new BooleanSetting(EncryptedString.of("In Air"), false);
+   /** The attack bar at which it jumps: a sword is ready three ticks later, in the middle of the way up. */
+   private static final float LEAP = 0.72F;
+   private static final long COMBO = 1500L;
+   private static final double NEAR = 4.2;
+   private class_1297 struck;
+   private long struckAt;
+   private boolean leaping;
    private final HitTap tap = new HitTap(() -> this.delay.getRandomValueInt(), () -> this.sDelay.getRandomValueInt());
 
    public SwordAutoWTap() {
-      super(EncryptedString.of("AutoWTap"), EncryptedString.of("W tap or S tap right after you hit"), -1, Category.SWORD);
+      super(EncryptedString.of("AutoWTap"), EncryptedString.of("W tap, S tap or uppercut right after you hit"), -1, Category.SWORD);
       this.addSettings(new Setting[]{this.mode, this.delay, this.sDelay, this.fullHits, this.sUnder, this.inAir});
    }
 
@@ -66,13 +77,60 @@ public final class SwordAutoWTap extends Module implements PacketSendListener, H
       this.eventManager.remove(PacketSendListener.class, this);
       this.eventManager.remove(HudListener.class, this);
       this.tap.release();
+      this.land();
       super.onDisable();
+   }
+
+   @Override
+   public void onHold() {
+      this.tap.release();
+      this.land();
+   }
+
+   /** Whether the hit is meant for the way up, so nobody waits for the fall. */
+   public static boolean uppercuts() {
+      SwordAutoWTap module = FrTlean.INSTANCE.getModuleManager().getModule(SwordAutoWTap.class);
+      return module.isEnabled() && module.mode.isMode(HitTap.Mode.Uppercut) && module.combo();
+   }
+
+   private boolean combo() {
+      return this.struck != null && this.struck.method_5805() && System.currentTimeMillis() - this.struckAt < COMBO;
+   }
+
+   private void land() {
+      if (this.leaping) {
+         this.leaping = false;
+         class_304 jump = this.mc.field_1690.field_1903;
+         jump.method_23481(HitTap.physical(jump));
+      }
+   }
+
+   private void leap(class_746 me) {
+      if (this.leaping) {
+         if (!me.method_24828()) {
+            this.land();
+         }
+      } else if (this.combo()
+         && this.mc.field_1755 == null
+         && this.tap.isIdle()
+         && me.method_24828()
+         && this.mc.field_1690.field_1894.method_1434()
+         && me.method_7261(0.0F) >= LEAP
+         && me.method_5858(this.struck) < NEAR * NEAR) {
+         this.mc.field_1690.field_1903.method_23481(true);
+         this.leaping = true;
+      }
    }
 
    @Override
    public void onRenderHud(HudListener.HudEvent var1) {
       if (this.mc.field_1724 != null) {
          this.tap.frame(this.inAir.getValue() || this.mc.field_1724.method_24828());
+         if (this.mode.isMode(HitTap.Mode.Uppercut)) {
+            this.leap(this.mc.field_1724);
+         } else {
+            this.land();
+         }
       }
    }
 
@@ -87,6 +145,8 @@ public final class SwordAutoWTap extends Module implements PacketSendListener, H
             }
 
             public void method_34218() {
+               SwordAutoWTap.this.struck = SwordAutoWTap.this.mc.field_1692;
+               SwordAutoWTap.this.struckAt = System.currentTimeMillis();
                SwordAutoWTap.this.tap.onHit(SwordAutoWTap.this.mode.getMode(), SwordAutoWTap.this.fullHits.getValue(), SwordAutoWTap.this.sUnder.getValue());
             }
          });

@@ -71,7 +71,7 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
    private Matrix4f camera = new Matrix4f();
    private class_243 eye = class_243.field_1353;
    private class_4598 buffers;
-   private double now;
+   double now;
    /** Only for the one on the menu's stage: the effect it shows, and where it is drawn instead of the world. */
    private Light only;
    private Sheet sheet;
@@ -344,19 +344,19 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
 
    // Drawing
 
-   private Vector3f view(double x, double y, double z) {
+   Vector3f view(double x, double y, double z) {
       return this.camera.transformDirection(new Vector3f((float)(x - this.eye.field_1352), (float)(y - this.eye.field_1351), (float)(z - this.eye.field_1350)));
    }
 
-   private Vector3f view(class_243 at) {
+   Vector3f view(class_243 at) {
       return this.view(at.field_1352, at.field_1351, at.field_1350);
    }
 
-   private class_4588 added(class_2960 texture) {
+   class_4588 added(class_2960 texture) {
       return this.sheet != null ? this.sheet.pen(texture, true) : Draw.buffer(this.buffers, Draw.glowLayer(texture));
    }
 
-   private class_4588 painted(class_2960 texture) {
+   class_4588 painted(class_2960 texture) {
       return this.sheet != null ? this.sheet.pen(texture, false) : Draw.buffer(this.buffers, Draw.glassLayer(texture));
    }
 
@@ -391,6 +391,26 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
       Light halo = this.on(Light.Kind.HALO);
       if (halo != null && outside && !player.method_5767()) {
          this.halo(halo, player.method_36454(), player.method_36455(), player.method_17682(), me);
+      }
+
+      Light wings = this.on(Light.Kind.WINGS);
+      if (wings != null && outside && !player.method_5767()) {
+         Wings.draw(this, wings, player.field_6283, me);
+      }
+
+      Light hat = this.on(Light.Kind.HAT);
+      if (hat != null && outside && !player.method_5767()) {
+         this.hat(hat, player.method_36454(), player.method_36455(), player.method_17682(), me);
+      }
+
+      Light aurora = this.on(Light.Kind.AURORA);
+      if (aurora != null) {
+         Sky.aurora(this, aurora, this.eye, 1.0);
+      }
+
+      Light lanterns = this.on(Light.Kind.LANTERNS);
+      if (lanterns != null) {
+         Sky.lanterns(this, lanterns, this.eye, 76.0, 1.0);
       }
 
       this.particles();
@@ -430,6 +450,14 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
          this.aura(light, me);
       } else if (this.on(Light.Kind.HALO) != null) {
          this.halo(light, yaw, 0.0F, 1.8, me);
+      } else if (this.on(Light.Kind.WINGS) != null) {
+         Wings.draw(this, light, yaw, me);
+      } else if (this.on(Light.Kind.HAT) != null) {
+         this.hat(light, yaw, 0.0F, 1.8, me);
+      } else if (this.on(Light.Kind.AURORA) != null) {
+         Sky.aurora(this, light, new class_243(0.0, -0.4, 0.0), 0.04);
+      } else if (this.on(Light.Kind.LANTERNS) != null) {
+         Sky.lanterns(this, light, new class_243(0.0, 1.2, 0.0), 6.0, 0.35);
       }
    }
 
@@ -468,7 +496,7 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
       }
    }
 
-   private interface Along {
+   interface Along {
       double at(float t);
    }
 
@@ -481,7 +509,7 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
       this.ribbon(this.painted(Vfx.SOFT), points, half, strength, phase, light.tint(), false);
    }
 
-   private void ribbon(class_4588 out, List<Vector3f> points, double half, Along strength, Along phase, Light.Tint tint, boolean added) {
+   void ribbon(class_4588 out, List<Vector3f> points, double half, Along strength, Along phase, Light.Tint tint, boolean added) {
       int count = points.size();
       Vector3f before = null;
       int beforeTint = 0;
@@ -619,7 +647,7 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
       }
    }
 
-   private void flat(class_4588 out, Vector3f[] corners, float[] uv, int[] tint) {
+   void flat(class_4588 out, Vector3f[] corners, float[] uv, int[] tint) {
       for (Vector3f corner : corners) {
          if (corner.z > 0.5F) {
             return;
@@ -1109,6 +1137,38 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
             }
          }
       }
+   }
+
+   private static class_243 mix(class_243 at, class_243 out, double a, class_243 up, double b, class_243 back, double c) {
+      return at.method_1019(out.method_1021(a)).method_1019(up.method_1021(b)).method_1019(back.method_1021(c));
+   }
+
+   private void hat(Light light, float yawDegrees, float pitchDegrees, double height, class_243 me) {
+      double yaw = Math.toRadians(yawDegrees);
+      double pitch = Math.toRadians(Math.max(-60.0F, Math.min(60.0F, pitchDegrees)));
+      class_243 forward = new class_243(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+      class_243 right = new class_243(-Math.cos(yaw), 0.0, -Math.sin(yaw));
+      class_243 up = new class_243(-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), Math.cos(yaw) * Math.sin(pitch));
+      class_243 brim = me.method_1031(0.0, height - 0.42, 0.0).method_1019(up.method_1021(0.50));
+      class_243 top = brim.method_1019(up.method_1021(light.time() + 0.08));
+      double r = 0.62 * light.size();
+      Vector3f tip = this.view(top);
+      class_4588 out = this.painted(Vfx.WHITE);
+      int parts = 48;
+
+      for (int i = 0; i < parts; i++) {
+         double a = TURN * i / parts;
+         double b = TURN * (i + 1) / parts;
+         double turn = this.now * 0.1;
+         Vector3f left = this.view(mix(brim, right, Math.cos(a) * r, forward, Math.sin(a) * r, up, 0.0));
+         Vector3f next = this.view(mix(brim, right, Math.cos(b) * r, forward, Math.sin(b) * r, up, 0.0));
+         int low = Vfx.paint(light.tint(), 0.34F, (double)i / parts + turn);
+         int after = Vfx.paint(light.tint(), 0.34F, (i + 1.0) / parts + turn);
+         int high = Vfx.paint(light.tint(), 0.75F, (double)i / parts + turn);
+         this.flat(out, new Vector3f[]{left, next, tip, tip}, new float[]{0.5F, 0.5F, 0.5F, 0.5F, 0.5F, 0.5F, 0.5F, 0.5F}, new int[]{low, after, high, high});
+      }
+
+      this.annulus(light, brim, right, forward, r, 0.018, turn -> 0.95F, this.now * 0.1);
    }
 
    private void dark(class_243 at, class_243 u, class_243 v, double radius) {

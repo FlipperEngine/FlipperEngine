@@ -35,7 +35,11 @@ public final class Light extends Module {
       BLOCKS("Block Flash", "A flash on blocks you place, a ripple where you break one"),
       PARTICLES("Particles", "Small things drift through the air around you"),
       HIT_MARKER("Hit Marker", "A flick round the crosshair with every hit"),
-      CROSSHAIR("Custom Crosshair", "Your own crosshair in place of the game's");
+      CROSSHAIR("Custom Crosshair", "Your own crosshair in place of the game's"),
+      WINGS("Wings", "Wings of light on your back that beat as you move. Seen from outside (F5)"),
+      HAT("Cone Hat", "A wide hat of light on your head. Seen from outside (F5)"),
+      AURORA("Aurora", "Curtains of light wave across the sky"),
+      LANTERNS("Sky Lanterns", "Paper lanterns rise slowly around you");
 
       final String title;
       final String about;
@@ -83,6 +87,7 @@ public final class Light extends Module {
    public enum Marker { Ring, Orbit, Helix, Crystals, Brackets }
    public enum Burst { Hits, Kills, Both }
    public enum Drift { Fireflies, Snow, Petals, Glints }
+   public enum Wing { Feather, Butterfly, Bone }
    public enum Cross { Cross, Dot, Circle, Arrow, Eye }
 
    public Light(Light.Kind kind) {
@@ -163,9 +168,31 @@ public final class Light extends Module {
             this.time("Gap", 0.0, 10.0, 3.0, "The space in the middle");
             this.flag("Outline", true, "A thin dark edge, so it shows on bright ground too");
          }
+         case WINGS -> {
+            this.style(Wing.Feather, Wing.class);
+            this.size("Size", 0.5, 2.0, 1.0, "How wide they open");
+            this.time("Speed", 0.2, 3.0, 1.0, "How fast they beat");
+            this.addGlow();
+            this.flag("Side Effects", true, "Sparks, falling feathers and streams of air on both sides of you");
+         }
+         case HAT -> {
+            this.size("Size", 0.5, 2.0, 1.0, "How wide the hat is");
+            this.time("Height", 0.1, 1.0, 0.3, "How pointed it is");
+            this.addGlow();
+         }
+         case AURORA -> {
+            this.size("Strength", 0.1, 2.0, 1.0, "How bright it is");
+            this.time("Speed", 0.1, 3.0, 1.0, "How fast it waves");
+            this.flag("Stars", true, "More stars that twinkle, a pale band of haze, and shooting stars");
+         }
+         case LANTERNS -> {
+            this.size("Amount", 4.0, 120.0, 70.0, "How many are in the sky");
+            this.time("Speed", 0.1, 3.0, 1.0, "How fast they rise");
+            this.addGlow();
+         }
       }
 
-      this.tint = new ModeSetting<>(EncryptedString.of("Color"), Tint.White, Tint.class);
+      this.tint = new ModeSetting<>(EncryptedString.of("Color"), kind == Kind.LANTERNS ? Tint.Gold : kind == Kind.AURORA ? Tint.Green : Tint.White, Tint.class);
       this.addSettings(this.tint);
    }
 

@@ -49,7 +49,7 @@ if [ "$target" = linux ]; then
 fi
 cp packaging/common/* "packaging/$target"/* "$out/"
 if [ "$target" = linux ]; then
-   chmod +x "$out/start.sh" "$out/owner-control.sh" "$out/install.sh"
+   chmod +x "$out/start.sh" "$out/owner-control.sh" "$out/always-inject.sh" "$out/install.sh"
    tar -C build -czf "build/$name.tar.gz" "$name"
    cat packaging/setup.sh "build/$name.tar.gz" > build/FlipperEngine-install.sh
    echo "built build/$name.tar.gz and build/FlipperEngine-install.sh"

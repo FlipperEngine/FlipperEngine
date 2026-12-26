@@ -6,13 +6,13 @@ import dev.lvstrng.FrTlean.module.Module;
 import dev.lvstrng.FrTlean.module.modules.misc.AutoXP;
 import dev.lvstrng.FrTlean.module.modules.misc.KeyPearl;
 import dev.lvstrng.FrTlean.module.modules.misc.Prevent;
-import dev.lvstrng.FrTlean.module.setting.BooleanSetting;
+import dev.lvstrng.FrTlean.module.setting.KeybindSetting;
 import org.lwjgl.glfw.GLFW;
 
-/** Holding Left Ctrl stops every crystal module. They all show the same switch. */
+/** Holding one key stops every combat module. They all show the same key. */
 public final class CtrlHold {
-   public static final BooleanSetting SETTING = new BooleanSetting(EncryptedString.of("Ctrl Stops All"), false)
-      .setDescription(EncryptedString.of("While you hold Left Ctrl no crystal module does anything. One switch: turning it on here turns it on in all of them"));
+   public static final KeybindSetting KEY = new KeybindSetting(EncryptedString.of("Stop Key"), -1, false)
+      .setDescription(EncryptedString.of("While you hold this key no combat module does anything. Choosing it here chooses it in all of them"));
    private static volatile boolean held;
 
    private CtrlHold() {
@@ -20,7 +20,7 @@ public final class CtrlHold {
 
    public static boolean covers(Object listener) {
       return listener instanceof Module module
-         && (module.getCategory() == Category.COMBAT || module instanceof AutoXP || module instanceof KeyPearl || module instanceof Prevent);
+         && (module.getCategory() == Category.COMBAT || module.getCategory() == Category.SWORD || module.getCategory() == Category.SPEAR_MACE || module instanceof AutoXP || module instanceof KeyPearl || module instanceof Prevent);
    }
 
    public static boolean held() {
@@ -33,7 +33,7 @@ public final class CtrlHold {
          return;
       }
 
-      boolean now = SETTING.getValue() && GLFW.glfwGetKey(FrTlean.mc.method_22683().method_4490(), GLFW.GLFW_KEY_LEFT_CONTROL) == 1;
+      boolean now = isDown(KEY.getKey());
       if (now && !held) {
          held = true;
 
@@ -45,5 +45,13 @@ public final class CtrlHold {
       }
 
       held = now;
+   }
+
+   private static boolean isDown(int key) {
+      if (key < 0) {
+         return false;
+      }
+
+      return key <= GLFW.GLFW_MOUSE_BUTTON_LAST ? Press.mouseHeld(key) : GLFW.glfwGetKey(FrTlean.mc.method_22683().method_4490(), key) == 1;
    }
 }

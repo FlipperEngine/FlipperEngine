@@ -3,7 +3,7 @@
 set -u
 new=$(cd "$(dirname "$0")" && pwd)
 home=~/FlipperEngineV2.1-linux
-parts=(runtime FlipperEngineV2.1.jar start.sh owner-control.sh install.sh README.txt discord.txt discord-eye.png eye.txt "Start FlipperEngineV2.1.bat" "Owner control.bat" FlipperEngine.bat start.bat)
+parts=(runtime FlipperEngineV2.1.jar start.sh owner-control.sh always-inject.sh always-inject.txt install.sh README.txt discord.txt discord-eye.png eye.txt "Start FlipperEngineV2.1.bat" "Owner control.bat" "Always inject.bat" FlipperEngine.bat start.bat)
 
 cat "$new/eye.txt" 2>/dev/null && echo
 folders=()
@@ -37,6 +37,10 @@ for path in "$home" "${folders[@]}"; do
    if [ -n "$id" ]; then echo "$id" >> "$ready/discord.txt"; echo "Kept your Discord App ID"; break; fi
 done
 
+for path in "$home" "${folders[@]}"; do
+   if grep -qiE '^[[:space:]]*[2-9A-Z]{6}[[:space:]]*$' "$path/always-inject.txt" 2>/dev/null; then cp "$path/always-inject.txt" "$ready/"; echo "Kept your code for Always inject"; break; fi
+done
+
 pkill -u "$(id -u)" -f 'java -jar FlipperEngineV2.1.jar'
 for path in "${files[@]}"; do rm -f -- "$path"; done
 for path in "${sources[@]}"; do rm -rf -- "${path:?}"; done
@@ -51,6 +55,7 @@ entry=~/.local/share/applications/flipperengine.desktop
 mkdir -p ~/.local/share/applications
 printf '[Desktop Entry]\nType=Application\nName=FlipperEngine\nExec="%s/start.sh"\nIcon=%s/discord-eye.png\nTerminal=false\nCategories=Game;\nStartupWMClass=flipperengine-injector-Main\n' "$home" "$home" > "$entry"
 printf '[Desktop Entry]\nType=Application\nName=FlipperEngine Owner control\nExec="%s/owner-control.sh"\nIcon=%s/discord-eye.png\nTerminal=false\nCategories=Game;\n' "$home" "$home" > ~/.local/share/applications/flipperengine-owner-control.desktop
+printf '[Desktop Entry]\nType=Application\nName=FlipperEngine Always inject\nExec="%s/always-inject.sh"\nIcon=%s/discord-eye.png\nTerminal=false\nCategories=Game;\n' "$home" "$home" > ~/.local/share/applications/flipperengine-always-inject.desktop
 desk=$(xdg-user-dir DESKTOP 2>/dev/null || echo ~/Desktop)
 if [ -d "$desk" ]; then
    rm -f "$desk/flipperengine.desktop"

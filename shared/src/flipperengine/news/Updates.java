@@ -8,6 +8,14 @@ public record Updates(String version, List<String> added, List<String> changed) 
       new Updates(
          "VFX 1.0.11",
          List.of(
+            "SpearMace, a new section: Auto Stun Slam breaks the shield and smashes with the mace, Pearl Catch throws your pearl up with a wind charge, and Lunge Swap does the spear lunge and goes back (1.21.11)",
+            "Always inject: open it once, and every Minecraft you start gets Flipper with the settings behind your code",
+            "New in VFX: Wings, Cone Hat, Aurora and Sky Lanterns",
+            "W tap has an Uppercut mode: it jumps so your hit lands on the way up",
+            "Water Key and Lava Key: one press pours the bucket where you look, takes it back and returns to your slot",
+            "Web Assist: hold a cobweb, look at a player's feet, and the web goes where they are about to step",
+            "Auto Elytra: jump and you fly. It uses your strongest firework, goes back to your slot, and takes the next one when it burns out",
+            "Shield Macro in Combats: one key hits with the axe and goes back to your slot",
             "Theme, in the Client section: 16 sets of colors, a light behind the menu, three kinds of switches, and four ways for the menu to open",
             "Colors: one button, and you pick four colors of your own. The whole menu wears them at once",
             "FPS Boost has levels: Normal, Balanced and Max FPS",
@@ -15,6 +23,9 @@ public record Updates(String version, List<String> added, List<String> changed) 
             "Sword Bot can fight in four styles, eats a golden apple when it is low, and opens shields with your axe"
          ),
          List.of(
+            "Trigger Bot in Combats waits for the crit when you jump, hits fully on the ground, reaches players on an elytra, and skips raised shields",
+            "Ctrl Stops All is now Stop Key: you choose the key, and it stops every combat module while you hold it",
+            "The Sword section is called Combats",
             "Sword Bot thinks anew: it measures every hit it deals and takes, weighs your health against theirs, and picks the move that wins the most for its risk",
             "FPS Boost no longer draws the glow picture when nothing glows",
             "Sword Bot shows what it does in a small preview",

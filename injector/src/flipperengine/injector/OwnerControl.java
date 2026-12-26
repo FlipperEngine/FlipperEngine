@@ -667,7 +667,7 @@ public final class OwnerControl extends JPanel {
       this.repaint();
    }
 
-   private static Graphics2D smooth(Graphics graphics) {
+   static Graphics2D smooth(Graphics graphics) {
       Graphics2D g = (Graphics2D)graphics.create();
       g.setRenderingHints(Map.of(
          RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON,
@@ -813,7 +813,7 @@ public final class OwnerControl extends JPanel {
    }
 
    /** White when it is the way on, only an outline otherwise. */
-   private static final class Button extends JButton {
+   static final class Button extends JButton {
       private final boolean main;
       private final String arabic;
 

@@ -10,6 +10,7 @@ import dev.lvstrng.FrTlean.module.modules.client.MenuPreview;
 import dev.lvstrng.FrTlean.module.modules.client.Theme;
 import dev.lvstrng.FrTlean.module.modules.misc.PanicKey;
 import dev.lvstrng.FrTlean.module.modules.vfx.Light;
+import dev.lvstrng.FrTlean.module.modules.sword.AutoElytra;
 import dev.lvstrng.FrTlean.module.setting.ActionSetting;
 import dev.lvstrng.FrTlean.module.setting.BooleanSetting;
 import dev.lvstrng.FrTlean.module.setting.ColorSetting;
@@ -53,7 +54,7 @@ public final class ClickGui extends BaseScreen {
    private static final float TILT = 0.15F;
    /** The row of sections the ring turns into. */
    private static final float ROW_X = 232.0F;
-   private static final float ROW_STEP = 88.0F;
+   private static final float ROW_STEP = 80.0F;
    private static final float ROW_Y = 42.0F;
    private static final float EYE_X = 88.0F;
    private static final float EYE_Y = 46.0F;
@@ -78,10 +79,13 @@ public final class ClickGui extends BaseScreen {
       new Section("Render", "See the players others miss", Category.RENDER),
       new Section("VFX", "Light, crystals and everything that shines", Category.VFX),
       new Section("Client", "The menu, its looks and your friends", Category.CLIENT),
-      new Section("Sword", "Aim and timing for close fights", Category.SWORD),
+      new Section("Combats", "Swords, buckets, webs and wings", Category.SWORD),
+      new Section("SpearMace", "Spear, mace, pearls and wings", Category.SPEAR_MACE),
       new Section("Kill Effects", "What the world does when someone falls", Category.KILL_EFFECTS),
       new Section("Starred", "Modules you marked with the middle button", Category.CEFOURED)
    };
+   /** The angle between two neighbours on the ring. */
+   private static final double RING_STEP = 2.0 * Math.PI / SECTIONS.length;
    private static final int THEME_SECTION = 4;
    private static final int SWITCH_FRAMES = 12;
    private static final Picture SWITCH = new Picture("gui/switch.png");
@@ -95,8 +99,8 @@ public final class ClickGui extends BaseScreen {
    private static final Picture CARD_ON = new Picture("gui/card-on.png");
    private static final String TURN_HINT = "Scroll or drag to turn      Enter to open      Type to search";
    private static final Picture ICONS = new Picture("gui/sections.png");
-   private static final int ICON_COUNT = 9;
-   private static final int SEARCH_ICON = 8;
+   private static final int ICON_COUNT = 10;
+   private static final int SEARCH_ICON = 9;
    public static int logoIndex = 0;
 
    private record Section(String name, String about, Category category) {
@@ -424,7 +428,7 @@ public final class ClickGui extends BaseScreen {
 
       for (Module module : FrTlean.INSTANCE.getModuleManager().getModules()) {
          boolean fits = wanted.isEmpty()
-            ? (category == Category.CEFOURED ? module.isFavorite() : module.getCategory() == category)
+            ? belongs(module, category)
             : module.getName().toString().toLowerCase(Locale.ROOT).contains(wanted);
          if (fits) {
             result.add(module);
@@ -802,7 +806,7 @@ public final class ClickGui extends BaseScreen {
       for (int i = 0; i <= steps; i++) {
          double angle = (front ? -0.5 : 0.5) * Math.PI + Math.PI * i / steps;
          float side = (float)Math.sin(angle);
-         float toX = ringX(angle, MIDDLE + side * (ROW_STEP * 3.5F + 40.0F) - (MIDDLE - ROW_X - ROW_STEP * 3.5F), in);
+         float toX = ringX(angle, MIDDLE + side * (ROW_STEP * (SECTIONS.length - 1) / 2.0F + 40.0F) - (MIDDLE - ROW_X - ROW_STEP * (SECTIONS.length - 1) / 2.0F), in);
          float toY = ringY(angle, in);
          if (i > 0) {
             float near = (float)(Math.cos(angle) + 1.0) / 2.0F;
@@ -835,12 +839,12 @@ public final class ClickGui extends BaseScreen {
          order.add(i);
       }
 
-      order.sort((a, b) -> Double.compare(Math.cos((a - ring) * Math.PI / 4.0), Math.cos((b - ring) * Math.PI / 4.0)));
+      order.sort((a, b) -> Double.compare(Math.cos((a - ring) * RING_STEP), Math.cos((b - ring) * RING_STEP)));
       boolean eye = false;
 
       for (int i : order) {
          // In the row every section lies in front of the line.
-         if (!eye && (in > 0.35F || Math.cos((i - ring) * Math.PI / 4.0) > -0.05)) {
+         if (!eye && (in > 0.35F || Math.cos((i - ring) * RING_STEP) > -0.05)) {
             this.eye(context, eyeX, eyeY, tall, alpha * fresh, in);
             this.orbit(context, true, alpha, in);
             eye = true;
@@ -868,7 +872,7 @@ public final class ClickGui extends BaseScreen {
 
    private void node(class_332 context, int i, float ring, float alpha, float in) {
       MenuStyle style = this.style;
-      double angle = (i - ring) * Math.PI / 4.0;
+      double angle = (i - ring) * RING_STEP;
       float near = (float)(Math.cos(angle) + 1.0) / 2.0F;
       boolean searches = !this.search.isEmpty();
       boolean here = i == this.section && !((searches || this.news) && this.inside);
@@ -912,11 +916,18 @@ public final class ClickGui extends BaseScreen {
       ICONS.draw(context, x - size / 2.0F, y - size / 2.0F, size, size, (float)index / ICON_COUNT, 0.0F, (index + 1.0F) / ICON_COUNT, 1.0F, 0.0F, color.getRGB());
    }
 
+   /** Auto Elytra is in two sections, but it is one module: on in one is on in the other. */
+   private static boolean belongs(Module module, Category category) {
+      return category == Category.CEFOURED
+         ? module.isFavorite()
+         : module.getCategory() == category || category == Category.SPEAR_MACE && module instanceof AutoElytra;
+   }
+
    private int on(Category category) {
       int count = 0;
 
       for (Module module : FrTlean.INSTANCE.getModuleManager().getModules()) {
-         if (module.isEnabled() && (category == Category.CEFOURED ? module.isFavorite() : module.getCategory() == category)) {
+         if (module.isEnabled() && belongs(module, category)) {
             count++;
          }
       }

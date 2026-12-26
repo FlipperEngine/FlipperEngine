@@ -119,6 +119,30 @@ public final class Mc {
       return stack.method_58694(class_9334.field_49651);
    }
 
+   /** Whether this version has spears. */
+   public static boolean hasSpears() {
+      return true;
+   }
+
+   /** The level of Lunge on a spear, 0 for everything else. */
+   public static int lunge(class_1799 stack) {
+      return stack.method_58694(net.minecraft.class_9334.field_63631) == null ? 0 : dev.lvstrng.FrTlean.utils.Gear.level(stack, net.minecraft.class_1893.field_63420);
+   }
+
+   /** The jab of the spear in the hand. */
+   public static void jab(net.minecraft.class_746 player) {
+      net.minecraft.class_12125 spear = player.method_6047().method_58694(net.minecraft.class_9334.field_63631);
+      if (spear != null) {
+         FrTlean.mc.field_1761.method_75407(spear);
+         player.method_6104(net.minecraft.class_1268.field_5808);
+      }
+   }
+
+   /** What a firework rocket is made of, null for anything else. */
+   public static net.minecraft.class_9284 fireworks(class_1799 stack) {
+      return stack.method_58694(net.minecraft.class_9334.field_49616);
+   }
+
    public static boolean onCooldown(class_1657 player, class_1792 item) {
       return player.method_7357().method_7904(new class_1799(item));
    }
