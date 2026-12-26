@@ -4,20 +4,20 @@ const version = { id: "version", label: "Your Minecraft version", pick: ["1.21.1
 const name = { id: "name", label: "Your name in FlipperEngine", hint: "Only the name. Never write your password here.", max: 40, optional: true };
 
 export const TICKETS = {
-   pay: { title: "Purchase & Payment", icon: "💳", style: 1, ask: [
+   pay: { title: "Purchase & Payment", about: "Monthly, Lifetime, or a payment you made", icon: "💳", style: 1, ask: [
       { id: "about", label: "What is it about?", pick: ["The Monthly version", "The Lifetime version", "A payment I made", "Something else"] }, name,
       { id: "text", label: "What do you want to know?", long: true }] },
-   key: { title: "Key & License", icon: "🔑", style: 2, ask: [
+   key: { title: "Key & License", about: "Signing in, a new computer, your time", icon: "🔑", style: 2, ask: [
       { id: "about", label: "What is wrong?", pick: ["I cannot sign in", "I have a new computer", "I am still waiting to be let in", "My time ran out", "Something else"] }, name,
       { id: "text", label: "What do you see on the screen?", long: true }] },
-   install: { title: "Install & Setup", icon: "📥", style: 2, ask: [
+   install: { title: "Install & Setup", about: "Download, open, inject: with a video", icon: "📥", style: 2, ask: [
       { id: "about", label: "Where are you stuck?", pick: ["The download", "The program does not open", "It does not find my game", "Inject says no", "The menu does not open", "Something else"] }, system, version,
       { id: "launcher", label: "Your launcher", max: 40, optional: true },
       { id: "text", label: "What happens, and what does it say?", hint: "The exact words of the message help the most.", long: true }] },
-   refund: { title: "Refund", icon: "↩️", style: 4, ask: [
+   refund: { title: "Refund", about: "Ask for your money back", icon: "↩️", style: 4, ask: [
       { id: "what", label: "What did you buy, and when?", max: 200 }, { ...name, optional: false },
       { id: "text", label: "Why do you want a refund?", hint: "Never write card numbers here.", long: true }] },
-   bug: { title: "Not working / Bug", icon: "🐞", style: 2, ask: [
+   bug: { title: "Not working / Bug", about: "Something in the client is broken", icon: "🐞", style: 2, ask: [
       { id: "part", label: "Which part is broken?", max: 100 }, version, system,
       { id: "text", label: "What happens?", long: true },
       { id: "again", label: "How can we make it happen again?", long: true, optional: true }] },

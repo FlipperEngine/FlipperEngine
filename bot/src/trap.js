@@ -28,6 +28,9 @@ export function caller(env, ask = fetch) {
    };
 }
 
+/** Several ids in one setting. */
+export const list = (ids) => (ids || "").split(",").filter(Boolean);
+
 /** Joins, pins and the bots' own words are not somebody writing. */
 export const byPerson = (m) => !m.author.bot && !m.webhook_id && (m.type === 0 || m.type === 19 || m.type === 20);
 
@@ -45,7 +48,7 @@ export async function run(env, now, ask = fetch) {
       const guild = await call("GET", `/guilds/${env.GUILD}`);
       // Without knowing who the staff is, nobody is touched.
       if (!guild.ok) return console.log("cannot read the server", guild.status);
-      const staff = new Set(guild.data.roles.filter((r) => BigInt(r.permissions) & ADMIN).map((r) => r.id));
+      const staff = new Set([...guild.data.roles.filter((r) => BigInt(r.permissions) & ADMIN).map((r) => r.id), ...list(env.STAFF)]);
       for (const id of [...new Set(wrote.map((m) => m.author.id))].slice(0, MOST)) {
          const member = await call("GET", `/guilds/${env.GUILD}/members/${id}`);
          if (!member.ok && member.status !== 404) continue;

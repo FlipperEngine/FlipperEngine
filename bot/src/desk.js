@@ -1,5 +1,5 @@
 // FlipperBot's desk: the buttons and forms of tickets, staff applications and reviews.
-import { byPerson } from "./trap.js";
+import { byPerson, list } from "./trap.js";
 import { TICKETS, STAFF, REVIEW, help } from "./words.js";
 
 const V2 = 32768, HIDDEN = 64, VIEW = 1024n, MANAGE = 16n, ADMIN = 8n;
@@ -41,11 +41,17 @@ export async function answer(i, { env, call, memory, later, video }) {
    if (i.type === 1) return { type: 1 };
    if (i.guild_id !== env.GUILD || !i.member) return note("This only works in the FlipperEngine server.");
    const who = i.member.user, [what, more] = (i.data?.custom_id || "").split(":"), rights = BigInt(i.member.permissions || 0);
-   const staff = (rights & (ADMIN | MANAGE)) !== 0n;
+   const has = (ids) => list(ids).some((r) => i.member.roles?.includes(r)), staff = (rights & (ADMIN | MANAGE)) !== 0n || has(env.STAFF);
+   const bought = (rights & ADMIN) !== 0n || has(env.BUYERS), only = () => note(`Only <@&${list(env.BUYERS)[0]}> can write a review. You get that role when you buy FlipperEngine.`);
 
    if (i.type === 3) {
+      if (what === "tickets" && TICKETS[i.data.values?.[0]]) {
+         const kind = i.data.values[0];
+         later(fresh(i, call));
+         return form("ticket:" + kind, TICKETS[kind].title, TICKETS[kind].ask);
+      }
       if (what === "ticket" && TICKETS[more]) return form("ticket:" + more, TICKETS[more].title, TICKETS[more].ask);
-      if (what === "review") return form("review", "Your review", REVIEW);
+      if (what === "review") return !bought ? only() : form("review", "Your review", REVIEW);
       if (what === "staff") {
          if (more !== "2") return form("staff:1", "Become staff, 1 of 2", STAFF[0]);
          return form("staff:2", "Become staff, 2 of 2", STAFF[1]);
@@ -61,6 +67,7 @@ export async function answer(i, { env, call, memory, later, video }) {
    if (i.type === 5) {
       const said = answers(i.data);
       if (what === "review") {
+         if (!bought) return only();
          const stars = [...(said.stars || "")].filter((c) => c === "⭐").length;
          if (stars < 1 || stars > 5) return note("Pick between one and five stars.");
          if (/https?:|discord\.gg|discord\.com\/invite|www\./i.test(said.title + " " + said.text)) return note("Links are not allowed in a review. Try it again without the link.");
@@ -86,6 +93,27 @@ export async function answer(i, { env, call, memory, later, video }) {
    return note("That button does not work any more.");
 }
 
+/** The menu of the tickets. */
+export function menu(id = "tickets") {
+   return row({ type: 3, custom_id: id, placeholder: "Pick what fits", options: Object.entries(TICKETS).map(([value, t]) => ({ value, label: t.title, description: t.about, emoji: { name: t.icon } })) });
+}
+/** A menu keeps showing what somebody picked and does not take the same pick twice. With another name it starts anew. */
+async function fresh(i, call) {
+   const keep = [], clean = (x) => {
+      if (Array.isArray(x)) return x.map(clean);
+      if (!x || typeof x !== "object") return x;
+      if (x.attachment_id) {
+         const filename = new URL(x.url).pathname.split("/").pop();
+         keep.push({ id: x.attachment_id, filename });
+         return { url: "attachment://" + filename };
+      }
+      return Object.fromEntries(Object.entries(x).filter(([k]) => k !== "id" || x.name).map(([k, v]) => [k, clean(v)]));
+   };
+   const parts = i.message.components.filter((c) => c.type !== 1).map(clean);
+   const r = await call("PATCH", `/channels/${i.channel_id}/messages/${i.message.id}`, { flags: V2, allowed_mentions: NOBODY, components: [...parts, menu(i.data.custom_id === "tickets" ? "tickets:again" : "tickets")], attachments: keep });
+   if (!r.ok) console.log("menu", r.status, JSON.stringify(r.data));
+}
+
 const tell = (i, env, call, content) => call("PATCH", `/webhooks/${env.APP}/${i.token}/messages/@original`, { content, allowed_mentions: NOBODY });
 
 async function open(i, kind, said, questions, { env, call, memory, video }) {
@@ -96,11 +124,15 @@ async function open(i, kind, said, questions, { env, call, memory, video }) {
       const rooms = await call("GET", `/guilds/${env.GUILD}/channels`);
       if (!rooms.ok) throw new Error("rooms " + rooms.status);
       const mine = rooms.data.filter((c) => c.parent_id === env.TICKETS), there = mine.find((c) => c.topic === topic);
-      if (there) return void (await tell(i, env, call, `You already have one open: <#${there.id}>`));
+      if (there) {
+         // Discord takes the way in away from somebody who leaves the server.
+         await call("PUT", `/channels/${there.id}/permissions/${who.id}`, { type: 1, allow: String(MEMBER), deny: "0" });
+         return void (await tell(i, env, call, `You already have one open: <#${there.id}>`));
+      }
       if (mine.length >= MOST_TICKETS) return void (await tell(i, env, call, "There are too many open tickets right now. Try it again later."));
       const t = kind === "staff" ? { title: "Staff Application", icon: "🛡️" } : TICKETS[kind];
       const room = await call("POST", `/guilds/${env.GUILD}/channels`, { name: `⟨${t.icon}⟩・${style(kind)}-${who.username.replace(/[^\w-]/g, "").slice(0, 30) || who.id.slice(-4)}`, type: 0, parent_id: env.TICKETS, topic,
-         permission_overwrites: [{ id: env.GUILD, type: 0, allow: "0", deny: String(VIEW) }, { id: env.APP, type: 1, allow: String(MEMBER), deny: "0" }, { id: who.id, type: 1, allow: String(MEMBER), deny: "0" }] });
+         permission_overwrites: [{ id: env.GUILD, type: 0, allow: "0", deny: String(VIEW) }, { id: env.APP, type: 1, allow: String(MEMBER), deny: "0" }, { id: who.id, type: 1, allow: String(MEMBER), deny: "0" }, ...list(env.STAFF).map((id) => ({ id, type: 0, allow: String(MEMBER), deny: "0" }))] });
       if (!room.ok) throw new Error("room " + room.status + JSON.stringify(room.data));
       const card = await call("POST", `/channels/${room.data.id}/messages`, ticketCard(who, t, said, questions));
       if (!card.ok) { await call("DELETE", `/channels/${room.data.id}`); throw new Error("card " + card.status + JSON.stringify(card.data)); }

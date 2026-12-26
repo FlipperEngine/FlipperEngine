@@ -1,9 +1,9 @@
 import { run } from "./src/trap.js"; import assert from "node:assert";
-const env={DISCORD_TOKEN:"t",LIVE:"1",GUILD:"G",ROOM:"R",CARD:"C",PEOPLE:"P",CHAT:"H",INVITE:"INV"};
+const env={DISCORD_TOKEN:"t",LIVE:"1",GUILD:"G",ROOM:"R",CARD:"C",PEOPLE:"P",CHAT:"H",INVITE:"INV",STAFF:"rs"};
 const msg=(id,a,x={})=>({id,type:0,author:{id:a},...x});
-async function go(o={},e={}){const log=[],members={owner:[],admin:["ra"],spam:["rx"],high:["rx"]};
+async function go(o={},e={}){const log=[],members={owner:[],admin:["ra"],spam:["rx"],high:["rx"],mod:["rs"]};
  const ask=async(u,i)=>{const p=u.split("v10")[1],k=i.method+" "+p;log.push(k+(i.body?" "+i.body:""));let s=200,d={id:"new"};
-  if(k==="GET /channels/R/messages?limit=50")d=o.msgs??[msg("C","bot",{author:{id:"bot",bot:true}}),msg("1","spam"),msg("2","spam"),msg("3","admin"),msg("4","owner"),msg("5","left"),msg("6","hook",{webhook_id:"w"}),msg("7","new",{type:7})];
+  if(k==="GET /channels/R/messages?limit=50")d=o.msgs??[msg("C","bot",{author:{id:"bot",bot:true}}),msg("1","spam"),msg("2","spam"),msg("3","admin"),msg("8","mod"),msg("4","owner"),msg("5","left"),msg("6","hook",{webhook_id:"w"}),msg("7","new",{type:7})];
   else if(p.startsWith("/guilds/G?")||p==="/guilds/G"){if(o.guildDown)s=500;d={owner_id:"owner",approximate_member_count:440,roles:[{id:"ra",permissions:"8"},{id:"rx",permissions:"1024"}]}}
   else if(k.startsWith("GET /guilds/G/members/")){const m=members[p.split("/").pop()];if(m)d={roles:m};else s=404}
   else if(k.startsWith("PUT /guilds/G/bans/"))s=o.noKick?403:204;else if(k.startsWith("DELETE /guilds/G/bans/"))s=204;else if(k.startsWith("GET /guilds/G/bans"))d=o.bans??[];
