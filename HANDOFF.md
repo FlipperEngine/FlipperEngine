@@ -85,7 +85,7 @@ Cloudflare API token: network secret on the environment (injected by proxy).
 
 ## 4. Owner control (VFX 1.0.5 feature, LIVE)
 
-Player-side program: `OwnerControl.java`, started by `owner-control.sh` / `Owner control.bat` with arg `owner`.
+Player-side program: `OwnerControl.java`, opened from the left of the main window (or `start.sh owner`), arg `owner`.
 
 **Behavior:**
 1. Shows consent page every start (never preselected "Start right away").

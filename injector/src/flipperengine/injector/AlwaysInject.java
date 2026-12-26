@@ -21,20 +21,27 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.swing.BorderFactory;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.text.AttributeSet;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.PlainDocument;
 
 /**
- * Always inject: the player opens it once, and every Minecraft that starts after that gets the client by itself, with the settings behind the code in
- * always-inject.txt.
+ * Always inject: the player opens it once, and every Minecraft that starts after that gets the client by itself, with the settings behind the code
+ * typed into its window.
  *
  * <p>Its window stays in the taskbar while it works, closing it ends it, and it does not start with the computer. A game is only done once: whoever takes
  * the client out does not get it back.
  */
 public final class AlwaysInject extends JPanel {
    private static final int W = 460;
-   private static final int H = 250;
+   private static final int H = 300;
    private static final long LOOK = 2_000L;
    private static final long YOUNG = 120_000L;
    private static final String FILE = "always-inject.txt";
@@ -47,6 +54,8 @@ public final class AlwaysInject extends JPanel {
    private volatile String heading = "Waiting for Minecraft";
    private volatile String line = "";
    private volatile String settings = "";
+   private volatile String code;
+   private final JTextField field = new JTextField();
    private Point from;
 
    private AlwaysInject(JFrame frame) {
@@ -59,6 +68,40 @@ public final class AlwaysInject extends JPanel {
       stop.setBounds(W - 28 - 196, H - 70, 196, 44);
       this.add(hide);
       this.add(stop);
+      this.code = saved();
+      this.field.setDocument(new PlainDocument() {
+         @Override
+         public void insertString(int offset, String text, AttributeSet look) throws BadLocationException {
+            if (text != null) {
+               String fits = text.toUpperCase(Locale.ROOT).replaceAll("[^2-9A-Z]", "");
+               super.insertString(offset, fits.substring(0, Math.min(fits.length(), 6 - this.getLength())), look);
+            }
+         }
+      });
+      this.field.setText(this.code);
+      this.field.setFont(TITLE);
+      this.field.setHorizontalAlignment(JTextField.CENTER);
+      this.field.setForeground(INK);
+      this.field.setCaretColor(INK);
+      this.field.setBackground(new Color(20, 20, 23));
+      this.field.setBorder(BorderFactory.createLineBorder(new Color(255, 255, 255, 70)));
+      this.field.setBounds(W / 2 - 80, 168, 160, 40);
+      this.field.getDocument().addDocumentListener(new DocumentListener() {
+         @Override
+         public void insertUpdate(DocumentEvent e) {
+            AlwaysInject.this.typed();
+         }
+
+         @Override
+         public void removeUpdate(DocumentEvent e) {
+            AlwaysInject.this.typed();
+         }
+
+         @Override
+         public void changedUpdate(DocumentEvent e) {
+         }
+      });
+      this.add(this.field);
       MouseAdapter pointer = new MouseAdapter() {
          @Override
          public void mousePressed(MouseEvent e) {
@@ -72,6 +115,7 @@ public final class AlwaysInject extends JPanel {
             }
          }
       };
+      this.explain();
       this.addMouseListener(pointer);
       this.addMouseMotionListener(pointer);
    }
@@ -112,17 +156,43 @@ public final class AlwaysInject extends JPanel {
    }
 
    private static Path file() {
-      return Path.of(System.getProperty(Update.BASE)).resolveSibling(FILE);
+      return Account.configDir().resolve(FILE);
    }
 
-   /** The code in the file, or "" for none. Read before every start, so a new one counts at once. */
-   private static String code() {
-      try {
-         Matcher code = CODE.matcher(Files.readString(file()));
-         return code.find() ? code.group(1).toUpperCase(Locale.ROOT) : "";
-      } catch (IOException e) {
-         return "";
+   /** The code from last time, or "" for none. Before there was a field for it, it stood in a file next to the program. */
+   private static String saved() {
+      for (Path file : new Path[]{file(), Path.of(System.getProperty(Update.BASE)).resolveSibling(FILE)}) {
+         try {
+            Matcher code = CODE.matcher(Files.readString(file));
+            return code.find() ? code.group(1).toUpperCase(Locale.ROOT) : "";
+         } catch (IOException e) {
+            // Not there: the next one.
+         }
       }
+
+      return "";
+   }
+
+   /** Counts at once when it is a whole code or none, half a code is still being typed. */
+   private void typed() {
+      String text = this.field.getText();
+      if (text.length() == 6 || text.isEmpty()) {
+         this.code = text;
+
+         try {
+            Files.writeString(file(), text);
+         } catch (IOException e) {
+            System.err.println("Always inject: the code was not kept: " + e);
+         }
+      }
+
+      this.explain();
+   }
+
+   private void explain() {
+      int length = this.field.getText().length();
+      this.settings = length == 6 ? "Your settings:" : length > 0 ? "A code has six letters:" : "No code: usual settings. Get one in Client, Config Share:";
+      this.repaint();
    }
 
    private void say(String heading, String line) {
@@ -148,8 +218,7 @@ public final class AlwaysInject extends JPanel {
    }
 
    private void look(Set<String> done) throws InterruptedException {
-      String code = code();
-      this.settings = code.isEmpty() ? "No code in " + FILE + ": it starts with the usual settings" : "Settings: " + code;
+      String code = this.code;
       List<Injection.Game> games = Injection.games();
       done.removeIf(pid -> games.stream().noneMatch(game -> game.pid().equals(pid)));
       if (games.isEmpty()) {
@@ -226,7 +295,7 @@ public final class AlwaysInject extends JPanel {
       this.write(g, "Always inject", TEXT, QUIET, 40);
       this.write(g, this.heading, TITLE, INK, 82);
       this.write(g, this.line, TEXT, INK, 114);
-      this.write(g, this.settings, TEXT, QUIET, 144);
+      this.write(g, this.settings, TEXT, QUIET, 154);
       g.dispose();
    }
 }

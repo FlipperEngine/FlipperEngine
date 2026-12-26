@@ -9,7 +9,7 @@ public record Updates(String version, List<String> added, List<String> changed) 
          "VFX 1.0.11",
          List.of(
             "SpearMace, a new section: Auto Stun Slam breaks the shield and smashes with the mace, Pearl Catch throws your pearl up with a wind charge, and Lunge Swap does the spear lunge and goes back (1.21.11)",
-            "Always inject: open it once, and every Minecraft you start gets Flipper with the settings behind your code",
+            "Always inject: open it once, and every Minecraft you start gets Flipper with the settings behind your code. It and Owner control open from the left of this window",
             "New in VFX: Wings, Cone Hat, Aurora and Sky Lanterns",
             "W tap has an Uppercut mode: it jumps so your hit lands on the way up",
             "Water Key and Lava Key: one press pours the bucket where you look, takes it back and returns to your slot",
@@ -19,6 +19,7 @@ public record Updates(String version, List<String> added, List<String> changed) 
             "Theme, in the Client section: 16 sets of colors, a light behind the menu, three kinds of switches, and four ways for the menu to open",
             "Colors: one button, and you pick four colors of your own. The whole menu wears them at once",
             "FPS Boost has levels: Normal, Balanced and Max FPS",
+            "Only Your View, in FPS Boost: chests, particles and ground behind you or off the screen are not drawn, and are back in the same frame you turn. Players are never touched",
             "Sword Bot has a card on your screen: both healths, how many hits each side has left, how good every hit was, and the next move",
             "Sword Bot can fight in four styles, eats a golden apple when it is low, and opens shields with your axe"
          ),

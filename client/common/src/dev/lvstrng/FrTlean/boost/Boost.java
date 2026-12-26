@@ -14,6 +14,9 @@ import net.minecraft.class_2784;
 import net.minecraft.class_329;
 import net.minecraft.class_332;
 import net.minecraft.class_4604;
+import net.minecraft.class_703;
+import net.minecraft.class_761;
+import org.joml.Matrix4f;
 
 /**
  * The parts of FPS Boost that nobody should be able to see: the picture stays the same and the game does less to make it.
@@ -25,6 +28,7 @@ public final class Boost {
    public static boolean sight;
    public static boolean items;
    public static boolean ticks;
+   public static boolean view;
    /** True while the world is drawn. Menus and the held item use other cameras. */
    public static boolean world;
 
@@ -50,12 +54,13 @@ public final class Boost {
    }
 
    /** What the player wants. Another mod that already does one of these keeps the job. */
-   public static void use(boolean drawing, boolean hidden, boolean ticking, boolean together, boolean clean) {
+   public static void use(boolean drawing, boolean hidden, boolean ticking, boolean together, boolean clean, boolean looking) {
       items = drawing && !broken.contains("items");
       draws = drawing && !BATCHED && !broken.contains("draws");
       sight = hidden && !CULLED && !broken.contains("sight") && !Shaders.on();
       ticks = ticking && !broken.contains("ticks");
       memory = clean && !broken.contains("memory");
+      view = looking && !broken.contains("view") && !Shaders.on();
       wire = together && !KRYPTON && !broken.contains("wire");
    }
 
@@ -87,7 +92,24 @@ public final class Boost {
    }
 
    public static boolean hides(class_2586 block) {
-      return sight && Sight.hides(block);
+      return (sight || view) && Sight.hides(block);
+   }
+
+   /** Asked for every particle before it is turned towards the camera. */
+   public static boolean hides(class_703 particle) {
+      return view && world && View.misses(particle);
+   }
+
+   /** The game knows which pieces of the world it wants to draw in this frame. */
+   public static void pieces(class_761 renderer) {
+      if (view && world) {
+         try {
+            View.cut(renderer);
+         } catch (Throwable error) {
+            View.end();
+            failed("view", error);
+         }
+      }
    }
 
    /** Something in this frame has a glowing outline. */
@@ -135,11 +157,15 @@ public final class Boost {
       }
    }
 
-   public static void worldStart() {
+   public static void worldStart(Matrix4f turn, Matrix4f lens) {
       world = true;
       glowing = false;
       if (items) {
          ItemQuads.frame();
+      }
+
+      if (view) {
+         View.frame(turn, lens);
       }
 
       if (sight) {
@@ -149,6 +175,7 @@ public final class Boost {
 
    public static void worldEnd() {
       world = false;
+      View.end();
       Boosts.worldEnd();
       if (sight) {
          Sight.ask();
@@ -166,6 +193,7 @@ public final class Boost {
          case "sight" -> sight = false;
          case "items" -> items = false;
          case "ticks" -> ticks = false;
+         case "view" -> view = false;
          case "memory" -> memory = false;
          default -> wire = false;
       }

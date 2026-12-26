@@ -47,9 +47,12 @@ if [ "$target" = linux ]; then
    # Java's own classes prepared for a quick start. Only a runtime for this system can make them.
    "$out/runtime/bin/java" -Xshare:dump > build/cds.txt 2>&1 || { tail -5 build/cds.txt; exit 1; }
 fi
-cp packaging/common/* "packaging/$target"/* "$out/"
+cp "packaging/$target"/* "$out/"
+# Few files: the licenses of Java in one, no tools nobody needs, and none of the Windows parts that Windows 10 and 11 always bring themselves.
+cp packaging/eye.png "$out/runtime/"
+(cd "$out/runtime" && zip -qr legal.zip legal && rm -rf legal && rm -f bin/keytool bin/keytool.exe bin/api-ms-win-*.dll bin/ucrtbase.dll)
 if [ "$target" = linux ]; then
-   chmod +x "$out/start.sh" "$out/owner-control.sh" "$out/always-inject.sh" "$out/install.sh"
+   chmod +x "$out/start.sh" "$out/install.sh"
    tar -C build -czf "build/$name.tar.gz" "$name"
    cat packaging/setup.sh "build/$name.tar.gz" > build/FlipperEngine-install.sh
    echo "built build/$name.tar.gz and build/FlipperEngine-install.sh"

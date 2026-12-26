@@ -59,4 +59,4 @@ tile.putalpha(mask.resize((N, N), Image.LANCZOS))
 for size in (16, 32, 48, 64, 128, 256, 512):
     tile.resize((size, size), Image.LANCZOS).save(f'injector/resources/mark/mark-{size}.png', optimize=True)
 tile.resize((256, 256), Image.LANCZOS).save('client/common/resources/assets/flipperv2/textures/gui/mark.png', optimize=True)
-tile.save('packaging/common/discord-eye.png', optimize=True)
+tile.save('packaging/eye.png', optimize=True)

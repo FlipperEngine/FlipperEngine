@@ -33,6 +33,8 @@ import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
+import java.nio.file.Path;
+import java.util.Locale;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -85,6 +87,8 @@ public final class Window extends JPanel {
    private static final String[][] CREDITS = {{"TrueEdgyy", "@fbyg5_"}};
    private static final String INVITE = "https://discord.gg/TmxWjUxgwX";
    private static final Rectangle JOIN = new Rectangle(CREDITS_X - 4, 96, 146, 28);
+   /** The two small programs that come along: what they are called and what they are started with. */
+   private static final String[][] MORE = {{"Always inject", "always"}, {"Owner control", "owner"}};
    /** The part of the page that stands still most of the time: title, games and button. */
    private static final int STILL_Y = 490;
    private static final int VERSION_Y = 190;
@@ -584,8 +588,37 @@ public final class Window extends JPanel {
       return new Rectangle(LEFT - 16, VERSION_Y + index * VERSION_STEP, 150, VERSION_STEP - 6);
    }
 
+   private static Rectangle moreAt(int index) {
+      return new Rectangle(CREDITS_X - 4, 132 + index * 26, 146, 26);
+   }
+
+   private int more(Point at) {
+      for (int i = 0; i < MORE.length; i++) {
+         if (moreAt(i).contains(at)) {
+            return i;
+         }
+      }
+
+      return -1;
+   }
+
+   /** Opens one of the small programs next to this one. It stays when this window is closed. */
+   private void open(String[] what) {
+      try {
+         boolean windows = System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win");
+         String java = Path.of(System.getProperty("java.home"), "bin", windows ? "javaw.exe" : "java").toString();
+         new ProcessBuilder(java, "-Xmx96m", "-jar", System.getProperty(Update.BASE), what[1])
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+         this.failed = false;
+         this.message = "Opening " + what[0] + "...";
+      } catch (IOException e) {
+         this.failed = true;
+         this.message = what[0] + " could not open: " + e.getMessage();
+      }
+   }
+
    private boolean targetAt(Point at) {
-      if (CLOSE.contains(at) || MINIMIZE.contains(at) || !this.reading && JOIN.contains(at) || NEWS.contains(at) && !this.busy && !this.scared || SIGN_OUT.contains(at) && this.canLeave()) {
+      if (CLOSE.contains(at) || MINIMIZE.contains(at) || !this.reading && (JOIN.contains(at) || this.more(at) >= 0) || NEWS.contains(at) && !this.busy && !this.scared || SIGN_OUT.contains(at) && this.canLeave()) {
          return true;
       }
 
@@ -624,6 +657,11 @@ public final class Window extends JPanel {
 
       if (!this.reading && JOIN.contains(at)) {
          openInvite();
+         return true;
+      }
+
+      if (!this.reading && this.more(at) >= 0) {
+         this.open(MORE[this.more(at)]);
          return true;
       }
 
@@ -1234,6 +1272,18 @@ public final class Window extends JPanel {
       g.drawString("Join our Discord", CREDITS_X + 22, JOIN.y + 18);
       if (over) {
          g.fillRect(CREDITS_X + 22, JOIN.y + 21, g.getFontMetrics().stringWidth("Join our Discord"), 1);
+      }
+
+      for (int i = 0; i < MORE.length; i++) {
+         Rectangle at = moreAt(i);
+         over = !this.reading && at.contains(this.mouse);
+         g.setColor(ink(over ? 1.0 : 0.70));
+         g.drawString(MORE[i][0], CREDITS_X + 22, at.y + 18);
+         g.drawOval(CREDITS_X + 4, at.y + 10, 6, 6);
+         if (over) {
+            g.fillOval(CREDITS_X + 4, at.y + 10, 6, 6);
+            g.fillRect(CREDITS_X + 22, at.y + 21, g.getFontMetrics().stringWidth(MORE[i][0]), 1);
+         }
       }
    }
 

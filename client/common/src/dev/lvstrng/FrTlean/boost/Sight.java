@@ -237,14 +237,19 @@ public final class Sight {
          return false;
       }
 
-      long key = pos.method_10063();
-      if (collecting && count < ROOM) {
-         boolean banner = block instanceof class_2573;
-         double top = banner ? 1.95 : block instanceof class_2595 || block instanceof class_2611 || block instanceof class_2627 || block instanceof class_2605 ? 1.45 : 1.0;
-         put(key, true, x, banner ? y - 0.95 : y, z, x + 1.0, y + top, z + 1.0);
+      boolean banner = block instanceof class_2573;
+      double low = banner ? y - 0.95 : y;
+      double top = y + (banner ? 1.95 : block instanceof class_2595 || block instanceof class_2611 || block instanceof class_2627 || block instanceof class_2605 ? 1.45 : 1.0);
+      if (Boost.view && View.misses(x, low, z, x + 1.0, top, z + 1.0)) {
+         return true;
       }
 
-      return hiddenBlocks.contains(key);
+      long key = pos.method_10063();
+      if (collecting && count < ROOM) {
+         put(key, true, x, low, z, x + 1.0, top, z + 1.0);
+      }
+
+      return Boost.sight && hiddenBlocks.contains(key);
    }
 
    private static boolean mayHide(class_2586 block) {

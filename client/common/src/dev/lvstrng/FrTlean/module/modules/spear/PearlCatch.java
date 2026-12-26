@@ -20,7 +20,7 @@ import net.minecraft.class_746;
 public final class PearlCatch extends Module implements TickListener, ButtonListener {
    private final KeybindSetting activateKey = new KeybindSetting(EncryptedString.of("Activate Key"), -1, false)
       .setDescription(EncryptedString.of("Look up and press it: pearl, wind charge, and back to your slot"));
-   private final NumberSetting gap = new NumberSetting(EncryptedString.of("Gap"), 1.0, 10.0, 1.0, 1.0)
+   private final NumberSetting gap = new NumberSetting(EncryptedString.of("Gap"), 1.0, 10.0, 2.0, 1.0)
       .setDescription(EncryptedString.of("Ticks between the pearl and the wind charge. More = they meet higher up, but miss each other more often"));
    private final NumberSetting steep = new NumberSetting(EncryptedString.of("Look Up"), 45.0, 90.0, 80.0, 1.0)
       .setDescription(EncryptedString.of("How steep you have to look up before it throws, 90 = straight up. It never turns your head"));

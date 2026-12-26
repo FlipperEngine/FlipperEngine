@@ -67,3 +67,5 @@ RETURNS	net/minecraft/class_742	method_52814()Lnet/minecraft/class_8685;	-	-1	de
 RETURNS	net/minecraft/class_1657	method_7348(Lnet/minecraft/class_1664;)Z	-	-1	dev/lvstrng/FrTlean/module/modules/vfx/Cape	shows	(ZLnet/minecraft/class_1297;Lnet/minecraft/class_1664;)Z	0	1
 SKIP	net/minecraft/class_761	method_3254()V	-	-1	dev/lvstrng/FrTlean/boost/Boost	noGlow	()Z	0	0
 CALL	net/minecraft/class_4618	method_23286	-	-1	dev/lvstrng/FrTlean/boost/Boost	glow	()V	0	0
+CALL_END	net/minecraft/class_761	method_3269(Lnet/minecraft/class_4184;)V	-	-1	dev/lvstrng/FrTlean/boost/Boost	pieces	(Lnet/minecraft/class_761;)V	0	1
+SKIP	net/minecraft/class_3940	method_3074(Lnet/minecraft/class_4588;Lnet/minecraft/class_4184;F)V	-	-1	dev/lvstrng/FrTlean/boost/Boost	hides	(Lnet/minecraft/class_703;)Z	0	1

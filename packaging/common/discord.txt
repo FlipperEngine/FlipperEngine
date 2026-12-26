@@ -1,6 +1,0 @@
-Discord Presence needs your own Discord application (free, 2 minutes):
-1) Open https://discord.com/developers/applications and press New Application. Its name is what your profile shows: FlipperEngine
-2) General Information: use discord-eye.png as the App Icon, then copy the Application ID.
-3) Rich Presence > Art Assets: add discord-eye.png and name it exactly: eye
-4) Put the Application ID alone on the line below and save. Inject, then turn on Client > Discord Presence.
-

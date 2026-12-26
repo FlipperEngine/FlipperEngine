@@ -37,7 +37,7 @@ public final class Boosts {
       class_9779 counter, boolean outline, class_4184 camera, class_757 renderer, class_765 light, Matrix4f position, Matrix4f projection
    ) {
       ItemQuads.lens(projection);
-      Boost.worldStart();
+      Boost.worldStart(position, projection);
       Batch.begin();
    }
 

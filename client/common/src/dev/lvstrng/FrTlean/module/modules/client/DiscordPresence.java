@@ -99,7 +99,7 @@ public final class DiscordPresence extends Module implements TickListener {
 
          try {
             if (!APPLICATION.matcher(id).matches()) {
-               throw new IOException("App ID is missing. Put it in discord.txt next to the injector, or in the module's App ID");
+               throw new IOException("App ID is missing. Put it in the module's App ID, or in a file discord.txt next to the program (see README.txt)");
             }
 
             String now = id + this.place;

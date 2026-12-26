@@ -41,7 +41,7 @@ public final class Boosts {
       class_9922 allocator, class_9779 counter, boolean outline, class_4184 camera, Matrix4f position, Matrix4f other, Matrix4f projection
    ) {
       ItemQuads.lens(projection);
-      Boost.worldStart();
+      Boost.worldStart(position, other);
    }
 
    public static void worldEnd() {
