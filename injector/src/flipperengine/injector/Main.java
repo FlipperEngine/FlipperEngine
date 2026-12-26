@@ -17,7 +17,7 @@ public final class Main {
          String var1 = findJava();
          if (var1 == null) {
             JOptionPane.showMessageDialog(
-               null, "FlipperEngineV2.1 needs Java 21 with the attach module to inject.\nKeep the runtime folder next to the jar, or install a JDK 21.", "FlipperEngineV2.1", 0
+               null, "FlipperEngine needs Java 21 with the attach module to inject.\nKeep the runtime folder next to the jar, or install a JDK 21.", "FlipperEngine", 0
             );
          } else {
             String var2 = new File(Main.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getPath();
@@ -35,7 +35,7 @@ public final class Main {
                   Class.forName(page).getMethod("open").invoke(null);
                }
             } catch (Exception var1x) {
-               JOptionPane.showMessageDialog(null, "The injector window could not start: " + var1x, "FlipperEngineV2.1", 0);
+               JOptionPane.showMessageDialog(null, "The injector window could not start: " + var1x, "FlipperEngine", 0);
             }
          });
       }

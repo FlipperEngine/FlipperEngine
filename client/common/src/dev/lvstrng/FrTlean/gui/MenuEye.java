@@ -86,7 +86,7 @@ public final class MenuEye {
          }
 
          EyeView.shade(context, false, style.dark() ? 0.0F : 1.0F);
-         String name = "FlipperEngine V2.1";
+         String name = flipperengine.news.Updates.NAME;
          float line = picture ? edge + space * (style == MenuStyle.ANIME_FLOWERS ? 0.62F : lily ? 0.24F : 0.20F) : edge + space - size * 0.46F;
          if (lily) {
             float wide = style.display.width(name, size) * 1.5F;

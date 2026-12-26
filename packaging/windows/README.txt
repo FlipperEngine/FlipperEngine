@@ -1,9 +1,9 @@
-FlipperEngineV2.1 for Windows 10 and 11 (64 bit)
+FlipperEngine VFX for Windows 10 and 11 (64 bit)
 
 1) Right-click the zip, Extract All. Do not run it from inside the zip.
 2) Open Minecraft 1.21.1 or 1.21.11 with Fabric Loader and wait for the title screen.
 3) Double-click FlipperEngine.bat. If Minecraft runs as administrator, run FlipperEngine.bat as administrator too.
-4) Choose a name and a password and press Sign in. The first time, your request goes to the owner, and the eye opens once you are approved. After that this computer remembers you.
+4) Choose a name and a password (8 characters or more) and press Sign in. The first time, your request goes to the owner, and the eye opens once you are approved. After that this computer remembers you.
 5) Pick the game and press Inject.
 6) In game: Right Shift opens the menu (left click: on or off, right click: settings, or just type to search). No key in the game's Controls may use Right Shift, or the client stays off.
 

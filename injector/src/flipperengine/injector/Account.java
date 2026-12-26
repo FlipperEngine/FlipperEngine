@@ -17,15 +17,12 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.UUID;
-import javax.crypto.Cipher;
-import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
 
 /**
  * The subscription side of the injector.
  *
- * <p>A person makes an account and waits; once the owner lets them in, the server hands over the client itself, wrapped so the bytes are of no use on
- * any other computer. The client is never part of the download — it arrives only after a login the owner has approved, and it is tied to one machine.
+ * <p>A person makes an account and waits; once the owner lets them in, the server hands over the client itself, wrapped with the key of this one computer, so the bytes are of no use on
+ * any other. The client is never part of the download — it arrives only after a login the owner has approved, and it is tied to one machine.
  */
 final class Account {
    /** Where the license server lives. Overridable for a local run with -Dflipperv2.license=http://127.0.0.1:8789 */
@@ -33,7 +30,7 @@ final class Account {
 
    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(12)).build();
 
-   /** The note the server gave this computer after the first sign-in. It takes the place of name and password; the password itself is never kept. */
+   /** The note the server gave this computer after the first sign-in. It takes the place of name and password, and opens nothing without the keys in {@link Device}. The password itself is never kept. */
    private static final Object LOCK = new Object();
 
    private Account() {
@@ -109,7 +106,7 @@ final class Account {
 
    /** Asks the server for this account; a name it does not know yet becomes a new account that waits for the owner. */
    static Status login(String username, String password) {
-      return ask(username, "{\"username\":" + quote(username) + ",\"password\":" + quote(password) + ",\"device\":" + quote(deviceId()) + "}");
+      return ask(username, "\"username\":" + quote(username) + ",\"password\":" + quote(password));
    }
 
    /** The same without a password, on a computer somebody signed in on before. */
@@ -119,7 +116,7 @@ final class Account {
          return new Status("signed_out", "", 0L);
       }
 
-      Status status = ask(note[0], "{\"session\":" + quote(note[1]) + ",\"device\":" + quote(deviceId()) + "}");
+      Status status = ask(note[0], "\"session\":" + quote(note[1]));
       if ("signed_out".equals(status.state())) {
          signOut();
       }
@@ -127,8 +124,24 @@ final class Account {
       return status;
    }
 
-   private static Status ask(String username, String body) {
+   /** What this computer sends with a request to show that it is the one: its two open keys and its answer to a question of the server. */
+   private static String proof(String purpose) throws Exception {
+      String question = field(get("/api/challenge"), "challenge");
+      String device = deviceId();
+      String[] open = Device.open();
+      String answer = Device.answer(String.join("|", "FlipperEngine computer", purpose, question, device, open[0], open[1]));
+      return ",\"device\":" + quote(device) + ",\"challenge\":" + quote(question) + ",\"sign\":" + quote(open[0]) + ",\"seal\":" + quote(open[1]) + ",\"proof\":" + quote(answer) + "}";
+   }
+
+   /** A pass for the newest program, or "" when nobody is signed in here. */
+   static String ticket() throws Exception {
+      String session = note()[1];
+      return session.isEmpty() ? "" : field(tell("/api/ticket", "{\"session\":" + quote(session) + proof("ticket"), 15), "ticket");
+   }
+
+   private static Status ask(String username, String fields) {
       try {
+         String body = "{" + fields + proof("login");
          HttpResponse<String> res = HTTP.send(
             post("/api/login", HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)).build(),
             HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)
@@ -145,6 +158,8 @@ final class Account {
          }
 
          return new Status(state, field(json, "token"), number(json, "expiresAt"));
+      } catch (Device.Unknown e) {
+         return new Status("unknown_computer", "", 0L);
       } catch (Exception e) {
          return new Status("offline", "", 0L);
       }
@@ -164,7 +179,12 @@ final class Account {
             HttpResponse.BodyHandlers.ofByteArray()
          );
          return switch (res.statusCode()) {
-            case 200 -> new Delivery(unwrap(res.body(), status.token()), res.headers().firstValue("x-game").orElse("").replaceAll("[^A-Za-z0-9._-]", ""), "");
+            case 200 -> {
+               byte[] client = Device.unwrap(res.body(), res.headers().firstValue("x-open").orElse(""), status.token());
+               yield Trust.client(version, sha256(client), res.headers().firstValue("x-signature").orElse(""))
+                  ? new Delivery(client, res.headers().firstValue("x-game").orElse("").replaceAll("[^A-Za-z0-9._-]", ""), "")
+                  : Delivery.none("This client is not signed by the owner of FlipperEngine, so it was not started. Tell the owner.");
+            }
             case 404 -> Delivery.none("The client for Minecraft " + version + " is not on the server yet.");
             case 403 -> Delivery.none("The server did not allow this download. Sign in again.");
             default -> Delivery.none("The server has a problem. Try again in a minute.");
@@ -257,23 +277,14 @@ final class Account {
          case "blocked" -> "Blocked by user. The owner closed this account.";
          case "expired" -> "Your subscription has ended. Ask the owner for more time.";
          case "signed_out" -> "Sign in again: the owner reset this account.";
+         case "weak" -> "This name is new. A new account needs a password of 8 characters or more, without the name in it.";
+         case "slow" -> "Too many tries. Wait 15 minutes and try again.";
+         case "retry" -> "That took too long. Try again.";
+         case "outdated" -> "This program is too old. Ask the owner for the newest one.";
+         case "unknown_computer" -> "Your computer did not say which one it is. Close the program and open it again.";
          case "bad" -> "Wrong password, or this name is already taken.";
          default -> "No answer from the server. Check your internet and try again.";
       };
-   }
-
-   // --- the wrap, the same one the server put on ---------------------------------
-
-   /** Undo the server's wrap: AES-GCM with a key made from the login pass, which both sides know. */
-   private static byte[] unwrap(byte[] sealed, String pass) throws Exception {
-      if (sealed == null || sealed.length <= 12 + 16) {
-         throw new IllegalStateException("too short");
-      }
-      byte[] key = digest(("FlipperEngine-session|" + pass).getBytes(StandardCharsets.UTF_8));
-      Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-      cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, sealed, 0, 12));
-      cipher.updateAAD(new byte[0]);
-      return cipher.doFinal(sealed, 12, sealed.length - 12);
    }
 
    // --- this one machine --------------------------------------------------------

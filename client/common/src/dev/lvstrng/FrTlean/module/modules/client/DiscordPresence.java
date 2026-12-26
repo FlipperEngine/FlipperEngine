@@ -160,12 +160,12 @@ public final class DiscordPresence extends Module implements TickListener {
       JsonObject pictures = new JsonObject();
       if (host.isEmpty()) {
          pictures.addProperty("large_image", "eye");
-         pictures.addProperty("large_text", "FlipperEngine V2.1");
+         pictures.addProperty("large_text", flipperengine.news.Updates.NAME);
       } else {
          pictures.addProperty("large_image", "https://api.mcsrvstat.us/icon/" + host);
          pictures.addProperty("large_text", host);
          pictures.addProperty("small_image", "eye");
-         pictures.addProperty("small_text", "FlipperEngine V2.1");
+         pictures.addProperty("small_text", flipperengine.news.Updates.NAME);
       }
 
       JsonObject activity = new JsonObject();

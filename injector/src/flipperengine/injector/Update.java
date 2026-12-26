@@ -16,6 +16,8 @@ import java.util.List;
  *
  * <p>The newest one is kept in the config folder and opened from there. The file somebody downloaded stays as it is: Windows would not let a running
  * program be replaced, and this way there is always one to fall back on.
+ *
+ * <p>Nothing is kept or opened here unless the owner signed it. The server only passes it on.
  */
 final class Update {
    /** Where the downloaded program lies, for the files next to it. */
@@ -66,7 +68,13 @@ final class Update {
          }
 
          String[] newest = Files.readString(note, StandardCharsets.UTF_8).trim().split(" ");
-         if (newest.length != 2 || !isNewer(newest[0]) || !newest[1].equals(Account.sha256(Files.readAllBytes(file(newest[0]))))) {
+         if (newest.length != 2 || !isNewer(newest[0])) {
+            return false;
+         }
+
+         byte[] program = Files.readAllBytes(file(newest[0]));
+         String signature = Files.readString(folder().resolve("newest.sig"), StandardCharsets.UTF_8).trim();
+         if (!newest[1].equals(Account.sha256(program)) || !Trust.program(newest[0], newest[1], program.length, signature)) {
             return false;
          }
 
@@ -95,7 +103,9 @@ final class Update {
          String about = Account.get("/api/program");
          String version = Account.field(about, "version");
          String sum = Account.field(about, "sha256");
-         if (!isNewer(version) || !sum.matches("[a-f0-9]{64}") || Account.number(about, "size") > LARGEST) {
+         String signature = Account.field(about, "signature");
+         long size = Account.number(about, "size");
+         if (!isNewer(version) || size > LARGEST || !Trust.program(version, sum, size, signature)) {
             return false;
          }
 
@@ -105,8 +115,13 @@ final class Update {
             Path part = Files.createTempFile(folder(), "new-", ".part");
 
             try {
-               Account.download("/download/program", part);
-               if (!sum.equals(Account.sha256(Files.readAllBytes(part)))) {
+               String ticket = Account.ticket();
+               if (ticket.isEmpty()) {
+                  return false;
+               }
+
+               Account.download("/download/program?k=" + ticket, part);
+               if (Files.size(part) != size || !sum.equals(Account.sha256(Files.readAllBytes(part)))) {
                   return false;
                }
 
@@ -116,6 +131,8 @@ final class Update {
             }
          }
 
+         // Next to the note and not in it, because a downloaded VFX 1.0.8 reads the note as well.
+         Files.writeString(folder().resolve("newest.sig"), signature, StandardCharsets.UTF_8);
          Files.writeString(folder().resolve("newest"), version + " " + sum, StandardCharsets.UTF_8);
          clean(file);
          return true;

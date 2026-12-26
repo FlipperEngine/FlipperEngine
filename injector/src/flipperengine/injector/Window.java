@@ -363,7 +363,7 @@ public final class Window extends JPanel {
 
    public static void open() {
       System.setProperty("sun.java2d.uiScale.enabled", "true");
-      JFrame frame = new JFrame("FlipperEngine V2.1");
+      JFrame frame = new JFrame(Updates.NAME);
       frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
       frame.setUndecorated(true);
       frame.setBackground(PAPER);
@@ -713,8 +713,8 @@ public final class Window extends JPanel {
          return;
       }
 
-      if (password.length() < 4) {
-         this.message = "A password has at least 4 characters.";
+      if (password.isEmpty()) {
+         this.message = "Type your password.";
          this.word.requestFocusInWindow();
          return;
       }
@@ -1245,7 +1245,7 @@ public final class Window extends JPanel {
    }
 
    private void paintTitle(Graphics2D g, double age) {
-      String words = "FlipperEngine V2.1";
+      String words = Updates.NAME;
       Rectangle2D size = this.title.createGlyphVector(g.getFontRenderContext(), words).getVisualBounds();
       this.write(g, this.title, words, (W - size.getWidth()) / 2.0, 552, easeOut((age - 0.45) / 1.3));
    }

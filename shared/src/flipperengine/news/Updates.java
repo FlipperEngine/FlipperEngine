@@ -6,6 +6,17 @@ import java.util.List;
 public record Updates(String version, List<String> added, List<String> changed) {
    public static final List<Updates> ALL = List.of(
       new Updates(
+         "VFX 1.0.9",
+         List.of(
+            "Every update, every client and every order of the owner is signed. Your computer runs nothing that is not",
+            "Your account belongs to your computer for real: it has a key of its own that never leaves it, and the client is encrypted for that key alone"
+         ),
+         List.of(
+            "After too many wrong passwords you have to wait 15 minutes",
+            "A new account needs a password of 8 characters or more. Yours stays as it is"
+         )
+      ),
+      new Updates(
          "VFX 1.0.8",
          List.of(
             "The owner sees your Minecraft name and your skin in the members panel. Nothing else is sent"
@@ -150,4 +161,7 @@ public record Updates(String version, List<String> added, List<String> changed) 
          List.of("D TAP no longer ends up in the wrong slot")
       )
    );
+
+   /** The name everybody sees, with the version that runs. */
+   public static final String NAME = "FlipperEngine " + ALL.get(0).version();
 }

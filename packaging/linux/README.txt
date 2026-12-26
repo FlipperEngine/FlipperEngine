@@ -1,9 +1,9 @@
-FlipperEngineV2.1 for Linux (x86_64)
+FlipperEngine VFX for Linux (x86_64)
 
 1) Extract this folder.
 2) Open Minecraft 1.21.1 or 1.21.11 with Fabric Loader and wait for the title screen.
 3) Run ./start.sh as the same user that runs Minecraft.
-4) Choose a name and a password and press Sign in. The first time, your request goes to the owner, and the eye opens once you are approved. After that this computer remembers you.
+4) Choose a name and a password (8 characters or more) and press Sign in. The first time, your request goes to the owner, and the eye opens once you are approved. After that this computer remembers you.
 5) Pick the game and press Inject.
 6) In game: Right Shift opens the menu (left click: on or off, right click: settings, or just type to search). No key in the game's Controls may use Right Shift, or the client stays off.
 

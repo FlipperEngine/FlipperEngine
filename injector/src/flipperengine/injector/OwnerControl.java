@@ -78,6 +78,8 @@ public final class OwnerControl extends JPanel {
    /** How often the server is asked: quickly while there is a game the owner could do something with. */
    private static final long EVERY = 15_000L;
    private static final long EVERY_CLOSED = 60_000L;
+   /** How old an order may be by the clock of this computer, which is allowed to be a little off. */
+   private static final long FRESH = 10L * 60_000L;
    /** The panel forgets a computer that says nothing for 25 minutes. */
    private static final long REPORT = 10L * 60_000L;
    private static final int SIDE = 52;
@@ -302,8 +304,8 @@ public final class OwnerControl extends JPanel {
       String password = new String(this.word.getPassword());
       if (!name.matches("[a-zA-Z0-9_.-]{3,24}")) {
          this.message = "A name has 3 to 24 letters or numbers.";
-      } else if (password.length() < 4 && !(password.isEmpty() && name.equalsIgnoreCase(Account.remembered()))) {
-         this.message = "A password has at least 4 characters.";
+      } else if (password.isEmpty() && !(name.equalsIgnoreCase(Account.remembered()))) {
+         this.message = "Type your password.";
       } else {
          this.enter(password.isEmpty() ? Account::resume : () -> Account.login(name, password));
       }
@@ -422,7 +424,7 @@ public final class OwnerControl extends JPanel {
             long order = Account.number(answer, "order");
             if (order > this.handled) {
                this.handled = order;
-               this.carryOut(order, Account.field(answer, "what"), Account.field(answer, "code"));
+               this.carryOut(order, Account.field(answer, "what"), Account.field(answer, "code"), Account.field(answer, "signature"));
                continue;
             }
          } catch (Exception e) {
@@ -461,8 +463,13 @@ public final class OwnerControl extends JPanel {
    }
 
    /** The three things the owner can ask for. Anything else is refused, whoever sends it. */
-   private void carryOut(long id, String what, String code) {
-      Injection.Result result = switch (what) {
+   private void carryOut(long id, String what, String code, String signature) {
+      // Signed by the owner for this account, and just now: an order from before cannot be sent a second time.
+      boolean real = Trust.order(id, Account.remembered().toLowerCase(java.util.Locale.ROOT), what, code, signature);
+      boolean now = Math.abs(System.currentTimeMillis() - id) < FRESH;
+      Injection.Result result = !real ? new Injection.Result(false, "This order is not signed by the owner", "")
+         : !now ? new Injection.Result(false, "The clock of this computer is wrong, so the order could not be checked", "")
+         : switch (what) {
          case "inject" -> this.inject("");
          case "config" -> code.matches("[2-9A-Z]{6}") ? this.inject(code) : new Injection.Result(false, "That is no code", "");
          case "remove" -> this.remove();
