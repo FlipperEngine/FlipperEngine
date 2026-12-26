@@ -57,11 +57,12 @@ export async function answer(i, { env, call, memory, later, video }) {
          return form("staff:2", "Become staff, 2 of 2", STAFF[1]);
       }
       if (what === "close" || what === "delete") {
-         const opener = /^ticket (\w+) (\d+)/.exec(i.channel?.topic || "")?.[2];
+         const [, kind, opener] = /^ticket (\w+) (\d+)/.exec(i.channel?.topic || "") || [];
          if (!opener || (!staff && (what === "delete" || who.id !== opener))) return note("Only the staff can do that.");
          if (what === "delete") { later(call("DELETE", `/channels/${i.channel_id}`, null, "Ticket deleted")); return { type: 6 }; }
-         later(close(i.channel_id, opener, who, call));
-         return { type: 6 };
+         if (kind === "closed") return note("This ticket is closed already. The staff can delete it with the red button.");
+         later(close(i.channel, opener, who, call).then((ok) => tell(i, env, call, ok ? "The ticket is closed." : "That did not work. Try it again in a minute.")));
+         return { type: 5, data: { flags: HIDDEN } };
       }
    }
    if (i.type === 5) {
@@ -173,11 +174,14 @@ export function reviewCard(who, stars, said) {
       text(`**Review**\n${quote(said.text)}`), text(`-# 👁  FlipperEngine review ・ <t:${Math.floor(Date.now() / 1000)}:D>`))] };
 }
 async function close(room, opener, by, call) {
-   const gone = await call("PUT", `/channels/${room}/permissions/${opener}`, { type: 1, allow: "0", deny: String(VIEW) });
-   if (!gone.ok) return console.log("close", gone.status);
-   await call("POST", `/channels/${room}/messages`, { flags: V2, allowed_mentions: NOBODY, components: [box(text(`🔒  <@${by.id}> closed this ticket. <@${opener}> does not see it any more.`)), row(button("delete", "Delete", "🗑️", 4))] });
+   const gone = await call("PUT", `/channels/${room.id}/permissions/${opener}`, { type: 1, allow: "0", deny: String(VIEW) });
+   // Not found: they left the server and cannot see the ticket anyway.
+   if (!gone.ok && gone.status !== 404) return void console.log("close", gone.status, JSON.stringify(gone.data));
    // With another topic the same person can open a new one.
-   await call("PATCH", `/channels/${room}`, { topic: `ticket closed ${opener}` });
+   const shut = await call("PATCH", `/channels/${room.id}`, { topic: `ticket closed ${opener}`, ...(room.name ? { name: room.name.replace(/⟨.*?⟩/u, "⟨🔒⟩") } : {}) });
+   if (!shut.ok) return void console.log("close", shut.status, JSON.stringify(shut.data));
+   await call("POST", `/channels/${room.id}/messages`, { flags: V2, allowed_mentions: NOBODY, components: [box(text(`🔒  <@${by.id}> closed this ticket. <@${opener}> does not see it any more.`)), row(button("delete", "Delete", "🗑️", 4))] });
+   return true;
 }
 
 /** Nobody writes into the reviews by hand: the words go away and the form is offered instead. */
