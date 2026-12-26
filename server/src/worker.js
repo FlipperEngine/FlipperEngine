@@ -7,12 +7,10 @@
 //  - The client itself is not in the download. Only after you let someone in does the server hand it their copy,
 //    wrapped so that a copied file does not work on any other computer.
 //  - A running game asks every half minute whether its account is still welcome and what you announced.
-//  - A member may start "Owner control" on their computer and agree to it. As long as it runs there, you can put the client
-//    into their game, take it out, or put it in with the settings behind a six letter code. Nothing else can be asked of it.
 //  - One account is the owner: it never waits, never ends, cannot be blocked and works on every computer.
 //
 // - A computer proves who it is with a key that never leaves it, and every client is wrapped for that key alone.
-// - What runs on somebody's computer (the program, the clients, an order) carries a signature made with a key this server does not have.
+// - What runs on somebody's computer (the program, the clients) carries a signature made with a key this server does not have.
 //   So even somebody who takes over this server cannot put a program of their own on anybody's computer.
 //
 // Nothing here is written in plain text that others could read: passwords are kept only as a one-way hash,
@@ -48,9 +46,8 @@ const ROUTES = {
    "POST /api/playing": playing,
    "POST /api/config/save": saveConfig,
    "POST /api/config/load": loadConfig,
-   "POST /api/helper/start": helperStart,
-   "POST /api/helper/beat": helperBeat,
-   "POST /api/helper/stop": helperStop,
+   // An older program that still listens for the owner is told that this is over, and stops.
+   "POST /api/helper/beat": () => json({ state: "ended" }),
    "GET /api/program": program,
    "POST /api/ticket": ticket,
    "GET /download/program": programFile,
@@ -67,8 +64,6 @@ const ROUTES = {
    "POST /api/admin/delete": adminDelete,
    "POST /api/admin/owner": adminOwner,
    "POST /api/admin/broadcast": adminBroadcast,
-   "POST /api/admin/order": adminOrder,
-   "POST /api/admin/helper": adminHelper,
    "POST /api/admin/upload-client": adminUploadClient,
    "POST /api/admin/upload-program": adminUploadProgram,
 };
@@ -90,7 +85,6 @@ const old = () => Date.now() < OLD_UNTIL;
 
 /** Opens the signatures of what runs on somebody's computer. The keys that make them are with the owner and not here. */
 const RELEASE_KEY = "MCowBQYDK2VwAyEA16V1NtiLivW0ygHTkK6ezTyYVA0Vbzd4iBeLVGnmE4M=";
-const OWNER_KEY = "MCowBQYDK2VwAyEAM/Cp8wM8F4q7KJahbeO3ffKcqcoRlrOiSYgTZoCnRho=";
 const SHORTEST_PASSWORD = 8;
 
 async function signed(key, signature, text) {
@@ -281,14 +275,14 @@ async function clientDownload(request, env) {
 
 // --- a game that is running ---------------------------------------------------
 
-/** The account behind a running game, or behind Owner control, and how it stands: ok, blocked, or ended. */
-async function player(env, token, kind = "game") {
-   const claim = await readToken(env, token, kind);
+/** The account behind a running game, and how it stands: ok, blocked, or ended. */
+async function player(env, token) {
+   const claim = await readToken(env, token, "game");
    if (!claim) return { state: "ended" };
    const user = await env.LIC.get("user:" + claim.u, { type: "json", cacheTtl: 30 });
    if (!user || claim.e !== epoch(user)) return { state: "ended" };
    const state = stateOf(user);
-   return { state: state === "approved" ? "ok" : state === "blocked" ? "blocked" : "ended", user, since: claim.at || 0 };
+   return { state: state === "approved" ? "ok" : state === "blocked" ? "blocked" : "ended", user };
 }
 
 let heard = { at: 0, notice: null };
@@ -317,68 +311,6 @@ async function playing(request, env) {
    return json({ ok: true });
 }
 
-// --- Owner control: a member agreed that you may start and stop the client for them ---------------------------------
-
-/** All that can be asked of a member's computer. The program there knows these three as well and does nothing else. */
-const ORDERS = ["inject", "remove", "config"];
-/** After this an order is void, so nothing happens to somebody long after you pressed the button. */
-const ORDER_LASTS = 2 * MINUTE;
-/** A computer that says nothing for this long is taken off the panel. It writes every ten minutes at least. */
-const HELPER_SILENT = 25 * MINUTE;
-
-/** Called after the member pressed Yes, every time the program starts. The answer is a note for this one run. */
-async function helperStart(request, env) {
-   const body = await readJson(request);
-   const device = cleanDevice(body.device);
-   const claim = await readToken(env, body.token, "pass");
-   if (!claim || !device || claim.d !== device || body.agreed !== true) return json({ error: "not allowed" }, 403);
-   const user = await env.LIC.get("user:" + claim.u, "json");
-   if (!user || !knows(user, device) || stateOf(user) !== "approved") return json({ error: "not allowed" }, 403);
-   const at = Date.now();
-   await putHelper(env, user.name, cleanReport(body.report || {}, at));
-   return json({ token: await makeToken(env, { k: "helper", u: user.name, e: epoch(user), at, exp: at + GAME_DAYS * 24 * 60 * MINUTE }) });
-}
-
-/** Brings what you ordered since the member agreed. A report comes along only when something changed there. */
-async function helperBeat(request, env) {
-   const body = await readJson(request);
-   const who = await player(env, body.token, "helper");
-   if (who.state !== "ok") return json({ state: who.state });
-   // The store takes one change a second for each entry. If that was too soon, the report comes again with the next beat.
-   let again = false;
-   if (body.report && typeof body.report === "object") await putHelper(env, who.user.name, cleanReport(body.report, who.since)).catch(() => (again = true));
-   const order = await env.LIC.get("order:" + who.user.name, { type: "json", cacheTtl: 30 });
-   const now = Date.now();
-   const live = order && ORDERS.includes(order.what) && order.id > who.since && now - order.id < ORDER_LASTS;
-   return json({ state: "ok", again, ...(live ? { order: order.id, what: order.what, code: order.code || "", signature: order.signature || "" } : { order: 0 }) });
-}
-
-/** The member took the permission back or closed the program. */
-async function helperStop(request, env) {
-   const who = await player(env, (await readJson(request)).token, "helper");
-   if (who.user) {
-      const kept = await env.LIC.get("helper:" + who.user.name, "json");
-      // Another run that started later keeps its own.
-      if (kept && kept.since === who.since) await env.LIC.delete("helper:" + who.user.name);
-   }
-   return json({ ok: true });
-}
-
-function putHelper(env, name, helper) {
-   return env.LIC.put("helper:" + name, JSON.stringify(helper), { expirationTtl: HELPER_SILENT / 1000 });
-}
-function cleanReport(report, since) {
-   const done = report.done && typeof report.done === "object" ? report.done : null;
-   return {
-      since,
-      at: Date.now(),
-      game: ["closed", "open", "other", "in"].includes(report.game) ? report.game : "closed",
-      version: cleanVersion(report.version),
-      // Whether the member wants ten seconds to refuse before every start. They choose that on their own computer.
-      asks: report.asks !== false,
-      done: done && Number.isSafeInteger(done.id) ? { id: done.id, ok: done.ok === true, text: String(done.text || "").replace(/[\u0000-\u001f\u007f]+/g, " ").slice(0, 200) } : null,
-   };
-}
 function cleanCode(v) {
    const code = String(v || "").trim().toUpperCase();
    return /^[2-9A-Z]{6}$/.test(code) ? code : "";
@@ -527,12 +459,11 @@ async function adminUsers(request, env) {
    const minecraft = new Map(games.map((k) => [k.name.slice(3), k.metadata]));
    const found = await Promise.all(
       names.map(async (k) => {
-         const [user, seen, helper] = await Promise.all([
+         const [user, seen] = await Promise.all([
             env.LIC.get(k.name, "json"),
             env.LIC.getWithMetadata("seen:" + k.name.slice(5)),
-            env.LIC.get("helper:" + k.name.slice(5), { type: "json", cacheTtl: 30 }),
          ]);
-         return user && { ...view(user, seen.metadata?.at || 0), helper: helper || null, minecraft: minecraft.get(k.name.slice(5)) || null };
+         return user && { ...view(user, seen.metadata?.at || 0), minecraft: minecraft.get(k.name.slice(5)) || null };
       })
    );
    const users = found.filter(Boolean).sort((a, b) => b.createdAt - a.createdAt);
@@ -592,9 +523,7 @@ async function adminDelete(request, env) {
    if (user) {
       await env.LIC.delete("user:" + user.name);
       await env.LIC.delete("seen:" + user.name);
-      await env.LIC.delete("helper:" + user.name);
       await env.LIC.delete("mc:" + user.name);
-      await env.LIC.delete("order:" + user.name);
    }
    return json({ ok: true });
 }
@@ -643,33 +572,6 @@ async function adminBroadcast(request, env) {
    else await env.LIC.delete("notice");
    heard = { at: 0, notice: null };
    return json({ ok: true, notice });
-}
-
-/** Puts the client into a member's game or takes it out, if Owner control runs there. */
-async function adminOrder(request, env) {
-   if (!(await guard(request, env))) return json({ error: "no" }, 401);
-   const body = await readJson(request);
-   const user = await loadUser(env, body.username);
-   if (!user) return json({ error: "no such member" }, 404);
-   if (!ORDERS.includes(body.what)) return json({ error: "bad" }, 400);
-   if (stateOf(user) !== "approved") return json({ error: "this member is not let in" }, 400);
-   if (!(await env.LIC.get("helper:" + user.name, { cacheTtl: 30 }))) return json({ error: "Owner control is not running there" }, 409);
-   const code = body.what === "config" ? cleanCode(body.code) : "";
-   if (body.what === "config" && (!code || (await env.LIC.get("config:" + code)) === null)) return json({ error: "there is no such code" }, 404);
-   // The panel signs it with the owner's own key. The member's program looks at that signature and believes nobody else, this server included.
-   const id = Number(body.id);
-   if (!Number.isSafeInteger(id) || Math.abs(Date.now() - id) > MINUTE) return json({ error: "the clock of this computer is wrong" }, 400);
-   if (!(await signed(OWNER_KEY, body.signature, ["FlipperEngine order", id, user.name, body.what, code].join("|")))) return json({ error: "this is not the owner key" }, 400);
-   const order = { id, what: body.what, code, signature: body.signature };
-   await env.LIC.put("order:" + user.name, JSON.stringify(order), { expirationTtl: (2 * ORDER_LASTS) / 1000 });
-   return json({ ok: true, id: order.id, lasts: ORDER_LASTS });
-}
-
-/** How one member's computer stands right now, for the panel while it waits for an answer. */
-async function adminHelper(request, env) {
-   if (!(await guard(request, env))) return json({ error: "no" }, 401);
-   const name = cleanName((await readJson(request)).username);
-   return json({ helper: name ? await env.LIC.get("helper:" + name, { type: "json", cacheTtl: 30 }) : null, now: Date.now() });
 }
 
 async function adminUploadProgram(request, env) {
@@ -764,7 +666,7 @@ async function pbkdf2(password, salt) {
 }
 
 // Signed notes. "session" remembers a computer, "pass" opens one download within ten minutes, "game" lets a running
-// game ask how its account stands, "helper" brings orders to a computer whose member agreed. None of them works in the place of another.
+// game ask how its account stands. None of them works in the place of another.
 async function makeToken(env, claim) {
    const payload = bytesToB64url(enc.encode(JSON.stringify(claim)));
    const sig = bytesToB64url(new Uint8Array(await hmac(env.TOKEN_KEY, payload)));

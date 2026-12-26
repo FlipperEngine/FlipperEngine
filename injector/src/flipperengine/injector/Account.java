@@ -234,11 +234,6 @@ final class Account {
       return HTTP.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)).body();
    }
 
-   /** Tells the server that this person said yes to Owner control. @return its answer, or "" when it did not take it */
-   static String agree(Status status, String report) throws Exception {
-      return tell("/api/helper/start", "{\"agreed\":true,\"token\":" + quote(status.token()) + ",\"device\":" + quote(deviceId()) + ",\"report\":" + report + "}", 20);
-   }
-
    /** Sends something to the server and gives back what it answered, whatever that is. */
    static String tell(String path, String json, int seconds) throws Exception {
       return HTTP.send(

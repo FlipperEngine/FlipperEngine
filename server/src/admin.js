@@ -45,15 +45,6 @@ export const ADMIN_PAGE = `<!doctype html>
   .time select { font:inherit; font-size:14px; color:var(--ink); background:#0c0c0f; border:0; border-left:1px solid var(--line); border-radius:0 10px 10px 0; padding:0 8px; outline:none; cursor:pointer; }
   .time.forever input { display:none; }
   .time.forever select { border-left:0; border-radius:10px; padding:9px 8px; }
-  .remote { flex-basis:100%; display:flex; align-items:center; gap:8px; flex-wrap:wrap; border-top:1px solid var(--line); margin-top:1px; padding-top:13px; }
-  .remote p { margin:0; font-size:14px; min-width:150px; }
-  .remote p small { display:block; font-size:12px; color:var(--quiet); }
-  .remote p small.bad { color:var(--bad); }
-  .remote .with { display:flex; border:1px solid var(--line); border-radius:10px; background:#0c0c0f; }
-  .remote .with:focus-within { border-color:#55565e; }
-  .remote .with input { width:132px; border:0; background:none; padding:9px 12px; text-transform:uppercase; letter-spacing:.06em; }
-  .remote .with input::placeholder { text-transform:none; letter-spacing:0; color:var(--quiet); }
-  .remote .with button { border-radius:0 9px 9px 0; border:0; border-left:1px solid var(--line); }
   .say { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:15px 17px; }
   .say form { display:flex; gap:8px; }
   .say .live { display:flex; align-items:center; gap:10px; margin-top:13px; padding-top:13px; border-top:1px solid var(--line); }
@@ -61,9 +52,9 @@ export const ADMIN_PAGE = `<!doctype html>
   .say .live p { margin:0; flex:1; min-width:0; overflow-wrap:anywhere; }
   .say .live small { display:block; color:var(--quiet); font-size:12px; }
   :focus-visible { outline:2px solid #8f9099; outline-offset:2px; }
-  .time :focus-visible, input:focus-visible, .with input:focus-visible { outline:none; }
+  .time :focus-visible, input:focus-visible { outline:none; }
   button:disabled { opacity:.45; cursor:default; }
-  @media (max-width:560px) { .act { width:100%; } .remote .sp { display:none; } .remote p { width:100%; } .say form { flex-wrap:wrap; } header { flex-wrap:wrap; } }
+  @media (max-width:560px) { .act { width:100%; } .say form { flex-wrap:wrap; } header { flex-wrap:wrap; } }
   .empty { color:var(--quiet); font-size:14px; padding:18px 2px; }
   .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%) translateY(20px); opacity:0;
     background:#17171b; border:1px solid var(--line); border-radius:10px; padding:11px 18px; transition:opacity .2s, transform .2s cubic-bezier(.23,1,.32,1); pointer-events:none; }
@@ -82,10 +73,8 @@ export const ADMIN_PAGE = `<!doctype html>
     <svg class="eye" viewBox="0 0 64 64" style="color:#f4f4f5"><use href="#eyeicon"/></svg>
     <h1>FlipperEngine<small>Members &amp; subscriptions</small></h1>
     <span class="sp"></span>
-    <button class="ghost" id="ownerkey">Owner key</button>
     <button class="ghost" id="refresh">Refresh</button>
     <button class="ghost" id="lock">Lock</button>
-    <input type="file" id="keyfile" accept=".pem" hidden>
   </header>
 
   <div class="bar"><h2>Broadcast</h2></div>
@@ -123,28 +112,10 @@ async function api(path, body){
 }
 async function signOut(){ KEY = false; clearInterval(timer); await fetch("/api/admin/logout", { method:"POST" }).catch(()=>{}); location.reload(); }
 
-// The owner key signs what you ask of a member's computer. It stays in this browser, which can use it but not give it out again.
-function store(mode, work){ return new Promise((ok, no)=>{ const o = indexedDB.open("flipperengine", 1); o.onupgradeneeded = ()=>o.result.createObjectStore("keys"); o.onerror = ()=>no(o.error);
-  o.onsuccess = ()=>{ const r = work(o.result.transaction("keys", mode).objectStore("keys")); r.onsuccess = ()=>ok(r.result); r.onerror = ()=>no(r.error); }; }); }
-const ownerKey = ()=>store("readonly", (s)=>s.get("owner")).catch(()=>null);
-async function showKey(){ $("#ownerkey").textContent = (await ownerKey()) ? "Owner key is set" : "Set owner key"; }
-async function takeKey(file){
-  try {
-    const raw = Uint8Array.from(atob((await file.text()).replace(/-----[^-]+-----|\\s/g, "")), (c)=>c.charCodeAt(0));
-    const key = await crypto.subtle.importKey("pkcs8", raw, { name:"Ed25519" }, false, ["sign"]);
-    await store("readwrite", (s)=>s.put(key, "owner")); toast("The owner key is set in this browser");
-  } catch(e){ toast("That is not the owner key file"); }
-  showKey();
-}
-let ahead = 0;
-async function sign(key, id, name, what, code){ return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign({ name:"Ed25519" }, key, new TextEncoder().encode(["FlipperEngine order", id, name, what, code].join("|")))))); }
-
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const UNITS = { minutes:1, hours:60, days:1440 };
 /** What you typed for each person, so that a refresh does not take it away. */
-const typed = {}, codes = {}, helpers = {};
-/** What you asked a computer to do and how far that is: { id, until, text, bad }. */
-const asked = {};
+const typed = {};
 /** Whom you just removed. The store may still show them for a minute. */
 const gone = {};
 let shown = "";
@@ -162,19 +133,6 @@ function timeBox(u){
     + ["minutes","hours","days","forever"].map((x)=>'<option value="'+x+'"'+(x===t.unit?" selected":"")+'>'+(x==="forever"?"no end":x)+'</option>').join("")+'</select></div>';
 }
 function btn(act, text, cls){ return '<button'+(cls?' class="'+cls+'"':"")+' data-act="'+act+'">'+text+'</button>'; }
-
-/** Owner control: only there while the member has it open and agreed to it. */
-function remote(u){
-  const h = helpers[u.name] = u.helper, a = asked[u.name]; if(!h || u.state!=="approved") return "";
-  const open = h.game==="open", inside = h.game==="in", busy = a && a.until;
-  const state = inside ? "Flipper is in the game" : open ? "Minecraft "+esc(h.version)+" is open" : h.game==="other" ? "Minecraft "+esc(h.version)+" is open. Flipper does not fit" : "Minecraft is closed";
-  const line = a ? a.text : inside||open ? "Agreed to owner control" : "Agreed to owner control. You can start Flipper once the game is open";
-  const way = h.asks===false ? "It starts right away there" : "The player is asked before every start";
-  const off = busy ? " disabled" : "";
-  return '<div class="remote"><p>'+state+'<small'+(a&&a.bad?' class="bad"':"")+' role="status">'+esc(line)+(a?"":". "+way)+'</small></p><span class="sp"></span>'
-    + (open ? '<button data-act="inject"'+off+'>Inject</button>' : "") + (inside ? '<button class="danger" data-act="takeout"'+off+'>Remove inject</button>' : "")
-    + (open||inside ? '<div class="with"><input maxlength="6" placeholder="Config code" aria-label="Config code" autocomplete="off" spellcheck="false" value="'+esc(codes[u.name]||"")+'"><button class="ghost" data-act="config"'+off+'>Inject with it</button></div>' : "")+'</div>';
-}
 
 /** The player as he stands in the game, seen from the front. */
 function skinOf(m){ return '<canvas class="skin" width="16" height="32" role="img" aria-label="'+(m?"Skin of "+esc(m.name):"No skin yet")+'" data-skin="'+esc(m&&m.skin||"")+'"'+(m&&m.slim?' data-slim="1"':"")+'></canvas>'; }
@@ -207,20 +165,19 @@ function row(u, now){
     : wait ? timeBox(u)+btn("allow","Allow in")+btn("del","Refuse","danger")
     : timeBox(u)+btn("allow",live?"Set time":"Let in",live?"ghost":"")+(live?btn("block","Block","danger"):"")+btn("reset","Reset computer","ghost")+btn("remove","Delete","danger");
   return '<div class="card'+(wait?" wait":"")+'" data-name="'+esc(u.name)+'">'+(wait?"":skinOf(u.minecraft))+'<div class="who"><div class="name"><span class="dot '+(wait?"wait":live?"ok":"bad")+'"></span>'+esc(u.name)+'</div>'+(u.minecraft?'<div class="plays">Plays as '+esc(u.minecraft.name)+'</div>':wait?"":'<div class="plays none">Name and skin show up after the next inject</div>')
-    + '<div class="meta">'+label+', '+computers+(wait?"":", last played "+when(u.seen))+'</div></div><span class="sp"></span><div class="act">'+act+'</div>'+remote(u)+'</div>';
+    + '<div class="meta">'+label+', '+computers+(wait?"":", last played "+when(u.seen))+'</div></div><span class="sp"></span><div class="act">'+act+'</div>'+'</div>';
 }
 
 async function load(force){
   let data;
   try { data = await api("/api/admin/users"); } catch(e){ if(KEY) toast("The server did not answer"); return; }
   if(data.error || !data.users){ toast("The server did not answer"); return; }
-  ahead = data.now - Date.now();
   data.users = data.users.filter((u)=>!(gone[u.name] >= u.createdAt && Date.now()-gone[u.name] < 120000));
   const waiting = data.users.filter((u)=>u.state==="pending"), members = data.users.filter((u)=>u.state!=="pending");
   const next = [waiting.map((u)=>row(u,data.now)).join("") || '<div class="empty">No new requests. When somebody makes an account in the program, it shows up here.</div>',
     members.map((u)=>row(u,data.now)).join("") || '<div class="empty">No members yet.</div>'];
   // While you are in the middle of typing a time, the list waits.
-  if(force || !document.activeElement?.closest?.(".time, .with")) {
+  if(force || !document.activeElement?.closest?.(".time")) {
     if(shown !== next.join()){ $("#waiting").innerHTML = next[0]; $("#members").innerHTML = next[1]; shown = next.join(); drawSkins(); }
   }
   $("#c-wait").textContent = waiting.length;
@@ -231,7 +188,6 @@ async function load(force){
 function notice(n){ $("#live").hidden = !n; if(n){ $("#livetext").textContent = n.text; $("#livewhen").textContent = "Showing since "+when(n.id); } }
 
 document.addEventListener("input", (e)=>{
-  const one = e.target.closest(".with"); if(one) codes[one.closest(".card").dataset.name] = e.target.value;
   const box = e.target.closest(".time"); if(!box) return;
   const t = { n:box.querySelector("input").value, unit:box.querySelector("select").value };
   typed[box.closest(".card").dataset.name] = t; box.classList.toggle("forever", t.unit==="forever");
@@ -239,7 +195,7 @@ document.addEventListener("input", (e)=>{
 document.addEventListener("click", async (e)=>{
   const b = e.target.closest("[data-act]"); if(!b) return;
   const card = b.closest(".card"), name = card.dataset.name;
-  const go = { allow, block, reset, del, remove, inject:(n)=>order(n,"inject"), takeout:(n)=>order(n,"remove"), config:withCode }[b.dataset.act];
+  const go = { allow, block, reset, del, remove }[b.dataset.act];
   b.disabled = true;
   try { await go(name, card); } catch(err){ if(KEY) toast("That did not work. Try again"); } finally { b.disabled = false; }
 });
@@ -254,33 +210,6 @@ async function block(name){ if(await send("/api/admin/block",{username:name})){ 
 async function reset(name){ if(await send("/api/admin/reset-device",{username:name})){ toast(name+" has to sign in again, from any computer"); await load(true); } }
 async function del(name){ if(await send("/api/admin/delete",{username:name})){ gone[name] = Date.now(); toast("Removed "+name); await load(true); } }
 async function remove(name){ if(confirm("Delete "+name+" from the list? The account and its time are gone for good, and an open game closes the client within a minute.")) await del(name); }
-async function withCode(name, card){
-  const code = card.querySelector(".with input").value.trim();
-  if(!/^[2-9a-z]{6}$/i.test(code)){ toast("A config code has six letters and numbers"); return; }
-  await order(name, "config", code);
-}
-async function order(name, what, code){
-  const asks = helpers[name]?.asks !== false;
-  const key = await ownerKey(); if(!key){ toast("Choose your owner key file first"); $("#keyfile").click(); return; }
-  const id = Date.now() + ahead; code = (code || "").toUpperCase();
-  const r = await api("/api/admin/order", { username:name, what, code, id, signature: await sign(key, id, name, what, code) });
-  if(r.error){ asked[name] = { text:"That did not work: "+r.error, bad:true }; await load(true); return; }
-  asked[name] = { id:r.id, until:Date.now()+r.lasts+60000, text: what==="remove" || !asks ? "Sent. It can take half a minute" : "Sent. It can take half a minute, then the player has 10 seconds to cancel" };
-  await load(true); follow(name);
-}
-/** Looks every few seconds what became of an order. */
-async function follow(name){
-  const a = asked[name];
-  while(KEY && asked[name]===a && a.until){
-    await new Promise((r)=>setTimeout(r, 5000));
-    let h; try { h = (await api("/api/admin/helper", { username:name })).helper; } catch(e){ continue; }
-    if(!h){ a.until = 0; a.text = "Owner control was closed there"; a.bad = true; }
-    else if(h.done && h.done.id===a.id){ a.until = 0; a.text = h.done.text; a.bad = !h.done.ok; }
-    else if(Date.now() > a.until){ a.until = 0; a.text = "No answer from this computer. Nothing will happen later either"; a.bad = true; }
-  }
-  if(KEY) await load(true);
-}
-document.addEventListener("keydown", (e)=>{ if(e.key==="Enter" && e.target.closest(".with")) e.target.closest(".with").querySelector("button").click(); });
 $("#sayform").addEventListener("submit", async (e)=>{
   e.preventDefault(); const text = $("#say").value.trim(); if(!text) return;
   const b = e.submitter; if(b) b.disabled = true;
@@ -291,14 +220,12 @@ $("#livestop").addEventListener("click", async ()=>{ if(await send("/api/admin/b
 
 $("#refresh").addEventListener("click", ()=>load(true));
 $("#lock").addEventListener("click", signOut);
-$("#ownerkey").addEventListener("click", ()=>$("#keyfile").click());
-$("#keyfile").addEventListener("change", (e)=>{ if(e.target.files[0]) takeKey(e.target.files[0]); e.target.value = ""; });
 $("#linkform").addEventListener("submit", async (e)=>{
   e.preventDefault(); const system = e.submitter?.value; if(!system) return;
   const r = await api("/api/admin/link", { system }).catch(()=>null); if(!r?.link){ toast("That did not work. Try again"); return; }
   try { await navigator.clipboard.writeText(r.link); toast("Copied. It works for one day"); } catch(err){ $("#linkhint").textContent = r.link; }
 });
-function start(){ showKey(); load(true); clearInterval(timer); timer=setInterval(()=>{ if(!document.hidden) load(); }, 60000); }
+function start(){ load(true); clearInterval(timer); timer=setInterval(()=>{ if(!document.hidden) load(); }, 60000); }
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && KEY) load(); });
 start();
 </script>
@@ -351,15 +278,6 @@ export const GATE_PAGE = `<!doctype html>
   .time select { font:inherit; font-size:14px; color:var(--ink); background:#0c0c0f; border:0; border-left:1px solid var(--line); border-radius:0 10px 10px 0; padding:0 8px; outline:none; cursor:pointer; }
   .time.forever input { display:none; }
   .time.forever select { border-left:0; border-radius:10px; padding:9px 8px; }
-  .remote { flex-basis:100%; display:flex; align-items:center; gap:8px; flex-wrap:wrap; border-top:1px solid var(--line); margin-top:1px; padding-top:13px; }
-  .remote p { margin:0; font-size:14px; min-width:150px; }
-  .remote p small { display:block; font-size:12px; color:var(--quiet); }
-  .remote p small.bad { color:var(--bad); }
-  .remote .with { display:flex; border:1px solid var(--line); border-radius:10px; background:#0c0c0f; }
-  .remote .with:focus-within { border-color:#55565e; }
-  .remote .with input { width:132px; border:0; background:none; padding:9px 12px; text-transform:uppercase; letter-spacing:.06em; }
-  .remote .with input::placeholder { text-transform:none; letter-spacing:0; color:var(--quiet); }
-  .remote .with button { border-radius:0 9px 9px 0; border:0; border-left:1px solid var(--line); }
   .say { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:15px 17px; }
   .say form { display:flex; gap:8px; }
   .say .live { display:flex; align-items:center; gap:10px; margin-top:13px; padding-top:13px; border-top:1px solid var(--line); }
@@ -367,9 +285,9 @@ export const GATE_PAGE = `<!doctype html>
   .say .live p { margin:0; flex:1; min-width:0; overflow-wrap:anywhere; }
   .say .live small { display:block; color:var(--quiet); font-size:12px; }
   :focus-visible { outline:2px solid #8f9099; outline-offset:2px; }
-  .time :focus-visible, input:focus-visible, .with input:focus-visible { outline:none; }
+  .time :focus-visible, input:focus-visible { outline:none; }
   button:disabled { opacity:.45; cursor:default; }
-  @media (max-width:560px) { .act { width:100%; } .remote .sp { display:none; } .remote p { width:100%; } .say form { flex-wrap:wrap; } header { flex-wrap:wrap; } }
+  @media (max-width:560px) { .act { width:100%; } .say form { flex-wrap:wrap; } header { flex-wrap:wrap; } }
   .empty { color:var(--quiet); font-size:14px; padding:18px 2px; }
   .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%) translateY(20px); opacity:0;
     background:#17171b; border:1px solid var(--line); border-radius:10px; padding:11px 18px; transition:opacity .2s, transform .2s cubic-bezier(.23,1,.32,1); pointer-events:none; }

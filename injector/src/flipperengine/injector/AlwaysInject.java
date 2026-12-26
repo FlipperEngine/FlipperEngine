@@ -62,8 +62,8 @@ public final class AlwaysInject extends JPanel {
       super(null);
       this.setPreferredSize(new Dimension(W, H));
       this.setBackground(Color.BLACK);
-      OwnerControl.Button hide = new OwnerControl.Button("Minimize", false, () -> frame.setState(JFrame.ICONIFIED));
-      OwnerControl.Button stop = new OwnerControl.Button("Stop", true, () -> System.exit(0));
+      PushButton hide = new PushButton("Minimize", false, () -> frame.setState(JFrame.ICONIFIED));
+      PushButton stop = new PushButton("Stop", true, () -> System.exit(0));
       hide.setBounds(28, H - 70, 196, 44);
       stop.setBounds(W - 28 - 196, H - 70, 196, 44);
       this.add(hide);
@@ -287,7 +287,7 @@ public final class AlwaysInject extends JPanel {
 
    @Override
    protected void paintComponent(Graphics graphics) {
-      Graphics2D g = OwnerControl.smooth(graphics);
+      Graphics2D g = PushButton.smooth(graphics);
       g.setColor(Color.BLACK);
       g.fillRect(0, 0, W, H);
       g.setColor(new Color(255, 255, 255, 40));

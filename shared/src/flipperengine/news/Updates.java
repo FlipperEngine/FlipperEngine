@@ -9,7 +9,7 @@ public record Updates(String version, List<String> added, List<String> changed) 
          "VFX 1.0.11",
          List.of(
             "SpearMace, a new section: Auto Stun Slam breaks the shield and smashes with the mace, Pearl Catch throws your pearl up with a wind charge, and Lunge Swap does the spear lunge and goes back (1.21.11)",
-            "Always inject: open it once, and every Minecraft you start gets Flipper with the settings behind your code. It and Owner control open from the left of this window",
+            "Always inject: open it once, and every Minecraft you start gets Flipper with the settings behind your code. It opens from the left of this window",
             "New in VFX: Wings, Cone Hat, Aurora and Sky Lanterns",
             "W tap has an Uppercut mode: it jumps so your hit lands on the way up",
             "Water Key and Lava Key: one press pours the bucket where you look, takes it back and returns to your slot",
@@ -74,7 +74,6 @@ public record Updates(String version, List<String> added, List<String> changed) 
       new Updates(
          "VFX 1.0.5",
          List.of(
-            "Owner control, a second program in the download: if you agree, the owner can start Flipper in your Minecraft, take it out, or start it with settings for you",
             "You choose whether the owner has to wait 10 seconds for you before every start or may start right away, and you can switch it off at any time"
          ),
          List.of()

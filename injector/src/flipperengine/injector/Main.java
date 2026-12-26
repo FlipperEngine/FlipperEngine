@@ -27,10 +27,9 @@ public final class Main {
          }
       } else {
          System.setProperty(Update.BASE, Path.of(Main.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString());
-         // "owner" opens the small program that lets the owner start the client for this player, and nothing else.
          String wanted = var0.length > 0 ? var0[0] : "";
          // "always" waits for the game and puts the client in by itself.
-         String page = wanted.equals("owner") ? "flipperengine.injector.OwnerControl" : wanted.equals("always") ? "flipperengine.injector.AlwaysInject" : "flipperengine.injector.Window";
+         String page = wanted.equals("always") ? "flipperengine.injector.AlwaysInject" : "flipperengine.injector.Window";
          SwingUtilities.invokeLater(() -> {
             try {
                if (!Update.openSaved(page)) {

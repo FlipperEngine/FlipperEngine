@@ -85,7 +85,7 @@ final class Device {
       }
 
       Files.createDirectories(file.getParent());
-      // The program and Owner control may start at the same moment; only one of them makes the keys.
+      // The program and Always inject may start at the same moment; only one of them makes the keys.
       try (FileChannel gate = FileChannel.open(file.resolveSibling("keys.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE); FileLock held = gate.lock()) {
          if (Files.isRegularFile(file)) {
             try {

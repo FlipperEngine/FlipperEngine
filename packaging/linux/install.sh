@@ -75,7 +75,7 @@ chmod 755 "$home"
 entry=~/.local/share/applications/flipperengine.desktop
 mkdir -p ~/.local/share/applications
 printf '[Desktop Entry]\nType=Application\nName=FlipperEngine\nExec="%s/start.sh"\nIcon=%s/runtime/eye.png\nTerminal=false\nCategories=Game;\nStartupWMClass=flipperengine-injector-Main\n' "$home" "$home" > "$entry"
-printf '[Desktop Entry]\nType=Application\nName=FlipperEngine Owner control\nExec="%s/start.sh" owner\nIcon=%s/runtime/eye.png\nTerminal=false\nCategories=Game;\n' "$home" "$home" > ~/.local/share/applications/flipperengine-owner-control.desktop
+rm -f ~/.local/share/applications/flipperengine-owner-control.desktop
 printf '[Desktop Entry]\nType=Application\nName=FlipperEngine Always inject\nExec="%s/start.sh" always\nIcon=%s/runtime/eye.png\nTerminal=false\nCategories=Game;\n' "$home" "$home" > ~/.local/share/applications/flipperengine-always-inject.desktop
 desk=$(xdg-user-dir DESKTOP 2>/dev/null || echo ~/Desktop)
 if [ -d "$desk" ]; then

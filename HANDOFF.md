@@ -35,7 +35,7 @@ Rules:
 **Current live version: VFX 1.0.5.**
 
 ### Architecture
-- `injector/` — Swing app. `Main.java` → `Window.java` (UI) → `Injection.java` (attach). Also `Account.java` (login), `OwnerControl.java` (helper program), `Update.java` (self-update).
+- `injector/` — Swing app. `Main.java` → `Window.java` (UI) → `Injection.java` (attach). Also `Account.java` (login), `AlwaysInject.java`, `Update.java` (self-update).
 - `agent/` — ASM bytecode patcher, hooks from `client/<ver>/resources/flipperv2/hooks.txt`.
 - `client/common/` — shared client code. `client/<version>/` — version-specific. Differences go through `flipperv2.rt.Mc`, `Draw`, `Boosts`.
 - `shared/` — code shared by injector + agent: `Updates.java`, `License.java`, `EyeMotion`.
@@ -71,7 +71,6 @@ Deploy: via Pages API (wrangler deploy was refused from cloud; code 8000013).
 - `/api/client` — delivers AES-GCM encrypted client jar.
 - `/api/config/save|load` — config codes (6 letters).
 - `/api/program` + `/download/program` — self-update system.
-- `/api/helper/start|beat|stop` — owner control helper registration.
 - `/api/admin/order|helper` — owner sends orders to helpers.
 - `/api/admin/approve|block|unblock|reset-device|delete|upload-client|upload-program|broadcast` — admin ops.
 
@@ -83,20 +82,9 @@ Server signs: `session`, `pass`, `game`, `helper`. Used to authenticate the diff
 Admin key for testing: `$S/admin-key.txt` (chmod 0600). **Never print it.**
 Cloudflare API token: network secret on the environment (injected by proxy).
 
-## 4. Owner control (VFX 1.0.5 feature, LIVE)
+## 4. (removed)
 
-Player-side program: `OwnerControl.java`, opened from the left of the main window (or `start.sh owner`), arg `owner`.
-
-**Behavior:**
-1. Shows consent page every start (never preselected "Start right away").
-2. On "Yes, I agree" → window **closes immediately** (no tray icon). Program runs in background.
-3. Reopen the same file → window comes forward with "Stop owner control" button.
-4. Escape key hides window (keeps running). Stop button exits completely.
-5. Single-instance lock: second launch brings existing instance forward via `comeForward()`.
-
-**Server side:** `helper:<name>` and `order:<name>` in KV. Orders: inject, remove, inject-with-code. Order void after 2 minutes.
-
-**Conditions (agreed):** Plain consent, never hidden, player can stop any time, only three orders, no file access or other execution, no autostart.
+Owner control was taken out of everything on the wish of the owner. Do not bring it back. `/api/helper/beat` only answers "ended", so copies from before stop.
 
 ## 5. Website (LIVE)
 
@@ -124,7 +112,6 @@ Release order: server → clients → packages → upload-program.
 | `quick.sh` | Rebuild injector classes only into jar |
 | `files5.mjs` | Upload packages to KV (20MB pieces) |
 | `live.py program` | Upload self-update jar via `/api/admin/upload-program` |
-| `helper.sh` | Launch owner control for testing |
 | `mkcode.py` | Create test config codes |
 | `top.py` / `x.py` / `adm.py` | Test utilities |
 
@@ -148,7 +135,7 @@ Admin key path: `$S/admin-key.txt`.
 
 - **Christmas theme:** Art rendered (`tools/christmas/scene.py`), Java code not started. Needs `MenuStyle.CHRISTMAS`, `Christmas` module, snow, garland, Santa hat on eye, `rooms/christmas` PictureRoom.
 - **Sound HUD relay:** Coded + tested in harness, not in a real client build. Files in `client/common/.../media/`.
-- **Never tested:** Windows package on real Windows. Full-screen owner control notice. Sound HUD relay in real game.
+- **Never tested:** Windows package on real Windows. Sound HUD relay in real game.
 
 ## 11. Git status
 
