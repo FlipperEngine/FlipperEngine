@@ -5,6 +5,7 @@ import dev.lvstrng.FrTlean.event.events.TickListener;
 import dev.lvstrng.FrTlean.module.Category;
 import dev.lvstrng.FrTlean.module.Module;
 import dev.lvstrng.FrTlean.module.setting.BooleanSetting;
+import dev.lvstrng.FrTlean.module.setting.ModeSetting;
 import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
@@ -60,6 +61,8 @@ public final class FpsBoost extends Module implements TickListener {
       .setDescription(EncryptedString.of("The big spinning totem is not shown when yours pops"));
    private final NumberSetting itemRange = new NumberSetting(EncryptedString.of("Dropped Items Range"), 4.0, 64.0, 64.0, 1.0)
       .setDescription(EncryptedString.of("Dropped items, experience orbs and arrows further away than this are not drawn. 64 leaves it to the game"));
+   private final ModeSetting<FpsBoost.Level> level = new ModeSetting<>(EncryptedString.of("Level"), FpsBoost.Level.Normal, FpsBoost.Level.class)
+      .setDescription(EncryptedString.of("Normal keeps the look, only repeated particles get fewer. Balanced drops small effects. Max FPS drops everything a fight does not need"));
    private final Map<Object, BooleanSetting> groups = new IdentityHashMap<>();
    private final Map<BooleanSetting, Integer> owed = new IdentityHashMap<>();
    private int newThisTick;
@@ -79,7 +82,7 @@ public final class FpsBoost extends Module implements TickListener {
       this.group(this.hits, class_2398.field_11205, class_2398.field_11208, class_2398.field_11209, class_2398.field_11227);
       this.addSettings(new Setting[]{
          this.kept, this.totem, this.food, this.explosions, this.potions, this.hits, this.blocks, this.limit, this.totemScreen, this.itemRange,
-         this.clouds, this.shadows, this.particles, this.blend, this.extras, this.far, this.draws, this.sight, this.ticks, this.unlimited, this.together, this.clean});
+         this.clouds, this.shadows, this.particles, this.blend, this.extras, this.far, this.draws, this.sight, this.ticks, this.unlimited, this.together, this.clean, this.level});
    }
 
    private static BooleanSetting option(String name, boolean value, String description) {
@@ -104,14 +107,15 @@ public final class FpsBoost extends Module implements TickListener {
    /** Lets an even share of a group through instead of rolling dice, so a small burst never vanishes by bad luck. */
    private boolean allow(BooleanSetting group) {
       if (group != null && group.getValue()) {
-         int sum = this.owed.getOrDefault(group, 100 - this.kept.getValueInt()) + this.kept.getValueInt();
+         int share = this.level.isMode(Level.Max_FPS) ? Math.min(5, this.kept.getValueInt()) : this.kept.getValueInt();
+         int sum = this.owed.getOrDefault(group, 100 - share) + share;
          this.owed.put(group, sum % 100);
          if (sum < 100) {
             return false;
          }
       }
 
-      return ++this.newThisTick <= this.limit.getValueInt();
+      return ++this.newThisTick <= (this.level.isMode(Level.Max_FPS) ? Math.min(25, this.limit.getValueInt()) : this.limit.getValueInt());
    }
 
    /** Asked before a particle is made, which is what costs the most. */
@@ -133,7 +137,7 @@ public final class FpsBoost extends Module implements TickListener {
          return true;
       }
 
-      double range = instance.itemRange.getValue();
+      double range = instance.level.isMode(Level.Max_FPS) ? Math.min(24.0, instance.itemRange.getValue()) : instance.itemRange.getValue();
       return range >= instance.itemRange.getMax() || entity.method_5649(x, y, z) <= range * range;
    }
 
@@ -150,21 +154,24 @@ public final class FpsBoost extends Module implements TickListener {
    /** Puts every switch into effect, also one that was flipped a moment ago. */
    private void apply() {
       class_315 options = this.mc.field_1690;
-      this.change(this.clouds, options.method_42528(), class_4063.field_18162);
-      this.change(this.shadows, options.method_42435(), false);
-      this.change(this.particles, options.method_42475(), class_4066.field_18198);
-      this.change(this.blend, options.method_41805(), 0);
-      this.change(this.far, options.method_42517(), 0.5);
-      this.change(this.unlimited, options.method_42433(), false);
-      this.change(this.unlimited, options.method_42524(), 260);
-      Mc.screenExtras(options).forEach((option, value) -> this.change(this.extras, option, value));
+      boolean less = !this.level.isMode(Level.Normal);
+      boolean least = this.level.isMode(Level.Max_FPS);
+      this.change(this.clouds.getValue() || least, options.method_42528(), class_4063.field_18162);
+      this.change(this.shadows.getValue() || less, options.method_42435(), false);
+      this.change(this.particles.getValue() || less, options.method_42475(), class_4066.field_18198);
+      this.change(this.blend.getValue() || less, options.method_41805(), 0);
+      this.change(this.far.getValue() || least, options.method_42517(), 0.5);
+      Mc.plainWorld(options).forEach((option, value) -> this.change(least, option, value));
+      this.change(this.unlimited.getValue(), options.method_42433(), false);
+      this.change(this.unlimited.getValue(), options.method_42524(), 260);
+      Mc.screenExtras(options).forEach((option, value) -> this.change(this.extras.getValue() || less, option, value));
       Boost.use(this.draws.getValue(), this.sight.getValue(), this.ticks.getValue(), this.together.getValue(), this.clean.getValue());
    }
 
    @SuppressWarnings("unchecked")
-   private void change(BooleanSetting wanted, class_7172<?> option, Object value) {
+   private void change(boolean wanted, class_7172<?> option, Object value) {
       class_7172<Object> target = (class_7172<Object>)option;
-      if (wanted.getValue()) {
+      if (wanted) {
          if (!this.before.containsKey(target) && !target.method_41753().equals(value)) {
             this.before.put(target, target.method_41753());
             target.method_41748(value);
@@ -203,5 +210,11 @@ public final class FpsBoost extends Module implements TickListener {
       if (instance != null) {
          instance.restore();
       }
+   }
+
+   public static enum Level {
+      Normal,
+      Balanced,
+      Max_FPS;
    }
 }

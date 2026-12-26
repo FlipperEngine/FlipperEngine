@@ -10,7 +10,6 @@ import dev.lvstrng.FrTlean.module.Category;
 import dev.lvstrng.FrTlean.module.Module;
 import dev.lvstrng.FrTlean.module.modules.cosmetics.Cosmetic;
 import dev.lvstrng.FrTlean.module.modules.sword.SwordBot;
-import dev.lvstrng.FrTlean.module.modules.vfx.SwordInspect;
 import dev.lvstrng.FrTlean.module.modules.vfx.Cape;
 import dev.lvstrng.FrTlean.module.modules.vfx.Effect;
 import dev.lvstrng.FrTlean.module.modules.vfx.Fullbright;
@@ -60,7 +59,6 @@ public final class Stage {
    private static final String[] CAVE = {"SDSSS", "SSSGS", "RSSSD", "SSRSS", "SSSSS"};
    private static final class_2960 SWORD = class_2960.method_60655("minecraft", "textures/item/diamond_sword.png");
    private static final class_2960 RIVAL = class_2960.method_60655("minecraft", "textures/entity/player/wide/steve.png");
-   private Flourish flourish;
    private final Sheet sheet = new Sheet();
    private final Lights lights = new Lights();
    private final CapeSwing swing = new CapeSwing();
@@ -87,7 +85,7 @@ public final class Stage {
 
    /** Whether this one can be shown here. */
    public static boolean fits(Module module) {
-      return module.getCategory() == Category.VFX || doll(module) || module instanceof SwordInspect || module instanceof SwordBot;
+      return module.getCategory() == Category.VFX || doll(module) || module instanceof SwordBot;
    }
 
    private static class_2960[] block(String top, String side, String bottom) {
@@ -148,11 +146,6 @@ public final class Stage {
       if (!held) {
          this.turned += this.spin * delta;
          this.spin *= Math.exp(-3.5 * delta);
-      }
-
-      if (wanted instanceof SwordInspect inspect) {
-         this.inspect(context, inspect, x, y, width, height, delta, alpha);
-         return;
       }
 
       if (wanted instanceof SwordBot bot) {
@@ -356,61 +349,6 @@ public final class Stage {
       } else if ((kind == Light.Kind.HIT_MARKER || kind == Light.Kind.CROSSHAIR) && alpha > 0.6F) {
          CrosshairHud.stage(context, light, x + width / 2.0F, y + height / 2.0F, 2.0F, this.round < 0.3 ? 1000.0 : this.round - 0.3, this.rounds % 2 == 1);
       }
-   }
-
-   /** The sword as it is seen from your own eyes, playing the move that is chosen. */
-   private void inspect(class_332 context, SwordInspect module, float x, float y, float width, float height, double delta, float alpha) {
-      SwordInspect.Move wanted = module.move.getMode();
-      Flourish[] all = Flourish.values();
-      Flourish move = wanted == SwordInspect.Move.Random ? all[this.rounds % all.length] : Flourish.of(wanted);
-      if (move != this.flourish) {
-         this.flourish = move;
-         this.round = 0.0;
-      }
-
-      this.round += delta * module.speed.getValue();
-      if (this.round > move.length() + 0.6) {
-         this.round = 0.0;
-         this.rounds++;
-      }
-
-      float zoom = height * 0.92F;
-      this.sheet.begin(x + width * 0.5F, y + height * 0.5F, zoom, new float[6]);
-      Matrix4f base = new Matrix4f()
-         .translate(0.0F, 0.0F, -1.0F)
-         .rotateY((float)Math.toRadians(this.turned))
-         .translate(0.34F, -0.36F, 0.24F)
-         .mul(move.at(Math.min(this.round, move.length()), 1.0, module.reach.getValue(), false))
-         // Where the game itself puts a sword into the right hand
-         .translate(1.13F / 16.0F, 3.2F / 16.0F, 1.13F / 16.0F)
-         .rotateY((float)Math.toRadians(-90.0))
-         .rotateZ((float)Math.toRadians(25.0))
-         .scale(0.68F);
-      this.slab(base, SWORD);
-      this.sheet.draw(context, Draw.pose(context).method_23760().method_23761(), alpha);
-      String name = move.name().charAt(0) + move.name().substring(1).toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
-      ClickGui.text(context, UiFont.HOST_BOLD, name, x + 14.0F, y + height - 17.0F, 16.0F, new Color(255, 255, 255, Math.round(170.0F * alpha)));
-   }
-
-   /** A flat thing with a thickness, as the game makes one from a picture: many of it behind each other, the inner ones darker. */
-   private void slab(Matrix4f matrix, class_2960 texture) {
-      boolean front = matrix.transformPosition(new Vector3f(0.0F, 0.0F, 0.03F)).lengthSquared() < matrix.transformPosition(new Vector3f(0.0F, 0.0F, -0.03F)).lengthSquared();
-
-      for (int i = 0; i <= 10; i++) {
-         float z = (i / 10.0F - 0.5F) / 16.0F * (front ? 1.0F : -1.0F);
-         int grey = i == 10 ? 255 : i == 0 ? 200 : 128;
-         this.sheet.at(i + 1);
-         net.minecraft.class_4588 pen = this.sheet.pen(texture, false);
-
-         for (int k = 0; k < 4; k++) {
-            float u = k == 0 || k == 3 ? 0.0F : 1.0F;
-            float v = k < 2 ? 1.0F : 0.0F;
-            Vector3f p = matrix.transformPosition(new Vector3f(u - 0.5F, 0.5F - v, z));
-            pen.method_22912(p.x, p.y, p.z).method_39415(0xFF000000 | grey << 16 | grey << 8 | grey).method_22913(u, v);
-         }
-      }
-
-      this.sheet.around(null);
    }
 
    // The fight on the stage of the sword bot

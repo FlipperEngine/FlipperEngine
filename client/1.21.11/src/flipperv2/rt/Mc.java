@@ -223,6 +223,11 @@ public final class Mc {
 
    private static Supplier<class_8685> ownSkin;
 
+   /** The plain look of leaves, water and weather. */
+   public static Map<class_7172<?>, Object> plainWorld(class_315 options) {
+      return Map.of(options.method_75333(), 3, options.method_75334(), false, options.method_75337(), false);
+   }
+
    /** How far the game is between two of its ticks. */
    public static float part() {
       return net.minecraft.class_310.method_1551().method_61966().method_60637(true);

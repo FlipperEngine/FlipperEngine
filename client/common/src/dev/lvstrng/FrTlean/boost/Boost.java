@@ -39,6 +39,7 @@ public final class Boost {
    private static boolean wire;
    private static boolean memory;
    private static boolean flipping;
+   private static boolean glowing;
    private static long polled;
 
    private Boost() {
@@ -89,6 +90,16 @@ public final class Boost {
       return sight && Sight.hides(block);
    }
 
+   /** Something in this frame has a glowing outline. */
+   public static void glow() {
+      glowing = true;
+   }
+
+   /** The picture of all glowing outlines is laid over the whole screen in every frame, also when nothing glows and it is empty. */
+   public static boolean noGlow() {
+      return items && !glowing;
+   }
+
    /** The game is about to show a finished frame. */
    public static void flip() {
       flipping = true;
@@ -126,6 +137,7 @@ public final class Boost {
 
    public static void worldStart() {
       world = true;
+      glowing = false;
       if (items) {
          ItemQuads.frame();
       }

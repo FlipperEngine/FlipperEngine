@@ -10,12 +10,10 @@ import dev.lvstrng.FrTlean.event.events.PacketSendListener;
 import dev.lvstrng.FrTlean.module.modules.client.ClickGUI;
 import dev.lvstrng.FrTlean.module.modules.client.ConfigShare;
 import dev.lvstrng.FrTlean.module.modules.client.Friends;
-import dev.lvstrng.FrTlean.module.modules.client.Gui3D;
 import dev.lvstrng.FrTlean.module.modules.client.MenuPreview;
 import dev.lvstrng.FrTlean.module.modules.client.PlayerShare;
 import dev.lvstrng.FrTlean.module.modules.client.SelfDestruct;
 import dev.lvstrng.FrTlean.module.modules.client.Theme;
-import dev.lvstrng.FrTlean.module.modules.vfx.SwordInspect;
 import dev.lvstrng.FrTlean.module.modules.combat.AimAssist;
 import dev.lvstrng.FrTlean.module.modules.combat.AnchorMacro;
 import dev.lvstrng.FrTlean.module.modules.combat.AutoCrystal;
@@ -125,8 +123,6 @@ public final class ModuleManager implements ButtonListener {
       this.add(new SoundHud());
       this.add(new DoubleAnchor());
       this.add(new Theme());
-      this.add(new Gui3D());
-      this.add(new SwordInspect());
    }
 
    public List<Module> getEnabledModules() {

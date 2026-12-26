@@ -6,7 +6,6 @@ import dev.lvstrng.FrTlean.module.Category;
 import dev.lvstrng.FrTlean.module.Module;
 import dev.lvstrng.FrTlean.module.modules.client.AnimationPreview;
 import dev.lvstrng.FrTlean.module.modules.client.ClickGUI;
-import dev.lvstrng.FrTlean.module.modules.client.Gui3D;
 import dev.lvstrng.FrTlean.module.modules.client.MenuPreview;
 import dev.lvstrng.FrTlean.module.modules.client.Theme;
 import dev.lvstrng.FrTlean.module.modules.misc.PanicKey;
@@ -192,9 +191,7 @@ public final class ClickGui extends BaseScreen {
    private Runnable pulling;
    /** Which way the sections were changed, for the cards to come in from that side. */
    private int cameFrom = 1;
-   private double yaw;
    private double wander;
-   private double pitch;
    private final Map<Module, Long> pressedAt = new HashMap<>();
    private long lastFrame;
    private float delta = 0.016F;
@@ -567,7 +564,7 @@ public final class ClickGui extends BaseScreen {
       this.height = windowHeight / this.k;
       this.left = Math.round((this.width - WIDTH) / 2.0F);
       this.top = Math.round((this.height - HEIGHT) / 2.0F);
-      this.lean(windowWidth, windowHeight);
+      this.lean();
       Warp.on = false;
       this.toDesign(mouseX, mouseY);
       this.scroll += (this.scrollTarget - this.scroll) * (1.0 - Math.exp(-20.0F * this.delta));
@@ -602,24 +599,9 @@ public final class ClickGui extends BaseScreen {
       Draw.end(context);
    }
 
-   /** Places the sheet the menu is drawn on: how it comes in, and with 3D GUI on how it leans. */
-   private void lean(float windowWidth, float windowHeight) {
+   /** Places the sheet the menu is drawn on: how it comes in when it opens. */
+   private void lean() {
       float in = since(this.openedAt, 460.0);
-      double yaw = 0.0;
-      double pitch = 0.0;
-      if (Gui3D.active()) {
-         double across = Math.max(-1.0, Math.min(1.0, HudBox.mouseX() / windowWidth * 2.0 - 1.0));
-         double down = Math.max(-1.0, Math.min(1.0, HudBox.mouseY() / windowHeight * 2.0 - 1.0));
-         double tilt = Gui3D.tilt.getValue();
-         double t = System.nanoTime() / 1.0E9;
-         boolean sways = Gui3D.drift.getValue() && !still();
-         yaw = Gui3D.angle.getValue() - across * tilt + (sways ? Math.sin(t * 0.7) * 1.3 : 0.0);
-         pitch = down * tilt * 0.62 + (sways ? Math.cos(t * 0.53) * 0.9 : 0.0);
-      }
-
-      double follow = still() ? 1.0 : 1.0 - Math.exp(-(14.0 - Gui3D.smooth.getValue() * 1.15) * this.delta);
-      this.yaw += (yaw - this.yaw) * follow;
-      this.pitch += (pitch - this.pitch) * follow;
       double wide = 1.0;
       double tall = 1.0;
       double flip = 0.0;
@@ -637,7 +619,7 @@ public final class ClickGui extends BaseScreen {
          }
       }
 
-      Warp.set((this.left + MIDDLE) * this.k, (this.top + HEIGHT / 2.0F) * this.k, 1750.0 * this.k, this.yaw, this.pitch + flip, wide, tall);
+      Warp.set((this.left + MIDDLE) * this.k, (this.top + HEIGHT / 2.0F) * this.k, 1750.0 * this.k, 0.0, flip, wide, tall);
    }
 
    private void page(class_332 context, float alpha) {
@@ -1185,7 +1167,6 @@ public final class ClickGui extends BaseScreen {
       // It rises under the mouse, sinks when it is pressed, and jumps when it goes on.
       float pressed = 1.0F - since(this.pressedAt.getOrDefault(module, 0L), 340.0);
       y += pressed * 4.0F * (float)Math.cos(pressed * 5.0F) - near * 2.0F;
-      Warp.lift(Gui3D.active() ? (near * Gui3D.depth.getValue() + on * Gui3D.depth.getValue() * 0.22) * this.k : 0.0);
       if (themed && Theme.cardGlow.getValue() && on > 0.0F) {
          float breath = still() ? 1.0F : 0.86F + 0.14F * (float)Math.sin(System.nanoTime() / 7.0E8 + x);
          GLOW.draw(context, x - w * 0.16F, y - CARD * 0.75F, w * 1.32F, CARD * 2.5F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(style.accent, 0.46F * on * breath * alpha).getRGB());
@@ -1227,8 +1208,6 @@ public final class ClickGui extends BaseScreen {
       if (module.getDescription() != null && ClickGUI.showDescription.getValue()) {
          text(context, style.text, fit(style.text, module.getDescription(), 16.0F, end - x - 18.0F), x + 18.0F, y + 51.0F, 16.0F, fade(quiet, alpha));
       }
-
-      Warp.lift(0.0);
    }
 
    // Settings
