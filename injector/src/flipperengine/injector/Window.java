@@ -82,7 +82,9 @@ public final class Window extends JPanel {
    private static final int ASIDE = 33;
    private static final int FORGOTTEN = 100;
    private static final int CREDITS_X = 24;
-   private static final String[][] CREDITS = {{"Cefoure", "@t_60"}, {"Qwestal", "@_50t"}};
+   private static final String[][] CREDITS = {{"TrueEdgyy", "@fbyg5_"}};
+   private static final String INVITE = "https://discord.gg/TmxWjUxgwX";
+   private static final Rectangle JOIN = new Rectangle(CREDITS_X - 4, 96, 146, 28);
    /** The part of the page that stands still most of the time: title, games and button. */
    private static final int STILL_Y = 490;
    private static final int VERSION_Y = 190;
@@ -104,7 +106,7 @@ public final class Window extends JPanel {
    private final Font name = font("title", 88.0F);
    private final Font credit = font("text", 13.0F);
    private final Font creditName = font("strong", 16.0F);
-   private final BufferedImage[] faces = {picture("credits/cefoure"), picture("credits/qwestal")};
+   private final BufferedImage[] faces = {picture("credits/trueedgyy")};
    private final BufferedImage discord = white(picture("credits/discord"));
    private final Font version = font("title", 24.0F);
    private final Font ownerLine = font("strong", 18.0F);
@@ -583,7 +585,7 @@ public final class Window extends JPanel {
    }
 
    private boolean targetAt(Point at) {
-      if (CLOSE.contains(at) || MINIMIZE.contains(at) || NEWS.contains(at) && !this.busy && !this.scared || SIGN_OUT.contains(at) && this.canLeave()) {
+      if (CLOSE.contains(at) || MINIMIZE.contains(at) || !this.reading && JOIN.contains(at) || NEWS.contains(at) && !this.busy && !this.scared || SIGN_OUT.contains(at) && this.canLeave()) {
          return true;
       }
 
@@ -617,6 +619,11 @@ public final class Window extends JPanel {
 
       if (MINIMIZE.contains(at)) {
          this.frame.setState(JFrame.ICONIFIED);
+         return true;
+      }
+
+      if (!this.reading && JOIN.contains(at)) {
+         openInvite();
          return true;
       }
 
@@ -1218,6 +1225,27 @@ public final class Window extends JPanel {
          g.setFont(this.credit);
          g.setColor(ink(0.70));
          g.drawString(CREDITS[i][1], CREDITS_X + 70, y + 34);
+      }
+
+      boolean over = !this.reading && JOIN.contains(this.mouse);
+      g.drawImage(this.discord, CREDITS_X, JOIN.y + 6, 15, 15, null);
+      g.setFont(this.credit);
+      g.setColor(ink(over ? 1.0 : 0.70));
+      g.drawString("Join our Discord", CREDITS_X + 22, JOIN.y + 18);
+      if (over) {
+         g.fillRect(CREDITS_X + 22, JOIN.y + 21, g.getFontMetrics().stringWidth("Join our Discord"), 1);
+      }
+   }
+
+   /** Opens the invite in the browser of this computer. */
+   private static void openInvite() {
+      boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
+      ProcessBuilder open = windows ? new ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", INVITE) : new ProcessBuilder("xdg-open", INVITE);
+
+      try {
+         open.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+      } catch (IOException e) {
+         System.err.println("No browser opened. The invite is " + INVITE);
       }
    }
 

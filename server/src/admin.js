@@ -98,7 +98,7 @@ export const ADMIN_PAGE = `<!doctype html>
   <div class="bar"><h2>Download link</h2></div>
   <div class="say">
     <form id="linkform"><button type="submit" class="ghost" value="windows">Copy a Windows link</button><button type="submit" class="ghost" value="linux">Copy a Linux link</button></form>
-    <div class="hint" id="linkhint">For somebody new. It works for one day, and without one nobody can download.</div>
+    <div class="hint" id="linkhint">For somebody new. It works for one day, and without one nobody can download the Windows version. Linux is open for everyone.</div>
   </div>
 
   <div class="bar"><h2>Waiting for you</h2><span class="count" id="c-wait">0</span></div>

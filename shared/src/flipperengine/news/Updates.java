@@ -6,6 +6,15 @@ import java.util.List;
 public record Updates(String version, List<String> added, List<String> changed) {
    public static final List<Updates> ALL = List.of(
       new Updates(
+         "VFX 1.0.10",
+         List.of(
+            "Our Discord is one click away: Join our Discord, under the credits"
+         ),
+         List.of(
+            "The credits belong to TrueEdgyy"
+         )
+      ),
+      new Updates(
          "VFX 1.0.9",
          List.of(
             "Every update, every client and every order of the owner is signed. Your computer runs nothing that is not",

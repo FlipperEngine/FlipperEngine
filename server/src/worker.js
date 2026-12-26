@@ -435,9 +435,9 @@ async function ticket(request, env) {
    return json({ ticket: await makeToken(env, { k: "file", f: "program", exp: Date.now() + 10 * MINUTE }) });
 }
 
-/** The program itself, which holds no client. It lies in the store in pieces, because one entry there holds 25 MB at most. */
+/** The program itself, which holds no client. The one for Linux is open to everybody, the one for Windows needs a link. It lies in the store in pieces, because one entry there holds 25 MB at most. */
 async function download(env, url, system) {
-   if (!(await invited(env, url, system))) return new Response("This download is private. Ask the owner of FlipperEngine for a link.\n", { status: 403, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+   if (system !== "linux" && !(await invited(env, url, system))) return new Response("This download is private. Ask the owner of FlipperEngine for a link.\n", { status: 403, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
    const file = await env.LIC.get("file:" + system, "json");
    if (!file) return json({ error: "not published yet" }, 404);
    const { readable, writable } = new FixedLengthStream(file.size);
