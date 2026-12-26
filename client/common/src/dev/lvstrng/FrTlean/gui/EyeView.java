@@ -97,6 +97,13 @@ public final class EyeView {
     * @param zoom 1 for the whole eye; larger values move into the pupil
     */
    public static void draw(class_332 context, EyeMotion motion, float centerX, float centerY, float height, float zoom, float alpha, String eye) {
+      draw(context, motion, centerX, centerY, height, zoom, alpha, eye, null);
+   }
+
+   /** @param iris the colour the iris glows in, the metal around it takes a breath of it as well; null leaves the pictures as they are */
+   static void draw(class_332 context, EyeMotion motion, float centerX, float centerY, float height, float zoom, float alpha, String eye, Color iris) {
+      int glow = iris == null ? 0xFFFFFF : ClickGui.mix(iris, Color.WHITE, 0.14F).getRGB() & 0xFFFFFF;
+      int metal = iris == null ? 0xFFFFFF : ClickGui.mix(Color.WHITE, iris, 0.24F).getRGB() & 0xFFFFFF;
       // A small eye drawn from the large pictures would flicker.
       float scale = Draw.pose(context).method_23760().method_23761().m00();
       String set = (height * scale < 220.0F ? "small-" : "") + eye;
@@ -109,22 +116,22 @@ public final class EyeView {
       float x = centerX - irisX * follow * unit;
       float y = centerY - irisY * follow * unit;
       if (open > 0.03) {
-         image(context, set + "ball", x, y, WIDTH * unit, HEIGHT * unit, alpha);
-         image(context, set + "lens", x + irisX * unit, y + irisY * unit, LENS * unit, LENS * unit, alpha);
+         image(context, set + "ball", x, y, WIDTH * unit, HEIGHT * unit, alpha, 0xFFFFFF);
+         image(context, set + "lens", x + irisX * unit, y + irisY * unit, LENS * unit, LENS * unit, alpha, glow);
          float pupil = LENS * unit * (float)motion.pupil();
-         image(context, set + "pupil", x + irisX * unit, y + irisY * unit, pupil, pupil, alpha);
-         image(context, set + "gloss", x + (float)motion.lookX() * 11.0F * unit, y + (float)motion.lookY() * 6.0F * unit, WIDTH * unit, HEIGHT * unit, alpha);
+         image(context, set + "pupil", x + irisX * unit, y + irisY * unit, pupil, pupil, alpha, 0xFFFFFF);
+         image(context, set + "gloss", x + (float)motion.lookX() * 11.0F * unit, y + (float)motion.lookY() * 6.0F * unit, WIDTH * unit, HEIGHT * unit, alpha, 0xFFFFFF);
       }
 
       double at = open * (FRAMES - 1);
       int frame = (int)at;
-      image(context, set + lid(frame), x, y, WIDTH * unit, HEIGHT * unit, alpha);
+      image(context, set + lid(frame), x, y, WIDTH * unit, HEIGHT * unit, alpha, metal);
       if (at - frame > 0.02) {
-         image(context, set + lid(frame + 1), x, y, WIDTH * unit, HEIGHT * unit, alpha * (float)(at - frame));
+         image(context, set + lid(frame + 1), x, y, WIDTH * unit, HEIGHT * unit, alpha * (float)(at - frame), metal);
       }
    }
 
-   private static void image(class_332 context, String name, float x, float y, float width, float height, float alpha) {
+   private static void image(class_332 context, String name, float x, float y, float width, float height, float alpha, int tint) {
       class_1043 texture = texture(name);
       if (texture != null) {
          float left = x - width / 2.0F;
@@ -132,7 +139,7 @@ public final class EyeView {
          float top = y - height / 2.0F;
          float bottom = y + height / 2.0F;
          float[] quad = {left, bottom, 0.0F, 1.0F, right, bottom, 1.0F, 1.0F, right, top, 1.0F, 0.0F, left, top, 0.0F, 0.0F};
-         Draw.quads(context, matrix(context), texture, quad, 1, Math.round(255.0F * Math.max(0.0F, Math.min(1.0F, alpha))) << 24 | 0xFFFFFF);
+         Draw.quads(context, matrix(context), texture, quad, 1, Math.round(255.0F * Math.max(0.0F, Math.min(1.0F, alpha))) << 24 | tint);
       }
    }
 

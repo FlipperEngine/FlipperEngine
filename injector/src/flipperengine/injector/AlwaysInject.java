@@ -36,7 +36,7 @@ import javax.swing.text.PlainDocument;
  * Always inject: the player opens it once, and every Minecraft that starts after that gets the client by itself, with the settings behind the code
  * typed into its window.
  *
- * <p>Its window stays in the taskbar while it works, closing it ends it, and it does not start with the computer. A game is only done once: whoever takes
+ * <p>Hide puts its window away and it goes on working; opening it again brings the window back, where Stop ends it. It does not start with the computer. A game is only done once: whoever takes
  * the client out does not get it back.
  */
 public final class AlwaysInject extends JPanel {
@@ -62,7 +62,7 @@ public final class AlwaysInject extends JPanel {
       super(null);
       this.setPreferredSize(new Dimension(W, H));
       this.setBackground(Color.BLACK);
-      PushButton hide = new PushButton("Minimize", false, () -> frame.setState(JFrame.ICONIFIED));
+      PushButton hide = new PushButton("Hide", false, () -> frame.setVisible(false));
       PushButton stop = new PushButton("Stop", true, () -> System.exit(0));
       hide.setBounds(28, H - 70, 196, 44);
       stop.setBounds(W - 28 - 196, H - 70, 196, 44);
@@ -127,7 +127,7 @@ public final class AlwaysInject extends JPanel {
 
       JFrame frame = new JFrame("FlipperEngine Always inject");
       AlwaysInject page = new AlwaysInject(frame);
-      frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+      frame.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
       frame.setIconImages(Window.icons());
       frame.setUndecorated(true);
       frame.setBackground(Color.BLACK);
@@ -139,16 +139,51 @@ public final class AlwaysInject extends JPanel {
       Thread update = new Thread(Update::fetch, "update");
       update.setDaemon(true);
       update.start();
+      Thread again = new Thread(() -> page.waitForAnother(frame), "always inject window");
+      again.setDaemon(true);
+      again.start();
       Thread watch = new Thread(page::watch, "always inject");
       watch.setDaemon(true);
       watch.start();
+   }
+
+   private static Path wake() {
+      return Account.configDir().resolve("always.show");
+   }
+
+   /** Opened a second time while this one runs: the window that was put away comes back. */
+   private void waitForAnother(JFrame frame) {
+      while (true) {
+         try {
+            Thread.sleep(400L);
+            if (Files.deleteIfExists(wake())) {
+               SwingUtilities.invokeLater(() -> {
+                  frame.setVisible(true);
+                  frame.setState(JFrame.NORMAL);
+                  frame.toFront();
+                  this.repaint();
+               });
+            }
+         } catch (InterruptedException e) {
+            return;
+         } catch (IOException e) {
+            // Tried again in a moment.
+         }
+      }
    }
 
    private static boolean alone() {
       try {
          Files.createDirectories(Account.configDir());
          lock = FileChannel.open(Account.configDir().resolve("always.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE).tryLock();
-         return lock != null;
+         if (lock == null) {
+            // One runs already: it is asked to show its window.
+            Files.writeString(wake(), "");
+            return false;
+         }
+
+         Files.deleteIfExists(wake());
+         return true;
       } catch (IOException | OverlappingFileLockException e) {
          // Two of them do no harm: a game that has the client is left alone.
          return true;

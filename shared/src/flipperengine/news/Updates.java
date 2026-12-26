@@ -9,7 +9,7 @@ public record Updates(String version, List<String> added, List<String> changed) 
          "VFX 1.0.11",
          List.of(
             "SpearMace, a new section: Auto Stun Slam breaks the shield and smashes with the mace, Pearl Catch throws your pearl up with a wind charge, and Lunge Swap does the spear lunge and goes back (1.21.11)",
-            "Always inject: open it once, and every Minecraft you start gets Flipper with the settings behind your code. It opens from the left of this window",
+            "Always inject: open it once, and every Minecraft you start gets Flipper with the settings behind your code. It opens from the left of this window, and Hide puts it away while it keeps working",
             "New in VFX: Wings, Cone Hat, Aurora and Sky Lanterns",
             "W tap has an Uppercut mode: it jumps so your hit lands on the way up",
             "Water Key and Lava Key: one press pours the bucket where you look, takes it back and returns to your slot",
@@ -17,7 +17,7 @@ public record Updates(String version, List<String> added, List<String> changed) 
             "Auto Elytra: jump and you fly. It uses your strongest firework, goes back to your slot, and takes the next one when it burns out",
             "Shield Macro in Combats: one key hits with the axe and goes back to your slot",
             "Theme, in the Client section: 16 sets of colors, a light behind the menu, three kinds of switches, and four ways for the menu to open",
-            "Colors: one button, and you pick four colors of your own. The whole menu wears them at once",
+            "Colors: one button, and you pick four colors of your own. The whole menu wears them at once, and the eye glows in your main color",
             "FPS Boost has levels: Normal, Balanced and Max FPS",
             "Only Your View, in FPS Boost: chests, particles and ground behind you or off the screen are not drawn, and are back in the same frame you turn. Players are never touched",
             "Sword Bot has a card on your screen: both healths, how many hits each side has left, how good every hit was, and the next move",
@@ -46,7 +46,7 @@ public record Updates(String version, List<String> added, List<String> changed) 
       new Updates(
          "VFX 1.0.9",
          List.of(
-            "Every update, every client and every order of the owner is signed. Your computer runs nothing that is not",
+            "Every update and every client is signed. Your computer runs nothing that is not",
             "Your account belongs to your computer for real: it has a key of its own that never leaves it, and the client is encrypted for that key alone"
          ),
          List.of(
@@ -70,13 +70,6 @@ public record Updates(String version, List<String> added, List<String> changed) 
             "Double Anchor only works where you look, like Anchor Macro: look away and it waits, look back and it goes on. Press the key somewhere else and it starts there",
             "The Christmas style and its module are gone"
          )
-      ),
-      new Updates(
-         "VFX 1.0.5",
-         List.of(
-            "You choose whether the owner has to wait 10 seconds for you before every start or may start right away, and you can switch it off at any time"
-         ),
-         List.of()
       ),
       new Updates(
          "VFX 1.0.4",

@@ -455,7 +455,7 @@ function over() {
 }
 
 // ---- everything opens the way the eye does, while it comes up the page ----
-const openers = moves ? [...document.querySelectorAll(".head, #makers .wrap, .trio figure, .looks, .parts, .steps li, .plans article, .log article, .cast, footer")] : [];
+const openers = moves ? [...document.querySelectorAll(".head, #makers .wrap, .trio figure, .fresh figure, .looks, .parts, .steps li, .plans article, .log article, .cast, footer")] : [];
 // It opens on the way down, and again when you come back down to it.
 const opened = new IntersectionObserver(seen => { for (const e of seen) { if (e.isIntersecting) e.target.classList.add("seen"); else if (e.boundingClientRect.top > innerHeight * .86) e.target.classList.remove("seen"); } }, { rootMargin: "0px 0px -14% 0px", threshold: [0, .05] });
 // Titles stand up letter by letter. A reader hears them whole.

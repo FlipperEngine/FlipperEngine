@@ -45,6 +45,11 @@ enum MenuStyle {
       return (0.299F * color.getRed() + 0.587F * color.getGreen() + 0.114F * color.getBlue()) / 255.0F;
    }
 
+   /** The colour of the iris: that of the theme, or null for the eye as it is painted. */
+   Color iris() {
+      return this == THEMED ? this.accent : null;
+   }
+
    /** The colour of words that lie on the accent. */
    Color over() {
       return this != THEMED ? this.paper : bright(this.accent) > 0.5F ? new Color(0x0B0B0D) : new Color(0xFAFAFC);

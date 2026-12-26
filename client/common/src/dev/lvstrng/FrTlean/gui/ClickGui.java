@@ -866,7 +866,7 @@ public final class ClickGui extends BaseScreen {
       } else if (this.style == MenuStyle.ANIME_FLOWERS) {
          this.room().bud(context, x, y, tall * 0.86F, 1.0F, alpha);
       } else if (!this.style.plain()) {
-         EyeView.draw(context, this.eye, x, y, tall, 1.0F, alpha, this.style.eye);
+         EyeView.draw(context, this.eye, x, y, tall, 1.0F, alpha, this.style.eye, this.style.iris());
       }
    }
 

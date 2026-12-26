@@ -68,11 +68,12 @@ h1{--x:50%;font-size:clamp(38px,8.6vw,104px);line-height:1.12;background:linear-
 #menu[data-look=angry]{--paper:#000}
 #menu[data-look=white]{--paper:#f1f1f2;--ink:#0a0a0a;--quiet:#56565b;--line:rgba(10,10,10,.16)}
 #menu[data-look=flowers]{--paper:#fce4ec;--ink:#4b1c36;--quiet:#7c4a64;--line:rgba(201,58,116,.3)}
+#menu[data-look=theme]{--paper:#100a1c;--quiet:#a79dba}
 .stage,.looks{width:min(100%,max(560px,(100svh - 300px)*16/9));margin-inline:auto}
 .stage{position:relative;aspect-ratio:16/9;border-radius:clamp(14px,2vw,26px);overflow:hidden;box-shadow:0 0 0 1px var(--line),0 40px 110px -50px rgba(0,0,0,.6);transition:box-shadow .5s}
 .stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.05);transition:opacity .6s,transform 1.1s var(--out)}
 .stage img.on{opacity:1;transform:none}
-.looks{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:20px}
+.looks{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:20px}
 .looks button{font:400 15px/1.5 Host,sans-serif;color:var(--quiet);background:none;border:0;cursor:pointer;text-align:left;transition:color .25s}
 .looks img{width:100%;border-radius:13px;margin-bottom:10px;box-shadow:0 0 0 1px var(--line);transition:box-shadow .25s,transform .45s var(--out)}
 .looks button:hover{color:var(--ink)}
@@ -94,6 +95,12 @@ figure :is(img,canvas){width:100%;border-radius:20px;box-shadow:0 0 0 1px var(--
 .trio figure:nth-child(2) :is(img,canvas){aspect-ratio:16/10;object-position:50% 70%}
 figcaption{color:var(--quiet);margin-top:16px;font-size:16px}
 figcaption b{display:block;color:var(--ink);font-weight:500;font-size:20px}
+
+/* what the newest version brought */
+#new{padding:0 0 clamp(60px,8vw,110px)}
+.fresh{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(28px,3vw,44px);margin-top:clamp(28px,4vw,48px)}
+.fresh figure{margin:0}
+.fresh img{aspect-ratio:16/10;object-fit:cover}
 
 /* three steps, three states of the lids */
 #access{padding:clamp(40px,6vw,80px) 0 clamp(100px,13vw,170px)}
@@ -213,6 +220,7 @@ footer.shut.seen .name{clip-path:ellipse(120% 150% at 50% 52%)}
   .looks{grid-template-columns:1fr 1fr}
   .trio{grid-template-columns:1fr;grid-template-rows:none}
   .trio .tall{grid-row:auto}
+  .fresh{grid-template-columns:1fr}
   .steps{grid-template-columns:1fr;gap:34px}
   .plans{grid-template-columns:1fr}
   .steps canvas{width:min(290px,80%);margin-inline:auto}

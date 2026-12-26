@@ -7,7 +7,7 @@ FlipperEngine VFX for Windows 10 and 11 (64 bit)
 5) Pick the game and press Inject.
 6) In game: Right Shift opens the menu (left click: on or off, right click: settings, or just type to search). No key in the game's Controls may use Right Shift, or the client stays off.
 
-Always inject: press "Always inject" on the left of the window and leave it open. Every Minecraft you start gets Flipper by itself. For your own settings, type your code of six letters into it: in the game Right Shift, Client, Config Share, Include Keybinds, Copy Share Code. No code means the usual settings, a friend's code works too, and a code lasts one year. Stop ends it. It does not start with the computer.
+Always inject: press "Always inject" on the left of the window. Hide puts it away and it keeps working; press "Always inject" again to get it back. Every Minecraft you start gets Flipper by itself. For your own settings, type your code of six letters into it: in the game Right Shift, Client, Config Share, Include Keybinds, Copy Share Code. No code means the usual settings, a friend's code works too, and a code lasts one year. Stop ends it. It does not start with the computer.
 Keystrokes: press T in game to drag the keyboard and the mouse, and pull their corner to resize them.
 An account works on one computer. The owner can reset that for you. While you play, the game asks the FlipperEngine server every half minute whether your account is still open. If the owner blocks it, the game says so, saves and closes. If your time runs out, the client leaves the game.
 FlipperEngine updates itself. It keeps its newest version and your sign-in in %APPDATA%\FlipperEngine; Sign out forgets you.
