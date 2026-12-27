@@ -2,28 +2,31 @@ package flipperengine.injector;
 
 import flipperengine.eye.EyeMotion;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferByte;
 import java.awt.image.DataBufferInt;
 import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.util.stream.IntStream;
-import java.util.zip.InflaterInputStream;
+import javax.imageio.ImageIO;
 
 /**
  * The eye: rendered lid frames over an eyeball whose iris and pupil move on their own, with nothing around it. Everything is grey, so it is mixed here as
  * single bytes on all processors; Java's own picture drawing needs far longer than one frame for this many see-through layers.
  */
 final class Eye {
-   static final int FRAMES = 30;
-   /** The widths there are pictures for: normal screens and dense ones. */
-   static final int[] SIZES = {690, 960};
+   static final int FRAMES = 16;
+   /** The width of the pictures. Dense screens stretch them. */
+   static final int WIDTH = 690;
    /** The size of the pictures; everything below is scaled from it. */
    private static final double PICTURE = 960.0;
    private static final int BANDS = 8;
    /** Up to here, in 1/64 frame, nothing of the eyeball can be seen. */
-   private static final int SHUT = 24;
+   private static final int SHUT = 12;
 
    /** Grey already multiplied with alpha, and alpha. */
    private record Layer(int width, int height, byte[] grey, byte[] alpha) {
@@ -55,14 +58,13 @@ final class Eye {
       return (int)Math.round(483.0 * width / PICTURE);
    }
 
-   /** @param width of the picture in real pixels, one of {@link #SIZES} */
-   Eye(EyeMotion motion, int width) {
+   Eye(EyeMotion motion) {
       this.motion = motion;
-      this.width = width;
-      this.height = height(width);
-      this.scale = width / PICTURE;
-      this.lensSize = lens(width);
-      this.centerX = width / 2;
+      this.width = WIDTH;
+      this.height = height(WIDTH);
+      this.scale = WIDTH / PICTURE;
+      this.lensSize = lens(WIDTH);
+      this.centerX = WIDTH / 2;
       this.centerY = (int)Math.round(326.0 * this.scale);
       this.shown = new BufferedImage(this.width, this.height, BufferedImage.TYPE_INT_ARGB_PRE);
       this.pixels = ((DataBufferInt)this.shown.getRaster().getDataBuffer()).getData();
@@ -73,7 +75,7 @@ final class Eye {
 
    /** The shut eye comes first in the file and can be shown while the rest is still on its way. */
    private void read() {
-      try (DataInputStream in = new DataInputStream(new BufferedInputStream(new InflaterInputStream(Eye.class.getResourceAsStream("/eye/eye-" + this.width + ".pack")), 1 << 16))) {
+      try (DataInputStream in = new DataInputStream(new BufferedInputStream(Eye.class.getResourceAsStream("/eye/eye.pack"), 1 << 16))) {
          for (int i = 0; i < FRAMES; i++) {
             this.lids[i] = layer(in, i == 0 ? null : this.lids[i - 1]);
             this.asleep = true;
@@ -90,16 +92,21 @@ final class Eye {
    }
 
    private static Layer layer(DataInputStream in, Layer before) throws IOException {
-      int width = in.readInt();
-      int height = in.readInt();
-      return new Layer(width, height, bytes(in, width * height, before == null ? null : before.grey), bytes(in, width * height, before == null ? null : before.alpha));
+      BufferedImage grey = picture(in);
+      byte[] greys = next(grey, before == null ? null : before.grey);
+      return new Layer(grey.getWidth(), grey.getHeight(), greys, next(picture(in), before == null ? null : before.alpha));
    }
 
-   private static byte[] bytes(DataInputStream in, int count, byte[] before) throws IOException {
-      byte[] data = in.readNBytes(count);
+   private static BufferedImage picture(DataInputStream in) throws IOException {
+      return ImageIO.read(new ByteArrayInputStream(in.readNBytes(in.readInt())));
+   }
 
-      for (int i = 0; before != null && i < count; i++) {
-         data[i] += before[i];
+   /** What a picture in the file stands for: itself, or half of what changed since the one before it, around 128. */
+   static byte[] next(BufferedImage picture, byte[] before) {
+      byte[] data = ((DataBufferByte)picture.getRaster().getDataBuffer()).getData();
+
+      for (int i = 0; before != null && i < data.length; i++) {
+         data[i] = (byte)Math.clamp((before[i] & 255) + ((data[i] & 255) - 128) * 2, 0, 255);
       }
 
       return data;
@@ -125,6 +132,7 @@ final class Eye {
 
       AffineTransform place = AffineTransform.getTranslateInstance(x, y);
       place.scale((double)width / this.width, (double)width / this.width);
+      g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
       g.drawImage(this.shown, place, null);
    }
 

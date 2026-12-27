@@ -82,4 +82,4 @@ for s in (-1, 1): d.line([(cx + s * (6 + 70 * t ** 1.6), cy - 100 - 130 * t) for
 b = np.asarray(b.filter(ImageFilter.GaussianBlur(1.5)), np.float32)[..., None] / 255; arr = arr * (1 - b) + .05 * b; seen = np.maximum(seen, b[..., 0])
 glow = blur(np.clip(arr[..., 0] - .75, 0, 1), 26)[..., None] * .22; arr = np.clip(arr + glow, 0, 1)
 arr[..., 0] *= .985; arr[..., 1] *= .99                    # a breath of cold silver
-out = Image.fromarray((np.clip(np.dstack([arr, seen]), 0, 1) * 255).astype(np.uint8), 'RGBA').resize((1024, 1024), Image.LANCZOS); out.save('packaging/eye.png', optimize=True)
+out = Image.fromarray((np.clip(np.dstack([arr, seen]), 0, 1) * 255).astype(np.uint8), 'RGBA').resize((1024, 1024), Image.LANCZOS); out.save('site/img/eye.png', optimize=True)

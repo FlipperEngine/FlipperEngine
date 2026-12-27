@@ -11,10 +11,10 @@ Always inject: press "Always inject" on the left of the window. Hide puts it awa
 Keystrokes: press T in game to drag the keyboard and the mouse, and pull their corner to resize them.
 An account works on one computer. The owner can reset that for you. While you play, the game asks the FlipperEngine server every half minute whether your account is still open. If the owner blocks it, the game says so, saves and closes. If your time runs out, the client leaves the game.
 FlipperEngine updates itself. It keeps its newest version and your sign-in in %APPDATA%\FlipperEngine; Sign out forgets you.
-Java is included. Settings are not saved when Minecraft closes. To keep them, copy a code in Config Share.
+It uses the Java that came with your Minecraft. Settings are not saved when Minecraft closes. To keep them, copy a code in Config Share.
 To load a new build: close Minecraft, open it again, inject again.
 Discord Presence needs your own Discord application (free, 2 minutes), and Discord open on the same computer:
    a) Open https://discord.com/developers/applications and press New Application. Its name is what your profile shows: FlipperEngine
-   b) General Information: use runtime/eye.png as the App Icon, then copy the Application ID.
-   c) Rich Presence > Art Assets: add runtime/eye.png and name it exactly: eye
+   b) General Information: save https://flipperengine.pages.dev/img/eye.png and use it as the App Icon, then copy the Application ID.
+   c) Rich Presence > Art Assets: add the same picture and name it exactly: eye
    d) Make a file discord.txt next to this one with nothing but the Application ID in it. Inject, then turn on Client > Discord Presence.

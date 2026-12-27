@@ -120,7 +120,7 @@ public final class Window extends JPanel {
    private final float[][] stars = new float[STARS][];
    private final JFrame frame;
    private final EyeMotion motion = new EyeMotion();
-   private final Eye eye = new Eye(this.motion, GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDefaultConfiguration().getDefaultTransform().getScaleX() > 1.2 ? 960 : EYE_WIDTH);
+   private final Eye eye = new Eye(this.motion);
    private final Map<String, Double> eased = new HashMap<>();
    private final long born = System.nanoTime();
    private long last = System.nanoTime();
@@ -384,7 +384,7 @@ public final class Window extends JPanel {
    static List<BufferedImage> icons() {
       List<BufferedImage> icons = new ArrayList<>();
 
-      for (int size : new int[]{16, 32, 48, 64, 128, 256}) {
+      for (int size : new int[]{16, 32, 48, 64, 128}) {
          try (InputStream in = Window.class.getResourceAsStream("/mark/mark-" + size + ".png")) {
             icons.add(ImageIO.read(in));
          } catch (IOException | IllegalArgumentException e) {
@@ -592,7 +592,7 @@ public final class Window extends JPanel {
       try {
          boolean windows = System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win");
          String java = Path.of(System.getProperty("java.home"), "bin", windows ? "javaw.exe" : "java").toString();
-         new ProcessBuilder(java, "-Xmx96m", "-jar", System.getProperty(Update.BASE), "always")
+         new ProcessBuilder(java, "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-Xmx96m", "-jar", System.getProperty(Update.BASE), "always")
             .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
          this.failed = false;
          this.message = "Opening Always inject...";

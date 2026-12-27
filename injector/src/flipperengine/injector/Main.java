@@ -17,7 +17,7 @@ public final class Main {
          String var1 = findJava();
          if (var1 == null) {
             JOptionPane.showMessageDialog(
-               null, "FlipperEngine needs Java 21 with the attach module to inject.\nKeep the runtime folder next to the jar, or install a JDK 21.", "FlipperEngine", 0
+               null, "This Java cannot inject. Open FlipperEngine with its start file, not with the jar:\nit finds the Java that came with your Minecraft.", "FlipperEngine", 0
             );
          } else {
             String var2 = new File(Main.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getPath();

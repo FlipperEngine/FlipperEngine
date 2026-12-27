@@ -202,7 +202,7 @@ final class Injection {
 
          String jar = Path.of(Injection.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString();
          new ProcessBuilder(
-            "setsid", Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Xmx48m", "-Xss256k", "-cp", jar, Relay.class.getName(), pid, socket.toString()
+            "setsid", Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-Xmx48m", "-Xss256k", "-cp", jar, Relay.class.getName(), pid, socket.toString()
          ).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
 
          for (int i = 0; i < 30 && !Files.exists(socket); i++) {
