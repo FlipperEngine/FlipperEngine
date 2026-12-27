@@ -188,24 +188,22 @@ public final class WorldUtils {
          .filter(Objects::nonNull);
    }
 
+   /**
+    * Whether his shield points away from the player. The game asks only for the direction on the map, and for the head, not for how high one of them stands
+    * or how far down he looks. Right above him no direction is away.
+    */
    public static boolean isShieldFacingAway(class_1657 player) {
-      if (FrTlean.mc.field_1724 != null && player != null) {
-         class_243 class_243 = Mc.pos(FrTlean.mc.field_1724);
-         class_243 class_243x = Mc.pos(player);
-         class_243 class_243xx = class_243.method_1020(class_243x).method_1029();
-         float f = player.method_36454();
-         float f1 = player.method_36455();
-         class_243 class_243xxx = new class_243(
-               -Math.sin(Math.toRadians(f)) * Math.cos(Math.toRadians(f1)),
-               -Math.sin(Math.toRadians(f1)),
-               Math.cos(Math.toRadians(f)) * Math.cos(Math.toRadians(f1))
-            )
-            .method_1029();
-         double d0 = class_243xxx.method_1026(class_243xx);
-         return d0 < 0.0;
-      } else {
+      if (FrTlean.mc.field_1724 == null || player == null) {
          return false;
       }
+
+      class_243 me = Mc.pos(FrTlean.mc.field_1724);
+      class_243 him = Mc.pos(player);
+      double x = me.field_1352 - him.field_1352;
+      double z = me.field_1350 - him.field_1350;
+      double far = Math.sqrt(x * x + z * z);
+      double yaw = Math.toRadians(player.method_5791());
+      return far > 0.35 && (-Math.sin(yaw) * x + Math.cos(yaw) * z) / far < -0.05;
    }
 
    public static boolean isLowTierSword(class_1799 itemStack) {

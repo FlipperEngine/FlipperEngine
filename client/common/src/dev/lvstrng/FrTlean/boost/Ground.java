@@ -12,7 +12,7 @@ public final class Ground {
    private static final long REST = 90_000_000L;
    private static final int MOST = 4096;
    private static final Map<Object, Long> BUILT = new IdentityHashMap<>();
-   static boolean on;
+   public static boolean on;
 
    private Ground() {
    }
@@ -42,7 +42,7 @@ public final class Ground {
       return true;
    }
 
-   static void clear() {
+   public static void clear() {
       if (!BUILT.isEmpty()) {
          BUILT.clear();
       }

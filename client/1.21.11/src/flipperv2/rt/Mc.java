@@ -8,7 +8,6 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
-import java.util.Map;
 import java.util.UUID;
 import net.minecraft.class_12079;
 import net.minecraft.class_1269;
@@ -25,10 +24,8 @@ import net.minecraft.class_243;
 import net.minecraft.class_2708;
 import net.minecraft.class_2960;
 import net.minecraft.class_312;
-import net.minecraft.class_315;
 import net.minecraft.class_3675;
 import net.minecraft.class_4184;
-import net.minecraft.class_7172;
 import net.minecraft.class_8685;
 import net.minecraft.class_10185;
 import net.minecraft.class_2851;
@@ -240,17 +237,7 @@ public final class Mc {
       }
    }
 
-   /** Video settings only some versions have, with the value that costs the least. */
-   public static Map<class_7172<?>, Object> screenExtras(class_315 options) {
-      return Map.of(options.method_75335(), false, options.method_76253(), 0.0);
-   }
-
    private static Supplier<class_8685> ownSkin;
-
-   /** The plain look of leaves, water and weather. */
-   public static Map<class_7172<?>, Object> plainWorld(class_315 options) {
-      return Map.of(options.method_75333(), 3, options.method_75334(), false, options.method_75337(), false);
-   }
 
    /** How far the game is between two of its ticks. */
    public static float part() {

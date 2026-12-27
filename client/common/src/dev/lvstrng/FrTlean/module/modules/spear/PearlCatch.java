@@ -17,14 +17,17 @@ import net.minecraft.class_1792;
 import net.minecraft.class_1802;
 import net.minecraft.class_746;
 
-/** A pearl straight up and a wind charge right behind it: the charge catches the slower pearl, and the player stands high in the air at once. */
+/**
+ * A pearl straight up and a wind charge right behind it: the charge catches the slower pearl, and the player stands high in the air at once.
+ * When he looks anywhere else, down at the ground for example, a pearl would only carry him away: then the wind charge goes alone.
+ */
 public final class PearlCatch extends Module implements TickListener, ButtonListener {
    private final KeybindSetting activateKey = new KeybindSetting(EncryptedString.of("Activate Key"), -1, false)
-      .setDescription(EncryptedString.of("Look up and press it: pearl, wind charge, and back to your slot"));
+      .setDescription(EncryptedString.of("Look up and press it: pearl, wind charge, and back to your slot. Look at the ground and press it: only a wind charge, which throws you up"));
    private final NumberSetting gap = new NumberSetting(EncryptedString.of("Gap"), 1.0, 10.0, 2.0, 1.0)
       .setDescription(EncryptedString.of("Ticks between the pearl and the wind charge. More = they meet higher up, but miss each other more often"));
    private final NumberSetting steep = new NumberSetting(EncryptedString.of("Look Up"), 45.0, 90.0, 80.0, 1.0)
-      .setDescription(EncryptedString.of("How steep you have to look up before it throws, 90 = straight up. It never turns your head"));
+      .setDescription(EncryptedString.of("How steep you have to look up for the pearl, 90 = straight up. Lower than this only the wind charge flies. It never turns your head"));
    private final SlotTrip trip = new SlotTrip();
    private volatile boolean wanted;
    private int step;
@@ -33,7 +36,7 @@ public final class PearlCatch extends Module implements TickListener, ButtonList
    public PearlCatch() {
       super(
          EncryptedString.of("Pearl Catch"),
-         EncryptedString.of("Look up and press the Activate Key: it throws a pearl and a wind charge after it, and you are high in the air. Rests while there is no mace on you"),
+         EncryptedString.of("Look up and press the Activate Key: it throws a pearl and a wind charge after it, and you are high in the air. At the ground: only a wind charge. Rests while there is no mace on you"),
          -1,
          Category.SPEAR_MACE
       );
@@ -128,18 +131,23 @@ public final class PearlCatch extends Module implements TickListener, ButtonList
    }
 
    private void begin(class_746 me) {
+      boolean up = -me.method_36455() >= this.steep.getValue();
       int pearl = slotOf(class_1802.field_8634);
-      if (pearl < 0 || slotOf(class_1802.field_49098) < 0) {
-         this.stop(pearl < 0 ? "no ender pearl in your hotbar" : "no wind charge in your hotbar");
-      } else if (Mc.onCooldown(me, class_1802.field_8634) || Mc.onCooldown(me, class_1802.field_49098)) {
-         this.stop("the pearl or the wind charge is not ready yet");
-      } else if (-me.method_36455() < this.steep.getValue()) {
-         this.stop("look further up");
-      } else {
+      int wind = slotOf(class_1802.field_49098);
+      if (wind < 0 || up && pearl < 0) {
+         this.stop(wind < 0 ? "no wind charge in your hotbar" : "no ender pearl in your hotbar");
+      } else if (Mc.onCooldown(me, class_1802.field_49098) || up && Mc.onCooldown(me, class_1802.field_8634)) {
+         this.stop(up ? "the pearl or the wind charge is not ready yet" : "the wind charge is not ready yet");
+      } else if (up) {
          this.trip.to(pearl);
          Look.useItem();
          this.step = 1;
          this.clock = this.gap.getValueInt();
+      } else {
+         this.trip.to(wind);
+         Look.useItem();
+         this.step = 2;
+         this.clock = 1;
       }
    }
 }

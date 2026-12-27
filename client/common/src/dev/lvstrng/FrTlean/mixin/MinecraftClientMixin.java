@@ -1,6 +1,6 @@
 package dev.lvstrng.FrTlean.mixin;
 
-import dev.lvstrng.FrTlean.boost.Boost;
+import dev.lvstrng.FrTlean.boost.Ground;
 import dev.lvstrng.FrTlean.module.modules.client.FpsBoost;
 import dev.lvstrng.FrTlean.FrTlean;
 import dev.lvstrng.FrTlean.event.EventManager;
@@ -42,7 +42,9 @@ public class MinecraftClientMixin {
       ClientKeyGuard.tick();
       CtrlHold.update();
       SlotGuard.tick();
-      Boost.tick(b$0$field_1687(ci) != null);
+      if (b$0$field_1687(ci) == null) {
+         Ground.clear();
+      }
       if (b$0$field_1687(ci) != null) {
          TickListener.TickEvent var2 = new TickListener.TickEvent();
          EventManager.fire(var2);
