@@ -731,7 +731,7 @@ public final class SoundCard {
    }
 
    /** @param light whether the picture is only a shape: then even its empty places are white, or they would darken its edges */
-   static class_1011 image(BufferedImage source, boolean light) {
+   public static class_1011 image(BufferedImage source, boolean light) {
       int width = source.getWidth();
       int height = source.getHeight();
       int[] argb = source.getRGB(0, 0, width, height, null, 0, width);

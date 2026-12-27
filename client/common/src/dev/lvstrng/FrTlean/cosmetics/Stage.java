@@ -170,7 +170,7 @@ public final class Stage {
       boolean runs = kind == Light.Kind.TRAIL;
       boolean jumps = kind == Light.Kind.JUMP_CIRCLE || effect != null && effect.kind() == Effect.Kind.JUMP_EYE;
       boolean falls = kind == Light.Kind.PILLAR || kind == Light.Kind.SHOCKWAVE && light.style() == Light.Burst.Kills;
-      boolean hit = !falls && (kind == Light.Kind.SPLASH || kind == Light.Kind.CRITICAL || kind == Light.Kind.SHOCKWAVE || kind == Light.Kind.HIT_MARKER) || effect != null && effect.kind() == Effect.Kind.HIT_COLOR;
+      boolean hit = !falls && (kind == Light.Kind.SPLASH || kind == Light.Kind.CRITICAL || kind == Light.Kind.SHOCKWAVE || kind == Light.Kind.HIT_MARKER || kind == Light.Kind.BUBBLES || kind == Light.Kind.TOTEM) || effect != null && effect.kind() == Effect.Kind.HIT_COLOR;
       double whole = jumps ? 1.7 : falls ? 3.2 : outline ? 3.6 : flash ? 2.6 : 1.8;
       double before = this.round;
       this.round += delta;

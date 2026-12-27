@@ -26,6 +26,12 @@ final class Sky {
    private static final int NIGHT_HIGH = 0x05060F;
    private static final int NIGHT_LOW = 0x141B34;
 
+   private static final Haze GALAXY_HAZE = new Haze("galaxy_haze", 0.0, TURN, 0.66, 72);
+   private static final Haze AURORA_HAZE = new Haze("aurora_haze", -0.32, Math.PI + 0.32, 0.38, 40);
+   /** The ground of the moon only changes with its look, so it is painted once. */
+   private static String moonLook = "";
+   private static int[][] moonTints;
+
    private Sky() {
    }
 
@@ -46,7 +52,7 @@ final class Sky {
       return false;
    }
 
-   /** Everything that shines in the sky, from the back to the front. */
+   /** Everything that shines in the sky and moves slowly, from the back to the front. */
    static void lights(Lights lights) {
       class_243 eye = lights.eye();
       Light galaxy = Light.on(Light.Kind.GALAXY);
@@ -61,7 +67,19 @@ final class Sky {
 
       Light moon = Light.on(Light.Kind.MOON);
       if (moon != null) {
+         lights.barrier();
+         lights.strict(true);
          moon(lights, moon, eye.method_1031(-58.0, 62.0, -52.0), 24.0 * moon.size());
+         lights.strict(false);
+      }
+   }
+
+   /** What moves too fast to be drawn only now and then. */
+   static void quick(Lights lights) {
+      class_243 eye = lights.eye();
+      Light aurora = Light.on(Light.Kind.AURORA);
+      if (aurora != null && aurora.flag()) {
+         shot(lights, eye, 1.0);
       }
 
       Light meteors = Light.on(Light.Kind.METEORS);
@@ -152,19 +170,19 @@ final class Sky {
    static void galaxy(Lights lights, Light light, class_243 middle, double scale) {
       double turn = lights.now * light.time() * 0.006;
       float strength = light.size();
-      class_4588 haze = lights.added(Vfx.GLOW);
-
-      for (int i = 0; i < 330; i++) {
-         double along = turn + TURN * (i + Vfx.hash(i * 3L + 1L)) / 330.0;
-         // The heart of it is wider and brighter than the rest.
-         double heart = Math.pow(0.5 + 0.5 * Math.cos(along - turn - Math.PI * 0.5), 3.0);
-         double off = gauss(i * 5L + 2L) * (0.10 + 0.16 * heart);
-         double lane = Math.abs(off + 0.03 * Math.sin((along - turn) * 7.0)) < 0.022 ? 0.25 : 1.0;
-         double bright = (0.13 + 0.17 * heart) * (0.5 + Vfx.hash(i * 7L + 3L)) * lane * strength;
-         int rgb = mix(rich(light.tint().at(Vfx.hash(i * 11L + 4L))), 0xFFE9CF, 0.55 * heart, Math.min(1.0, bright));
-         Vfx.billboard(haze, lights.view(dome(middle, along, off, 104.0 * scale)), (float)((9.0 + 15.0 * Vfx.hash(i * 13L + 5L)) * scale), 0.0F, rgb);
-      }
-
+      GALAXY_HAZE.bake(light.tint() + " " + strength, paper -> {
+         for (int i = 0; i < 330; i++) {
+            double along = TURN * (i + Vfx.hash(i * 3L + 1L)) / 330.0;
+            // The heart of it is wider and brighter than the rest.
+            double heart = Math.pow(0.5 + 0.5 * Math.cos(along - Math.PI * 0.5), 3.0);
+            double off = gauss(i * 5L + 2L) * (0.10 + 0.16 * heart);
+            double lane = Math.abs(off + 0.03 * Math.sin(along * 7.0)) < 0.022 ? 0.25 : 1.0;
+            double bright = (0.13 + 0.17 * heart) * (0.5 + Vfx.hash(i * 7L + 3L)) * lane * strength;
+            int rgb = mix(rich(light.tint().at(Vfx.hash(i * 11L + 4L))), 0xFFE9CF, 0.55 * heart, Math.min(1.0, bright));
+            paper.dab(along, off, (9.0 + 15.0 * Vfx.hash(i * 13L + 5L)) / 104.0, rgb);
+         }
+      });
+      GALAXY_HAZE.draw(lights, middle, turn, 104.0 * scale);
       class_4588 out = lights.added(Vfx.GLINT);
 
       for (int i = 0; i < 1100; i++) {
@@ -244,7 +262,11 @@ final class Sky {
       int rings = 18;
       int around = 48;
       Vector3f[][] places = new Vector3f[rings + 1][around + 1];
-      int[][] tints = new int[rings + 1][around + 1];
+      String look = style + " " + own;
+      boolean known = look.equals(moonLook);
+      int[][] tints = known ? moonTints : new int[rings + 1][around + 1];
+      moonTints = tints;
+      moonLook = look;
 
       for (int k = 0; k <= rings; k++) {
          double r = Math.sin(Math.PI / 2.0 * k / rings);
@@ -255,6 +277,10 @@ final class Sky {
             double y = Math.sin(a) * r;
             double z = Math.sqrt(Math.max(0.0, 1.0 - r * r));
             places[k][i] = new Vector3f(centre).add(new Vector3f(right).mul((float)(x * wide))).add(new Vector3f(up).mul((float)(y * wide)));
+            if (known) {
+               continue;
+            }
+
             double lit;
             float alpha = 1.0F;
             if (eclipse) {
@@ -375,6 +401,9 @@ final class Sky {
       double time = lights.now * light.time();
       if (light.flag()) {
          stars(lights, light, middle, scale);
+         if (scale < 1.0) {
+            shot(lights, middle, scale);
+         }
       }
 
       class_4588 out = lights.added(Vfx.GLOW);
@@ -426,16 +455,15 @@ final class Sky {
 
    /** More stars that twinkle, a pale band of haze between them, and a shooting star now and then. */
    private static void stars(Lights lights, Light light, class_243 middle, double scale) {
-      class_4588 haze = lights.added(Vfx.GLOW);
-
-      for (int i = 0; i < 26; i++) {
-         double t = (i + 0.5) / 26.0;
-         double off = 0.16 * (Vfx.hash(i * 3L + 5L) - 0.5);
-         class_243 at = dome(middle, t * Math.PI, off, 104.0 * scale);
-         int rgb = mix(0x9FB4FF, light.tint().at(t), 0.45, 0.07 + 0.07 * Vfx.hash(i * 5L + 2L));
-         Vfx.billboard(haze, lights.view(at), (float)((16.0 + 15.0 * Vfx.hash(i * 7L + 1L)) * scale), 0.0F, rgb);
-      }
-
+      AURORA_HAZE.bake(light.tint().toString(), paper -> {
+         for (int i = 0; i < 26; i++) {
+            double t = (i + 0.5) / 26.0;
+            double off = 0.16 * (Vfx.hash(i * 3L + 5L) - 0.5);
+            int rgb = mix(0x9FB4FF, light.tint().at(t), 0.45, 0.07 + 0.07 * Vfx.hash(i * 5L + 2L));
+            paper.dab(t * Math.PI, off, (16.0 + 15.0 * Vfx.hash(i * 7L + 1L)) / 104.0, rgb);
+         }
+      });
+      AURORA_HAZE.draw(lights, middle, 0.0, 104.0 * scale);
       class_4588 out = lights.added(Vfx.GLINT);
 
       for (int i = 0; i < 240; i++) {
@@ -452,6 +480,9 @@ final class Sky {
          Vfx.billboard(out, lights.view(at), half, 0.0F, mix(0xFFFFFF, light.tint().at(big), 0.35, twinkle * (0.45 + 0.55 * big)));
       }
 
+   }
+
+   private static void shot(Lights lights, class_243 middle, double scale) {
       double life = lights.now / 5.5;
       long shot = (long)Math.floor(life);
       double t = (life - shot) * 5.5;
@@ -473,7 +504,7 @@ final class Sky {
    }
 
    /** A place on the dome: "along" runs from one horizon over your head to the other, "off" leans to the side. */
-   private static class_243 dome(class_243 middle, double along, double off, double far) {
+   static class_243 dome(class_243 middle, double along, double off, double far) {
       double flat = Math.cos(off);
       double x = Math.cos(along) * flat;
       double y = Math.sin(along) * flat;

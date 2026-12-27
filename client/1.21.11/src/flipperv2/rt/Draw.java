@@ -528,7 +528,7 @@ public final class Draw {
 
    public static class_1921 glowLayer(class_2960 texture) {
       return GLOW_LAYERS.computeIfAbsent(
-         texture, id -> layer("glow", class_12247.method_75927(GLOW).method_75934("Sampler0", id).method_75937().method_75938())
+         texture, id -> layer("glow", class_12247.method_75927(GLOW).method_75934("Sampler0", id).method_75938())
       );
    }
 

@@ -31,6 +31,7 @@ import org.lwjgl.opengl.GL11;
 /** All drawing goes through here, because the renderer differs between Minecraft versions. This copy is for 1.21.1. */
 public final class Draw {
    private static final Map<class_2960, class_1921> GLASS_LAYERS = new HashMap<>();
+   private static final Map<class_2960, class_1921> GLOW_LAYERS = new HashMap<>();
    private static class_8251 sorting;
 
    private Draw() {
@@ -307,7 +308,12 @@ public final class Draw {
    }
 
    public static class_1921 glowLayer(class_2960 texture) {
-      return class_1921.method_23026(texture);
+      return GLOW_LAYERS.computeIfAbsent(texture, id -> {
+         // Added light looks the same in any order, so unlike the game's own layer this one is not sorted by distance.
+         class_1921 eyes = class_1921.method_23026(id);
+         return new class_1921("flipperv2_glow", eyes.method_23031(), eyes.method_23033(), 1536, false, false, eyes::method_23516, eyes::method_23518) {
+         };
+      });
    }
 
    /**

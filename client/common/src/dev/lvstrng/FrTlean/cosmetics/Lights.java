@@ -2,6 +2,7 @@ package dev.lvstrng.FrTlean.cosmetics;
 
 import dev.lvstrng.FrTlean.FrTlean;
 import dev.lvstrng.FrTlean.event.events.GameRenderListener;
+import dev.lvstrng.FrTlean.event.events.PacketReceiveListener;
 import dev.lvstrng.FrTlean.event.events.PacketSendListener;
 import dev.lvstrng.FrTlean.event.events.TickListener;
 import dev.lvstrng.FrTlean.module.modules.vfx.Light;
@@ -25,6 +26,7 @@ import net.minecraft.class_2338;
 import net.minecraft.class_239.class_240;
 import net.minecraft.class_243;
 import net.minecraft.class_265;
+import net.minecraft.class_2663;
 import net.minecraft.class_2824;
 import net.minecraft.class_2824.class_5908;
 import net.minecraft.class_2846;
@@ -39,7 +41,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 /** Draws the effects of the {@link Light} modules. Lines are painted, so they show on bright ground too, with added light around them. */
-public final class Lights implements TickListener, GameRenderListener, PacketSendListener {
+public final class Lights implements TickListener, GameRenderListener, PacketSendListener, PacketReceiveListener {
    private static final class_2960 BLOB = class_2960.method_60655("flipperv2", "textures/vfx/blob.png");
    private static final class_2960 PETAL = class_2960.method_60655("flipperv2", "textures/vfx/petal.png");
    private static final class_2960 FLAKE = class_2960.method_60655("flipperv2", "textures/vfx/flake.png");
@@ -58,6 +60,10 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
    private final Map<Integer, Long> fought = new HashMap<>();
    /** The free places where a block could go, as they were on the last tick: by the time the game reports a click, the block is there already. */
    private final List<class_2338> free = new ArrayList<>();
+   private final List<Bubble> bubbles = new ArrayList<>();
+   private final List<Pillar> totems = new ArrayList<>();
+   /** Totems that popped, told by the thread that reads the network. */
+   private final java.util.concurrent.ConcurrentLinkedQueue<class_2663> popped = new java.util.concurrent.ConcurrentLinkedQueue<>();
    private final List<class_2338> placing = new ArrayList<>();
    private class_2338 breaking;
    private int target = -1;
@@ -71,6 +77,15 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
    private Matrix4f camera = new Matrix4f();
    private class_243 eye = class_243.field_1353;
    private class_4598 buffers;
+   private final Canvas air = new Canvas(false);
+   private final Canvas heaven = new Canvas(true);
+   private Canvas canvas = this.air;
+   /** When and with which camera the sky was last drawn anew */
+   private long heavenAt;
+   private boolean heavenDomed;
+   private Matrix4f heavenCamera = new Matrix4f();
+   /** So slow is everything up there that nobody sees it stand still for this long. */
+   private static final long HEAVEN = 40_000_000L;
    double now;
    /** Only for the one on the menu's stage: the effect it shows, and where it is drawn instead of the world. */
    private Light only;
@@ -87,6 +102,9 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
    }
 
    private record Pillar(class_243 at, long born) {
+   }
+
+   private record Bubble(class_243 at, long born, float size, float drift) {
    }
 
    private record Flash(double[] box, long born, boolean broken) {
@@ -133,6 +151,7 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
          FrTlean.INSTANCE.getEventManager().add(TickListener.class, instance);
          FrTlean.INSTANCE.getEventManager().add(GameRenderListener.class, instance);
          FrTlean.INSTANCE.getEventManager().add(PacketSendListener.class, instance);
+         FrTlean.INSTANCE.getEventManager().add(PacketReceiveListener.class, instance);
       }
    }
 
@@ -178,6 +197,13 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
          }
       } else if (event.packet instanceof class_2846 action && this.on(Light.Kind.BLOCKS) != null) {
          this.breaking = action.method_12362().method_10062();
+      }
+   }
+
+   @Override
+   public void onPacketReceive(PacketReceiveListener.PacketReceiveEvent event) {
+      if (event.packet instanceof class_2663 status && status.method_11470() == 35 && Light.on(Light.Kind.TOTEM) != null && this.popped.size() < 20) {
+         this.popped.add(status);
       }
    }
 
@@ -227,6 +253,14 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
          }
       }
 
+      if (this.on(Light.Kind.BUBBLES) != null && this.bubbles.size() < 24) {
+         this.bubbles.add(new Bubble(at, System.nanoTime(), 0.85F + 0.3F * this.random.nextFloat(), this.random.nextFloat() * 6.28F));
+      }
+
+      if (this.sheet != null && this.on(Light.Kind.TOTEM) != null) {
+         this.totems.add(new Pillar(foot, System.nanoTime()));
+      }
+
       Light wave = this.on(Light.Kind.SHOCKWAVE);
       if (wave != null && wave.style() != Light.Burst.Kills) {
          this.ring(Light.Kind.SHOCKWAVE, foot);
@@ -271,10 +305,20 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
          this.pillars.clear();
          this.flashes.clear();
          this.fought.clear();
+         this.bubbles.clear();
+         this.totems.clear();
+         this.popped.clear();
          this.placing.clear();
          this.breaking = null;
          this.target = -1;
          return;
+      }
+
+      for (class_2663 status; (status = this.popped.poll()) != null; ) {
+         class_1297 owner = status.method_11469(FrTlean.mc.field_1687);
+         if (owner != null && this.totems.size() < 12) {
+            this.totems.add(new Pillar(Mc.pos(owner), System.nanoTime()));
+         }
       }
 
       Light jump = this.on(Light.Kind.JUMP_CIRCLE);
@@ -363,11 +407,59 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
    }
 
    class_4588 added(class_2960 texture) {
-      return this.sheet != null ? this.sheet.pen(texture, true) : Draw.buffer(this.buffers, Draw.glowLayer(texture));
+      return this.sheet != null ? this.sheet.pen(texture, true) : this.canvas.pen(texture, true);
    }
 
    class_4588 painted(class_2960 texture) {
-      return this.sheet != null ? this.sheet.pen(texture, false) : Draw.buffer(this.buffers, Draw.glassLayer(texture));
+      return this.sheet != null ? this.sheet.pen(texture, false) : this.canvas.pen(texture, false);
+   }
+
+   /** While on, each piece lies over the one before it; otherwise light simply goes over paint, which is a lot less work for the graphics card. */
+   void strict(boolean on) {
+      if (this.sheet == null) {
+         this.canvas.strict(on);
+      }
+   }
+
+   void barrier() {
+      if (this.sheet == null) {
+         this.canvas.barrier();
+      }
+   }
+
+   private void settle() {
+      this.air.draw(this.buffers, null);
+      this.buffers.method_22993();
+      this.air.clear();
+   }
+
+   private void heaven(boolean dome) {
+      long time = System.nanoTime();
+      Matrix4f turn = this.camera.mul(this.heavenCamera.transpose(new Matrix4f()), new Matrix4f());
+      // A quick look to the side would find the places empty that were behind the viewer.
+      if (time - this.heavenAt > HEAVEN || this.heavenDomed != dome || turn.m22() < 0.94F || turn.m00() < 0.94F) {
+         this.heavenAt = time;
+         this.heavenDomed = dome;
+         this.heavenCamera = new Matrix4f(this.camera);
+         turn = null;
+         this.heaven.clear();
+         this.canvas = this.heaven;
+
+         try {
+            if (dome) {
+               Sky.dome(this, this.eye, 1.0);
+               this.barrier();
+            }
+
+            Sky.lights(this);
+         } finally {
+            this.canvas = this.air;
+         }
+      }
+
+      this.heaven.draw(this.buffers, turn);
+      Sky.quick(this);
+      this.settle();
    }
 
    @Override
@@ -392,6 +484,8 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
       this.stars(delta);
       this.pillars();
       this.flashes();
+      this.bubbles();
+      this.totems();
       this.target(event.delta, delta);
       Light aura = this.on(Light.Kind.AURA);
       if (aura != null && (outside || aura.flag())) {
@@ -405,7 +499,9 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
 
       Light wings = this.on(Light.Kind.WINGS);
       if (wings != null && outside && !player.method_5767()) {
+         this.strict(true);
          Wings.draw(this, wings, player.field_6283, me);
+         this.strict(false);
       }
 
       Light hat = this.on(Light.Kind.HAT);
@@ -413,8 +509,9 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
          this.hat(hat, player.method_36454(), player.method_36455(), player.method_17682(), me);
       }
 
-      if (!this.skyDrawn) {
-         Sky.lights(this);
+      if (!this.skyDrawn && Sky.wanted()) {
+         this.settle();
+         this.heaven(false);
       }
 
       this.skyDrawn = false;
@@ -424,7 +521,7 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
       }
 
       this.particles();
-      this.buffers.method_22993();
+      this.settle();
    }
 
    /** The game has drawn its sky and nothing in front of it yet. */
@@ -438,9 +535,7 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
       lights.eye = Mc.camPos(FrTlean.mc.field_1773.method_19418());
       lights.camera = new Matrix4f(KillEffects.at(lights.eye).method_23760().method_23761());
       lights.buffers = own;
-      Sky.dome(lights, lights.eye, 1.0);
-      Sky.lights(lights);
-      own.method_22993();
+      lights.heaven(true);
       lights.skyDrawn = true;
    }
 
@@ -457,6 +552,8 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
          this.stars.clear();
          this.pillars.clear();
          this.flashes.clear();
+         this.bubbles.clear();
+         this.totems.clear();
       }
 
       this.camera = camera;
@@ -468,6 +565,8 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
       this.stars(delta);
       this.pillars();
       this.flashes();
+      this.bubbles();
+      this.totems();
       this.room = 7.0;
       this.middle = new class_243(0.0, 0.9, 0.0);
       this.particles();
@@ -636,6 +735,7 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
                this.line(trail, points, 0.035F * size, fade, phase);
             }
          }
+         case Veil -> this.veil(trail, steps, left, phase);
          case Motes -> {
             for (int i = 0; i < steps.size(); i += 2) {
                long seed = steps.get(i).time() >> 12;
@@ -647,6 +747,50 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
             }
          }
       }
+   }
+
+   /** A curtain as tall as you are: bright along its two edges, thin in the middle. */
+   private void veil(Light light, List<Step> steps, float[] left, Along phase) {
+      class_4588 out = this.added(Vfx.GLOW);
+      double tall = 1.75 * Math.min(1.4, light.size());
+      int count = steps.size();
+      Vector3f[] before = null;
+      int[] tints = null;
+      List<Vector3f> low = new ArrayList<>(count);
+      List<Vector3f> high = new ArrayList<>(count);
+
+      for (int i = 0; i < count; i++) {
+         class_243 at = steps.get(i).at();
+         Vector3f[] row = new Vector3f[4];
+
+         for (int k = 0; k < 4; k++) {
+            row[k] = this.view(at.field_1352, at.field_1351 + 0.05 + tall * k / 3.0, at.field_1350);
+         }
+
+         double turn = phase.at((float)i / count);
+         // Folds run along it like in a curtain.
+         float fold = 0.78F + 0.22F * (float)Math.sin(steps.get(i).time() / 1.0E9 % 1000.0 * 14.0);
+         int edge = Vfx.light(light.tint(), left[i] * 0.42F * fold, turn);
+         int thin = Vfx.light(light.tint(), left[i] * 0.10F * fold, turn + 0.12);
+         int[] now = {edge, thin, thin, edge};
+         low.add(row[0]);
+         high.add(row[3]);
+         if (before != null) {
+            for (int k = 0; k < 3; k++) {
+               this.flat(
+                  out, new Vector3f[]{before[k], row[k], row[k + 1], before[k + 1]}, new float[]{0.5F, 0.5F, 0.5F, 0.5F, 0.5F, 0.5F, 0.5F, 0.5F},
+                  new int[]{tints[k], now[k], now[k + 1], tints[k + 1]}
+               );
+            }
+         }
+
+         before = row;
+         tints = now;
+      }
+
+      Along fade = t -> left[Math.round(t * (left.length - 1))] * 0.9F;
+      this.line(light, low, 0.016, fade, phase);
+      this.line(light, high, 0.016, fade, phase);
    }
 
    private interface Paint {
@@ -762,6 +906,26 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
                }
             }
             case Dashes -> this.annulus(light, at, EAST, SOUTH, light.size() * open, 0.07, turn -> fade * Vfx.smooth(0.0, 0.5, Math.cos((turn + spin) * TURN * 8.0)), spin);
+            case Portal -> {
+               // Threads of light that chase each other round the ring, some a little inside, some outside.
+               for (int i = 0; i < 9; i++) {
+                  double seed = Vfx.hash(i * 5L + 2L);
+                  double head = TURN * (i / 9.0) + t * (4.5 + 3.0 * seed);
+                  double long_ = 1.5 + 1.6 * Vfx.hash(i * 5L + 3L);
+                  List<Vector3f> points = new ArrayList<>(25);
+
+                  for (int k = 0; k <= 24; k++) {
+                     double a = head - long_ * k / 24.0;
+                     double r = light.size() * open * (0.90 + 0.17 * seed + 0.07 * Math.sin(a * 2.0 + i * 1.7) - 0.10 * k / 24.0);
+                     points.add(this.view(at.field_1352 + Math.cos(a) * r, at.field_1351 + 0.10 * seed, at.field_1350 + Math.sin(a) * r));
+                  }
+
+                  double shade = i / 9.0;
+                  this.line(light, points, 0.012 + 0.016 * seed, x -> fade * (1.0 - x) * Math.min(1.0, x * 9.0 + 0.2), x -> shade + x * 0.3);
+               }
+
+               this.annulus(light, at, EAST, SOUTH, light.size() * open * 0.98, 0.025, turn -> fade * 0.45F, spin);
+            }
             case Star -> {
                this.annulus(light, at, EAST, SOUTH, light.size() * open, 0.04, turn -> fade, spin);
 
@@ -892,6 +1056,100 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
       }
    }
 
+   /** Round rings that always face the viewer, with a shine on them, that burst into drops. */
+   private void bubbles() {
+      Light light = this.on(Light.Kind.BUBBLES);
+      if (light == null) {
+         this.bubbles.clear();
+         return;
+      }
+
+      this.bubbles.removeIf(bubble -> Vfx.age(bubble.born()) > light.time() + 0.35F);
+
+      for (Bubble bubble : this.bubbles) {
+         double age = Vfx.age(bubble.born());
+         double t = age / light.time();
+         Vector3f middle = this.view(bubble.at().method_1031(0.06 * Math.sin(age * 2.0 + bubble.drift()), 0.35 * age, 0.06 * Math.cos(age * 2.0 + bubble.drift())));
+         if (middle.z > -0.3F) {
+            continue;
+         }
+
+         Vector3f[] axes = facing(middle);
+         double r = 0.42 * light.size() * bubble.size() * (0.25 + 0.75 * Vfx.easeOut(t / 0.35));
+         double phase = bubble.drift();
+         if (t < 1.0) {
+            float shine = Vfx.smooth(0.0, 0.08, t);
+            // It wobbles, more at first.
+            double wobble = 0.07 * Math.exp(-2.5 * t) + 0.015;
+            List<Vector3f> edge = new ArrayList<>(33);
+
+            for (int i = 0; i <= 32; i++) {
+               double a = TURN * i / 32.0;
+               double wide = r * (1.0 + wobble * Math.sin(2.0 * a + age * 9.0));
+               edge.add(on(axes, Math.cos(a) * wide, Math.sin(a) * wide));
+            }
+
+            Vfx.billboard(this.added(Vfx.GLOW), middle, (float)(r * 1.5), 0.0F, Vfx.light(light.tint(), shine * (0.10F + 0.22F * light.glow()), phase));
+            this.ribbon(this.painted(Vfx.SOFT), edge, 0.030 * light.size(), k -> shine * (0.55 + 0.40 * Math.sin(k * TURN + phase)), k -> phase + k * 0.8, light.tint(), false);
+            List<Vector3f> gleam = new ArrayList<>(8);
+
+            for (int i = 0; i <= 7; i++) {
+               double a = 1.95 + 0.85 * i / 7.0;
+               gleam.add(on(axes, Math.cos(a) * r * 0.74, Math.sin(a) * r * 0.74));
+            }
+
+            this.ribbon(this.painted(Vfx.SOFT), gleam, 0.032 * light.size(), k -> shine * 0.95 * Math.sin(Math.PI * k), k -> 0.0, Light.Tint.White, false);
+         } else {
+            double out = (age - light.time()) / 0.35;
+            float left = 1.0F - (float)out;
+
+            for (int i = 0; i < 12; i++) {
+               double a = TURN * (i + Vfx.hash(i + 3L) * 0.6) / 12.0;
+               double away = r * (1.0 + 0.55 * Vfx.easeOut(out) * (0.6 + 0.8 * Vfx.hash(i + 11L)));
+               this.dot(light, on(axes, Math.cos(a) * away, Math.sin(a) * away - 0.12 * out * out), 0.028F * light.size() * (0.4F + 0.6F * left), left, phase + i / 12.0);
+            }
+         }
+      }
+   }
+
+   /** Two rings that run up around somebody and a fountain of sparks. */
+   private void totems() {
+      Light light = this.on(Light.Kind.TOTEM);
+      if (light == null) {
+         this.totems.clear();
+         return;
+      }
+
+      this.totems.removeIf(totem -> Vfx.age(totem.born()) > light.time());
+
+      for (Pillar totem : this.totems) {
+         double t = Vfx.age(totem.born()) / light.time();
+         float fade = 1.0F - Vfx.smooth(0.5, 1.0, t);
+         float size = light.size();
+
+         for (int i = 0; i < 2; i++) {
+            double late = Math.max(0.0, Math.min(1.0, (t - i * 0.12) / 0.7));
+            float soft = (float)Math.sin(Math.PI * Math.sqrt(late));
+            this.annulus(light, totem.at().method_1031(0.0, 0.1 + 2.1 * late, 0.0), EAST, SOUTH, size * (0.45 + 0.75 * Vfx.easeOut(late)), 0.045, turn -> soft * 0.9F, i * 0.3 + t);
+         }
+
+         long seed = totem.born() >> 10;
+         class_4588 out = this.added(Vfx.GLINT);
+
+         for (int i = 0; i < 44; i++) {
+            double a = TURN * Vfx.hash(seed + i * 7L);
+            double fast = 0.5 + 0.9 * Vfx.hash(seed + i * 11L);
+            double away = size * 1.5 * fast * Vfx.easeOut(t);
+            double up = 1.0 + size * (3.6 * fast * t - 3.4 * t * t) + 0.7 * Vfx.hash(seed + i * 13L);
+            float blink = 0.6F + 0.4F * (float)Math.sin(t * 40.0 + i * 1.9);
+            Vfx.billboard(
+               out, this.view(totem.at().method_1031(Math.cos(a + t) * away, up, Math.sin(a + t) * away)), (float)(0.10 + 0.13 * Vfx.hash(seed + i * 17L)) * size, (float)(t * 2.0 + i),
+               Vfx.light(light.tint(), fade * blink, i / 44.0)
+            );
+         }
+      }
+   }
+
    private void flashes() {
       Light light = this.on(Light.Kind.BLOCKS);
       if (light == null) {
@@ -970,6 +1228,25 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
          case Orbit -> {
             for (int i = 0; i < 3; i++) {
                this.comet(light, at, wide, tall, i, shown, 2.6);
+            }
+         }
+         case Souls -> {
+            // Three round lights on crossing paths, each with a long tail that thins out.
+            class_4588 out = this.added(Vfx.GLOW);
+
+            for (int i = 0; i < 3; i++) {
+               for (int k = 0; k < 30; k++) {
+                  double when = this.now * 3.1 - k * 0.055;
+                  double a = when + TURN * i / 3.0;
+                  double lift = tall * (0.5 + 0.36 * Math.sin(when * 0.83 + i * TURN / 3.0));
+                  float left = 1.0F - k / 30.0F;
+                  Vector3f spot = this.view(at.method_1031(Math.cos(a) * wide, lift, Math.sin(a) * wide));
+                  Vfx.billboard(out, spot, (float)(0.05 + 0.17 * left) * light.size(), 0.0F, Vfx.light(light.tint(), shown * left * left * 0.75F, i / 3.0 + k * 0.012));
+               }
+
+               double a = this.now * 3.1 + TURN * i / 3.0;
+               Vector3f head = this.view(at.method_1031(Math.cos(a) * wide, tall * (0.5 + 0.36 * Math.sin(this.now * 3.1 * 0.83 + i * TURN / 3.0)), Math.sin(a) * wide));
+               Vfx.billboard(out, head, 0.10F * light.size(), 0.0F, Vfx.light(shown));
             }
          }
          case Helix -> {
@@ -1263,11 +1540,10 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
          }
          case Eclipse -> {
             this.annulus(light, at, right, forward, r * 1.06, 0.045, turn -> 0.55F + 0.4F * (float)Math.pow(0.5 + 0.5 * Math.cos((turn - this.now * 0.18) * TURN), 3.0), 0.0);
-            if (this.sheet == null) {
-               this.buffers.method_22993();
-            }
+            this.barrier();
 
             this.dark(at.method_1019(up.method_1021(0.004)), right, forward, r);
+            this.barrier();
          }
          case Broken -> {
             for (int i = 0; i < 5; i++) {
@@ -1338,11 +1614,17 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
       double time = this.now * light.time();
       class_243 middle = this.middle == null ? this.eye : this.middle;
       class_243 away = middle.method_1020(this.eye);
-      class_2960 picture = style == Light.Drift.Snow ? FLAKE : style == Light.Drift.Petals ? PETAL : null;
-      class_4588 out = picture != null ? this.painted(picture) : this.added(style == Light.Drift.Glints ? Vfx.GLINT : Vfx.GLOW);
+      class_2960 picture = style == Light.Drift.Snow ? FLAKE : style == Light.Drift.Petals ? PETAL : style == Light.Drift.Hearts ? heart() : null;
+      class_4588 out = picture != null ? this.painted(picture) : this.added(style == Light.Drift.Glints ? Vfx.GLINT : style == Light.Drift.Shapes ? Vfx.SOFT : Vfx.GLOW);
+      boolean links = style == Light.Drift.Links;
+      // Every dot looks at every other one, so there are never more than a hundred.
+      int count = Math.round(light.size());
+      count = links ? Math.min(100, count) : count;
+      Vector3f[] dots = links ? new Vector3f[count] : null;
+      float[] shines = links ? new float[count] : null;
 
-      for (int i = 0; i < Math.round(light.size()); i++) {
-         double fall = style == Light.Drift.Snow ? -0.9 : style == Light.Drift.Petals ? -0.7 : 0.10;
+      for (int i = 0; i < count; i++) {
+         double fall = style == Light.Drift.Snow ? -0.9 : style == Light.Drift.Petals ? -0.7 : style == Light.Drift.Hearts ? 0.35 : 0.10;
          double x = Vfx.hash(i * 3L + 1L) * this.room + 0.7 * Math.sin(time * 0.6 + i) + (picture != null ? time * 0.35 : 0.0);
          double y = Vfx.hash(i * 3L + 2L) * this.room + time * fall * (0.7 + 0.6 * Vfx.hash(i + 900L));
          double z = Vfx.hash(i * 3L + 3L) * this.room + 0.7 * Math.cos(time * 0.5 + i * 1.3);
@@ -1358,10 +1640,103 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
          Vector3f at = this.camera.transformDirection(new Vector3f((float)(dx + away.field_1352), (float)(dy + away.field_1351), (float)(dz + away.field_1350)));
          float blink = (float)Math.pow(0.5 + 0.5 * Math.sin(time * 1.4 + i * 2.1), 2.0);
          float size = 0.6F + 0.8F * (float)Vfx.hash(i + 300L);
+         if (links) {
+            dots[i] = at;
+            shines[i] = near;
+            Vfx.billboard(out, at, 0.10F * size, 0.0F, Vfx.light(light.tint(), near, i * 0.13));
+            continue;
+         }
+
+         if (style == Light.Drift.Shapes) {
+            this.shape(light, out, at, i, time, near, 0.17F * size);
+            continue;
+         }
+
+         if (style == Light.Drift.Hearts) {
+            Vfx.billboard(out, at, 0.13F * size, (float)(0.35 * Math.sin(time * 1.1 + i)), Vfx.paint(light.tint(), near * 0.95F, i * 0.13));
+            continue;
+         }
+
          if (picture != null) {
             Vfx.billboard(out, at, (style == Light.Drift.Petals ? 0.085F : 0.06F) * size, (float)(time * (Vfx.hash(i + 60L) - 0.5) * 2.0 + i), Vfx.paint(light.tint(), near * 0.9F, i * 0.13));
          } else {
             Vfx.billboard(out, at, (style == Light.Drift.Glints ? 0.10F : 0.085F) * size, i, Vfx.light(light.tint(), near * (0.15F + 0.85F * blink), i * 0.13));
+         }
+      }
+
+      if (links) {
+         this.links(light, dots, shines);
+      }
+   }
+
+   private static final float[][] CUBE = {{-1, -1, -1}, {1, -1, -1}, {1, -1, 1}, {-1, -1, 1}, {-1, 1, -1}, {1, 1, -1}, {1, 1, 1}, {-1, 1, 1}};
+   private static final int[][] CUBE_EDGES = {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6}, {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
+   private static final float[][] PYRAMID = {{-1.2F, -0.9F, -1.2F}, {1.2F, -0.9F, -1.2F}, {1.2F, -0.9F, 1.2F}, {-1.2F, -0.9F, 1.2F}, {0, 1.3F, 0}};
+   private static final int[][] PYRAMID_EDGES = {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {0, 4}, {1, 4}, {2, 4}, {3, 4}};
+
+   /** The edges of a small cube or pyramid that tumbles. */
+   private void shape(Light light, class_4588 out, Vector3f at, int index, double time, float strength, float half) {
+      if (at.z > -0.3F) {
+         return;
+      }
+
+      boolean cube = index % 2 == 0;
+      Vector3f[] ends = new Vector3f[cube ? 8 : 5];
+      float spin = (float)(time * (0.5 + 0.7 * Vfx.hash(index + 70L)) + index);
+
+      for (int i = 0; i < ends.length; i++) {
+         float[] from = cube ? CUBE[i] : PYRAMID[i];
+         Vector3f end = new Vector3f(from[0], from[1], from[2]).mul(half).rotateX(spin * 0.7F).rotateY(spin);
+         ends[i] = this.camera.transformDirection(end).add(at);
+      }
+
+      int tint = Vfx.light(light.tint(), strength * 0.9F, index * 0.13);
+
+      for (int[] edge : cube ? CUBE_EDGES : PYRAMID_EDGES) {
+         Vfx.beam(out, ends[edge[0]], ends[edge[1]], 1.8F, tint, tint);
+      }
+   }
+
+   private static class_2960 heart;
+
+   private static class_2960 heart() {
+      if (heart == null) {
+         java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+         java.awt.Graphics2D g = image.createGraphics();
+         g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+         java.awt.geom.Path2D.Float path = new java.awt.geom.Path2D.Float();
+         path.moveTo(32.0, 56.0);
+         path.curveTo(10.0, 41.0, 4.0, 29.0, 6.0, 20.0);
+         path.curveTo(9.0, 7.0, 26.0, 5.0, 32.0, 17.0);
+         path.curveTo(38.0, 5.0, 55.0, 7.0, 58.0, 20.0);
+         path.curveTo(60.0, 29.0, 54.0, 41.0, 32.0, 56.0);
+         g.setPaint(new java.awt.GradientPaint(0.0F, 8.0F, java.awt.Color.WHITE, 0.0F, 58.0F, new java.awt.Color(0xC8C0D0)));
+         g.fill(path);
+         g.dispose();
+         heart = class_2960.method_60655("flipperv2", "drawn/heart");
+         FrTlean.mc.method_1531().method_4616(heart, Draw.texture("heart", dev.lvstrng.FrTlean.gui.SoundCard.image(image, false), true));
+      }
+
+      return heart;
+   }
+
+   /** Thin lines between dots that are close to each other, three for each at most. */
+   private void links(Light light, Vector3f[] dots, float[] shines) {
+      class_4588 out = this.added(Vfx.SOFT);
+      float reach = (float)this.room * 0.17F;
+
+      for (int i = 0; i < dots.length; i++) {
+         Vector3f a = dots[i];
+         int lines = 0;
+
+         for (int k = i + 1; a != null && k < dots.length && lines < 3; k++) {
+            Vector3f b = dots[k];
+            float far = b == null ? reach * reach : a.distanceSquared(b);
+            if (far < reach * reach && a.z < -0.1F && b.z < -0.1F) {
+               lines++;
+               float bright = 0.55F * Math.min(shines[i], shines[k]) * (1.0F - (float)Math.sqrt(far) / reach);
+               Vfx.beam(out, a, b, 1.6F, Vfx.light(light.tint(), bright, i * 0.13), Vfx.light(light.tint(), bright, k * 0.13));
+            }
          }
       }
    }

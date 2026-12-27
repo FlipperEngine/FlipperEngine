@@ -47,7 +47,9 @@ public final class Light extends Module {
       SKY("Sky Color", "The whole sky in your own colors, also over the sky of a resource pack"),
       GALAXY("Galaxy", "A milky way full of stars turns slowly over your head"),
       METEORS("Meteors", "Shooting stars fall over the whole sky"),
-      MOON("Big Moon", "A huge moon stands in the sky");
+      MOON("Big Moon", "A huge moon stands in the sky"),
+      BUBBLES("Hit Bubbles", "A soap bubble grows where you hit somebody, and bursts"),
+      TOTEM("Totem Burst", "Rings and sparks shoot up around everybody whose totem pops");
 
       final String title;
       final String about;
@@ -88,15 +90,15 @@ public final class Light extends Module {
       }
    }
 
-   public enum Trail { Line, Path, Helix, Motes }
+   public enum Trail { Line, Path, Helix, Motes, Veil }
    public enum Aura { Orbit, Fireflies, Constellation, Rising }
    public enum Halo { Ring, Double, Crown, Stars, Eclipse, Broken }
-   public enum Jump { Ring, Ripple, Dashes, Star }
-   public enum Marker { Ring, Orbit, Helix, Crystals, Brackets, Triangle, Star, Scan, Cage, Arrows }
+   public enum Jump { Ring, Ripple, Dashes, Star, Portal }
+   public enum Marker { Ring, Orbit, Helix, Crystals, Brackets, Triangle, Star, Scan, Cage, Arrows, Souls }
    public enum Paint { Fade, Plain, Theme, Rainbow }
    public enum Moon { Full, Crescent, Eclipse, Ringed }
    public enum Burst { Hits, Kills, Both }
-   public enum Drift { Fireflies, Snow, Petals, Glints }
+   public enum Drift { Fireflies, Snow, Petals, Glints, Links, Hearts, Shapes }
    public enum Wing { Feather, Butterfly, Bone }
    public enum Cross { Cross, Dot, Circle, Arrow, Eye }
 
@@ -225,9 +227,19 @@ public final class Light extends Module {
             this.addGlow();
             this.night();
          }
+         case BUBBLES -> {
+            this.size("Size", 0.3, 3.0, 1.0, "How big the bubbles get");
+            this.time("Time", 0.3, 3.0, 1.1, "Seconds until they burst");
+            this.addGlow();
+         }
+         case TOTEM -> {
+            this.size("Size", 0.5, 3.0, 1.0, "How far the burst reaches");
+            this.time("Time", 0.5, 4.0, 1.8, "Seconds until it is gone");
+            this.addGlow();
+         }
       }
 
-      this.tint = new ModeSetting<>(EncryptedString.of("Color"), kind == Kind.LANTERNS ? Tint.Gold : kind == Kind.AURORA ? Tint.Green : kind == Kind.GALAXY ? Tint.Violet : kind == Kind.METEORS ? Tint.Ice : Tint.White, Tint.class);
+      this.tint = new ModeSetting<>(EncryptedString.of("Color"), kind == Kind.LANTERNS || kind == Kind.TOTEM ? Tint.Gold : kind == Kind.BUBBLES ? Tint.Ice : kind == Kind.AURORA ? Tint.Green : kind == Kind.GALAXY ? Tint.Violet : kind == Kind.METEORS ? Tint.Ice : Tint.White, Tint.class);
       if (kind != Kind.SKY) {
          this.addSettings(this.tint);
       }

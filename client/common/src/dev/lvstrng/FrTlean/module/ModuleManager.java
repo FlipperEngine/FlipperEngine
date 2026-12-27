@@ -149,13 +149,15 @@ public final class ModuleManager implements ButtonListener {
       }
 
       for (Light.Kind kind : Light.Kind.values()) {
-         if (kind.ordinal() >= Light.Kind.WINGS.ordinal()) {
+         if (kind.ordinal() >= Light.Kind.WINGS.ordinal() && kind.ordinal() < Light.Kind.BUBBLES.ordinal()) {
             this.add(new Light(kind));
          }
       }
 
       this.add(new SwingAnimation());
       this.add(new Sprint());
+      this.add(new Light(Light.Kind.BUBBLES));
+      this.add(new Light(Light.Kind.TOTEM));
    }
 
    public List<Module> getEnabledModules() {

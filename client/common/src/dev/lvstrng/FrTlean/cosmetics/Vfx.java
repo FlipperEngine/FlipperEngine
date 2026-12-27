@@ -82,6 +82,11 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
    private class_243 ground = class_243.field_1353;
    private Object world;
    private final Frame frame = new Frame();
+   private static final class_4665 FLAT = new class_4587().method_23760();
+   /** This frame's camera */
+   private static Matrix4f camera = new Matrix4f();
+   private static class_243 from = class_243.field_1353;
+   private final Canvas canvas = new Canvas(false);
 
    record JumpEye(class_243 at, float yaw, long born) {
    }
@@ -191,15 +196,15 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
 
          // Glass shows what is behind it, so the furthest one comes first.
          near.sort(Comparator.comparingDouble((class_1511 crystal) -> crystal.method_5858(FrTlean.mc.field_1724)).reversed());
-         near.forEach(crystal -> glass(buffers, crystal, delta));
-         buffers.method_22993();
+         near.forEach(crystal -> this.glass(crystal, delta));
+         this.settle(buffers);
       }
 
       for (class_1297 entity : FrTlean.mc.field_1687.method_18112()) {
          if (entity instanceof class_1511 && entity.method_5858(FrTlean.mc.field_1724) < 64.0 * 64.0) {
             class_243 middle = Mc.pos(entity).method_1031(0.0, 1.0, 0.0);
             if (effect.second() > 0.0F) {
-               shine(Draw.buffer(buffers, Draw.glowLayer(GLOW)), view(middle), effect, entity.method_5628(), now);
+               shine(this.canvas.pen(GLOW, true), view(middle), effect, entity.method_5628(), now);
             }
          }
       }
@@ -207,7 +212,7 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
       for (class_1297 entity : FrTlean.mc.field_1687.method_18112()) {
          if (entity instanceof class_1511 && entity.method_5858(FrTlean.mc.field_1724) < 48.0 * 48.0) {
             class_243 middle = Mc.pos(entity).method_1031(0.0, 1.0, 0.0);
-            glints(Draw.buffer(buffers, Draw.glowLayer(GLINT)), Vfx::view, middle, effect, entity.method_5628(), now);
+            glints(this.canvas.pen(GLINT, true), Vfx::view, middle, effect, entity.method_5628(), now);
          }
       }
    }
@@ -310,18 +315,18 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
    }
 
    /** Clear panes in the frames of the crystal, turning and floating together with them. */
-   private static void glass(class_4598 buffers, class_1511 crystal, float delta) {
+   private void glass(class_1511 crystal, float delta) {
       float age = crystal.field_7034 + delta;
-      class_4665[][] shells = shells(KillEffects.at(crystal.method_30950(delta).method_1031(0.0, floats(age), 0.0)), age);
+      class_4665[][] shells = shells(at(crystal.method_30950(delta).method_1031(0.0, floats(age), 0.0)), age);
       class_4665[] cubes = shells[0];
       class_4665[] frames = shells[1];
-      class_4588 out = Draw.buffer(buffers, Draw.glassLayer(PANE));
+      class_4588 out = this.canvas.pen(PANE, false);
       cube(out, cubes[0], 0xFFFFFFFF, -1);
       cube(out, cubes[1], 0xFFFFFFFF, -1);
       cube(out, cubes[1], 0xFFFFFFFF, 1);
       cube(out, cubes[0], 0xFFFFFFFF, 1);
       // The game shades the sides of the frame that face down; this lifts them back to white.
-      class_4588 shine = Draw.buffer(buffers, Draw.glowLayer(CRYSTAL));
+      class_4588 shine = this.canvas.pen(CRYSTAL, true);
       cube(shine, frames[1], light(0.32F), 1, FRAME);
       cube(shine, frames[0], light(0.32F), 1, FRAME);
    }
@@ -356,6 +361,13 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
       }
    }
 
+   /** A place in the world as the viewer sees it. */
+   private static class_4587 at(class_243 place) {
+      class_4587 pose = new class_4587();
+      pose.method_34425(new Matrix4f().translation(view(place)).mul(camera));
+      return pose;
+   }
+
    static double hash(long seed) {
       seed = (seed ^ seed >>> 30) * 0xBF58476D1CE4E5B9L;
       seed = (seed ^ seed >>> 27) * 0x94D049BB133111EBL;
@@ -365,15 +377,26 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
    // Shapes in camera space
 
    static Vector3f view(class_243 at) {
-      return KillEffects.at(at).method_23760().method_23761().getTranslation(new Vector3f());
+      return camera.transformDirection(new Vector3f((float)(at.field_1352 - from.field_1352), (float)(at.field_1351 - from.field_1351), (float)(at.field_1350 - from.field_1350)));
    }
 
    static void vertex(class_4588 out, class_4665 entry, Vector3f at, float u, float v, int argb) {
+      if (out instanceof Canvas.Pen pen) {
+         if (entry == FLAT) {
+            pen.add(at.x, at.y, at.z, u, v, argb);
+         } else {
+            Vector3f moved = entry.method_23761().transformPosition(at, new Vector3f());
+            pen.add(moved.x, moved.y, moved.z, u, v, argb);
+         }
+
+         return;
+      }
+
       out.method_56824(entry, at.x, at.y, at.z).method_39415(argb).method_22913(u, v).method_22922(class_4608.field_21444).method_60803(LIT).method_60831(entry, 0.0F, 1.0F, 0.0F);
    }
 
    static class_4665 flat() {
-      return new class_4587().method_23760();
+      return FLAT;
    }
 
    /** Always turned towards the viewer; angle in radians. */
@@ -384,6 +407,14 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
 
       float c = (float)Math.cos(angle) * half;
       float s = (float)Math.sin(angle) * half;
+      if (out instanceof Canvas.Pen pen) {
+         pen.add(at.x - c + s, at.y - s - c, at.z, 0.0F, 1.0F, argb);
+         pen.add(at.x + c + s, at.y + s - c, at.z, 1.0F, 1.0F, argb);
+         pen.add(at.x + c - s, at.y + s + c, at.z, 1.0F, 0.0F, argb);
+         pen.add(at.x - c - s, at.y - s + c, at.z, 0.0F, 0.0F, argb);
+         return;
+      }
+
       class_4665 entry = flat();
       vertex(out, entry, new Vector3f(at.x - c + s, at.y - s - c, at.z), 0.0F, 1.0F, argb);
       vertex(out, entry, new Vector3f(at.x + c + s, at.y + s - c, at.z), 1.0F, 1.0F, argb);
@@ -416,11 +447,24 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
     * @param only 1 for pieces that face the viewer, -1 for those that face away, 0 for all
     */
    static void quad(class_4588 out, class_4665 entry, Vector3f[] p, float[] uv, int[] argb, int only) {
-      Matrix4f matrix = entry.method_23761();
-      Vector3f a = matrix.transformPosition(p[0], new Vector3f());
-      Vector3f b = matrix.transformPosition(p[1], new Vector3f());
-      Vector3f c = matrix.transformPosition(p[2], new Vector3f());
-      boolean towards = b.sub(a).cross(c.sub(a)).dot(a) < 0.0F;
+      boolean towards;
+      if (entry == FLAT) {
+         Vector3f a = p[0];
+         float bx = p[1].x - a.x;
+         float by = p[1].y - a.y;
+         float bz = p[1].z - a.z;
+         float cx = p[2].x - a.x;
+         float cy = p[2].y - a.y;
+         float cz = p[2].z - a.z;
+         towards = (by * cz - bz * cy) * a.x + (bz * cx - bx * cz) * a.y + (bx * cy - by * cx) * a.z < 0.0F;
+      } else {
+         Matrix4f matrix = entry.method_23761();
+         Vector3f a = matrix.transformPosition(p[0], new Vector3f());
+         Vector3f b = matrix.transformPosition(p[1], new Vector3f());
+         Vector3f c = matrix.transformPosition(p[2], new Vector3f());
+         towards = b.sub(a).cross(c.sub(a)).dot(a) < 0.0F;
+      }
+
       if (only == 0 || only > 0 == towards) {
          for (int i = 0; i < 4; i++) {
             int at = towards ? i : 3 - i;
@@ -696,11 +740,13 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
          return;
       }
 
+      from = Mc.camPos(FrTlean.mc.field_1773.method_19418());
+      camera = new Matrix4f(KillEffects.at(from).method_23760().method_23761());
       class_4598 buffers = FrTlean.mc.method_22940().method_23000();
       Effect crystal = Effect.on(Effect.Kind.CRYSTAL);
       if (crystal != null) {
          this.crystals(buffers, crystal, event.delta);
-         buffers.method_22993();
+         this.settle(buffers);
       }
 
       Effect jump = Effect.on(Effect.Kind.JUMP_EYE);
@@ -724,11 +770,17 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
       }
    }
 
+   private void settle(class_4598 buffers) {
+      this.canvas.draw(buffers, null);
+      buffers.method_22993();
+      this.canvas.clear();
+   }
+
    /** One picture of the Jump Eye flat on the ground: a faint light, the circle, and the eye that opens and shuts inside it. */
    private static void ground(class_4598 buffers, JumpEye eye, class_2960 picture, Effect effect) {
       boolean halo = picture == GLOW;
       ground(
-         () -> Draw.buffer(buffers, halo ? Draw.glowLayer(picture) : Draw.glassLayer(picture)), KillEffects.at(eye.at().method_1031(0.0, halo ? 0.015 : 0.03, 0.0)).method_23760(), eye, picture, effect
+         () -> Draw.buffer(buffers, halo ? Draw.glowLayer(picture) : Draw.glassLayer(picture)), at(eye.at().method_1031(0.0, halo ? 0.015 : 0.03, 0.0)).method_23760(), eye, picture, effect
       );
    }
 
@@ -824,8 +876,7 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
          pos.method_10263() + bounds.field_1320, pos.method_10264() + bounds.field_1325, pos.method_10260() + bounds.field_1324
       }, effect.first());
       lines(
-         texture -> Draw.buffer(buffers, Draw.glowLayer(texture)), texture -> Draw.buffer(buffers, Draw.glassLayer(texture)), Vfx::view, this.frame, effect, 1.0F, false,
-         buffers::method_22993
+         texture -> this.canvas.pen(texture, true), texture -> this.canvas.pen(texture, false), Vfx::view, this.frame, effect, 1.0F, false, () -> this.settle(buffers)
       );
    }
 

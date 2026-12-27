@@ -39,7 +39,10 @@ import net.minecraft.class_8685;
 import net.minecraft.class_2824.class_5908;
 import net.minecraft.class_4587.class_4665;
 import net.minecraft.class_4597.class_4598;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 public final class KillEffects implements TickListener, GameRenderListener, PacketSendListener {
    private static KillEffects instance;
@@ -221,6 +224,8 @@ public final class KillEffects implements TickListener, GameRenderListener, Pack
             }
          }
 
+         HALOS.draw(var5, null);
+         HALOS.clear();
          var5.method_22993();
       } else {
          this.lastFrame = 0L;
@@ -247,54 +252,64 @@ public final class KillEffects implements TickListener, GameRenderListener, Pack
       }
    }
 
-   static void mesh(class_4587 var0, class_4597 var1, Mesh var2, int var3, float var4) {
-      var0.method_22903();
-      var0.method_22905(-0.0625F, -0.0625F, 0.0625F);
-      class_4665 var5 = var0.method_23760();
-      class_4588 var6 = Draw.buffer(var1, Draw.meshLayer(WHITE));
+   /** The light around all models of a frame. It is handed over in one go after them. */
+   private static final Canvas HALOS = new Canvas(false);
+   private static final Vector3f CORNER = new Vector3f();
+   private static final float[] FACE = new float[12];
 
-      for (int var7 = 0; var7 < var2.pos.size(); var7++) {
-         float[] var8 = var2.pos.get(var7);
-         float[] var9 = var2.nrm.get(var7);
-         int[] var10 = var2.col.get(var7);
-         int var11 = var2.glow.get(var7) ? 15728880 : var3;
+   /** Writes the three corners of a face as the viewer sees them; the fourth is the third again. */
+   private static void corners(Matrix4f turn, float[] from) {
+      for (int i = 0; i < 4; i++) {
+         int k = Math.min(i, 2) * 3;
+         turn.transformPosition(CORNER.set(from[k], from[k + 1], from[k + 2]));
+         FACE[i * 3] = CORNER.x;
+         FACE[i * 3 + 1] = CORNER.y;
+         FACE[i * 3 + 2] = CORNER.z;
+      }
+   }
 
-         for (int var12 = 0; var12 < 4; var12++) {
-            int var13 = Math.min(var12, 2);
-            var6.method_56824(var5, var8[var13 * 3], var8[var13 * 3 + 1], var8[var13 * 3 + 2])
-               .method_39415(var10[var13])
-               .method_22913(0.5F, 0.5F)
-               .method_22922(class_4608.field_21444)
-               .method_60803(var11)
-               .method_60831(var5, var9[var13 * 3], var9[var13 * 3 + 1], var9[var13 * 3 + 2]);
+   static void mesh(class_4587 pose, class_4597 buffers, Mesh mesh, int light, float glow) {
+      pose.method_22903();
+      pose.method_22905(-0.0625F, -0.0625F, 0.0625F);
+      class_4665 entry = pose.method_23760();
+      Matrix4f turn = entry.method_23761();
+      Matrix3f normals = entry.method_23762();
+      class_4588 out = Draw.buffer(buffers, Draw.meshLayer(WHITE));
+
+      for (int f = 0; f < mesh.pos.size(); f++) {
+         corners(turn, mesh.pos.get(f));
+         float[] facing = mesh.nrm.get(f);
+         int[] color = mesh.col.get(f);
+         int lit = mesh.glow.get(f) ? FULL_BRIGHT : light;
+
+         for (int i = 0; i < 4; i++) {
+            int k = Math.min(i, 2);
+            normals.transform(CORNER.set(facing[k * 3], facing[k * 3 + 1], facing[k * 3 + 2])).normalize();
+            out.method_23919(
+               FACE[i * 3], FACE[i * 3 + 1], FACE[i * 3 + 2], color[k], 0.5F, 0.5F, class_4608.field_21444, lit, CORNER.x, CORNER.y, CORNER.z
+            );
          }
       }
 
-      if (!var2.haloPos.isEmpty() && var4 > 0.01F) {
-         class_4588 var15 = Draw.buffer(var1, Draw.glowLayer(WHITE));
+      if (!mesh.haloPos.isEmpty() && glow > 0.01F) {
+         Canvas.Pen halo = HALOS.pen(WHITE, true);
 
-         for (int var16 = 0; var16 < var2.haloPos.size(); var16++) {
-            float[] var17 = var2.haloPos.get(var16);
-            int[] var18 = var2.haloCol.get(var16);
+         for (int f = 0; f < mesh.haloPos.size(); f++) {
+            corners(turn, mesh.haloPos.get(f));
+            int[] color = mesh.haloCol.get(f);
 
-            for (int var19 = 0; var19 < 4; var19++) {
-               int var20 = Math.min(var19, 2);
-               float var21 = (var18[var20] >>> 24) / 255.0F * var4;
-               int var14 = 0xFF000000
-                  | (int)((var18[var20] >> 16 & 0xFF) * var21) << 16
-                  | (int)((var18[var20] >> 8 & 0xFF) * var21) << 8
-                  | (int)((var18[var20] & 0xFF) * var21);
-               var15.method_56824(var5, var17[var20 * 3], var17[var20 * 3 + 1], var17[var20 * 3 + 2])
-                  .method_39415(var14)
-                  .method_22913(0.5F, 0.5F)
-                  .method_22922(class_4608.field_21444)
-                  .method_60803(15728880)
-                  .method_60831(var5, 0.0F, 1.0F, 0.0F);
+            for (int i = 0; i < 4; i++) {
+               int argb = color[Math.min(i, 2)];
+               float part = (argb >>> 24) / 255.0F * glow;
+               halo.add(
+                  FACE[i * 3], FACE[i * 3 + 1], FACE[i * 3 + 2], 0.5F, 0.5F,
+                  0xFF000000 | (int)((argb >> 16 & 0xFF) * part) << 16 | (int)((argb >> 8 & 0xFF) * part) << 8 | (int)((argb & 0xFF) * part)
+               );
             }
          }
       }
 
-      var0.method_22909();
+      pose.method_22909();
    }
 
    class_591 model(boolean var1) {
