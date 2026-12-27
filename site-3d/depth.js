@@ -5,19 +5,21 @@ import {
   Shape, ShapeGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader, TorusGeometry, Vector2, Vector3, WebGLRenderer, AdditiveBlending,
 } from "three";
 
-const TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
-const soft = t => { t = clamp(t); return t * t * (3 - 2 * t); }, out = t => 1 - (1 - clamp(t)) ** 4;
+export { fight } from "./fight.js";
+
+export const TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
+export const soft = t => { t = clamp(t); return t * t * (3 - 2 * t); }, out = t => 1 - (1 - clamp(t)) ** 4;
 const loader = new TextureLoader();
 // A picture that fails gets two more tries.
 const fetchPicture = (url, tries = 2) => loader.loadAsync(url).catch(e => { if (!tries) throw new Error("no picture " + url); return new Promise(r => setTimeout(r, 900)).then(() => fetchPicture(url + (tries === 2 ? "?again" : "&again"), tries - 1)); });
-const picture = url => fetchPicture(url).then(t => { t.colorSpace = SRGBColorSpace; return t; });
+export const picture = url => fetchPicture(url).then(t => { t.colorSpace = SRGBColorSpace; return t; });
 
-function renderer(canvas) {
+export function renderer(canvas) {
   const r = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setClearColor(0, 0);
   return r;
 }
-function fit(r, camera) {
+export function fit(r, camera) {
   const c = r.domElement, w = c.clientWidth, h = c.clientHeight, size = r.getSize(new Vector2());
   if (size.x !== w || size.y !== h) { r.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
   return w / h;
@@ -180,7 +182,7 @@ function part(skin, w, h, d, u, v, grow, shell) {
   spots.forEach(([x, y, a, b], f) => { const flip = f === 3; for (let k = 0; k < 4; k++) { const right = k % 2, low = k > 1 ? 1 : 0; t.setXY(f * 4 + k, (x + right * a) / 64, 1 - (y + (flip ? 1 - low : low) * b) / 64); } });
   return new Mesh(g, new MeshLambertMaterial({ map: skin, transparent: shell, alphaTest: shell ? .5 : 0, side: shell ? DoubleSide : 0 }));
 }
-function person(skin) {
+export function person(skin) {
   const all = new Group(), limb = (x, y, z, w, h, d, u, v, u2, v2, drop, grow = .5) => { const g = new Group(); g.position.set(x, y, z); for (const m of [part(skin, w, h, d, u, v, 0, false), part(skin, w, h, d, u2, v2, grow, true)]) { m.position.y = drop; g.add(m); } all.add(g); return g; };
   return { all, head: limb(0, 24, 0, 8, 8, 8, 0, 0, 32, 0, 4, 1), body: limb(0, 24, 0, 8, 12, 4, 16, 16, 16, 32, -6), right: limb(-5.5, 22, 0, 3, 12, 4, 40, 16, 40, 32, -4), left: limb(5.5, 22, 0, 3, 12, 4, 32, 48, 48, 48, -4), rightLeg: limb(-2, 12, 0, 4, 12, 4, 0, 16, 0, 32, -6, .48), leftLeg: limb(2, 12, 0, 4, 12, 4, 16, 48, 0, 48, -6, .46) };
 }
@@ -196,7 +198,7 @@ const MOVES = [
 const POSE = ["rx", "rz", "lx", "lz", "tilt", "twist", "nod", "roll", "look", "shift", "rl", "ll", "rs", "ls", "hop"];
 const LONG = 8 * Math.PI;                    // a move lasts eight beats
 const dancer = map => ({ ...person(map), y: 0, speed: 0, fly: false, landed: 9, wave: 0, waving: 0, spin: 0, vs: 0, lookX: 0, lookY: 0, squash: 0, beat: 0, move: 0, until: LONG, pose: Object.fromEntries(POSE.map(n => [n, 0])) });
-const crispMap = t => { t.magFilter = t.minFilter = NearestFilter; t.generateMipmaps = false; return t; };
+export const crispMap = t => { t.magFilter = t.minFilter = NearestFilter; t.generateMipmaps = false; return t; };
 const jump = p => { if (p.fly) return; p.fly = true; p.speed = 56; p.vs = 15; p.move = (p.move + 1) % MOVES.length; p.until = p.beat + LONG; };
 /** One step of the dance: turn is what the whole body turns on, home where it faces, look where the head wants to go. */
 function dance(p, dt, { still, on, turn, home, look: [lx, ly], s, held }) {
