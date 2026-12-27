@@ -12,7 +12,7 @@ public record Updates(String version, List<String> added, List<String> changed) 
             "Always inject: open it once, and every Minecraft you start gets Flipper with the settings behind your code. It opens from the left of this window, and Hide puts it away while it keeps working",
             "New in VFX: Wings, Cone Hat, Aurora, Sky Lanterns, Galaxy, Meteors, Big Moon, and Sky Color: the whole sky in your own colors, also over the sky of a resource pack",
             "Target Marker has five more styles: Triangle, Star, Scan, Cage and Arrows",
-            "FPS Boost is new from the ground up: you pick your frames and it holds them. While they are fine nothing looks different. When they drop, the far edge of the world moves into soft haze and comes back later. It works with Sodium too",
+            "FPS Boost is new from the ground up: lighter forests, far chests and items left out, calmer fights, and soft haze at the far edge only when your frames drop. Players and mobs are always drawn. Works with Sodium too",
             "Sprint, in Misc: you always sprint when you walk forward",
             "Reset Config at the end of every module's settings",
             "Swing Animation in Render: seven ways for your hand to hit. Only you see it",

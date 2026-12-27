@@ -73,6 +73,7 @@ public final class Horizon {
    /** The world is about to be drawn. */
    public static void frame() {
       end();
+      Things.frame();
       class_310 mc = FrTlean.mc;
       long now = System.nanoTime();
       double passed = (now - last) / SECOND;
@@ -169,6 +170,10 @@ public final class Horizon {
 
    /** The game's own answer to whether an entity is drawn, and then ours. Players are always left to the game. */
    public static boolean shows(boolean shown, class_1297 entity, class_4604 view, double x, double y, double z) {
+      if (shown && Things.hides(entity, x, y, z)) {
+         return false;
+      }
+
       if (!shown || !closer || entity instanceof class_1657) {
          return shown;
       }

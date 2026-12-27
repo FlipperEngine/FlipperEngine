@@ -56,3 +56,4 @@ RETURNS	net/minecraft/class_1309	method_6028()I	-	-1	dev/lvstrng/FrTlean/module/
 REDIRECT_INVOKE	net/minecraft/class_761	method_3269(Lnet/minecraft/class_4184;)V	Lnet/minecraft/class_846$class_851;method_3672()Z	-1	dev/lvstrng/FrTlean/boost/Ground	due	(Lnet/minecraft/class_846$class_851;)Z	0	0
 CALL_END	net/minecraft/class_7285	<init>()V	-	-1	flipperv2/rt/Boosts	fog	(Lnet/minecraft/class_7285;)V	0	1
 REDIRECT_INVOKE	net/minecraft/class_758	method_3211	Lcom/mojang/blaze3d/systems/RenderSystem;getDevice()Lcom/mojang/blaze3d/systems/GpuDevice;	-1	flipperv2/rt/Boosts	fogReady	()Lcom/mojang/blaze3d/systems/GpuDevice;	0	0
+SKIP	net/minecraft/class_824	method_74348(Lnet/minecraft/class_2586;FLnet/minecraft/class_11683$class_11792;)Lnet/minecraft/class_11954;	-	-1	dev/lvstrng/FrTlean/boost/Things	hides	(Lnet/minecraft/class_2586;)Z	0	0
