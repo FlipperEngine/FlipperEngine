@@ -20,6 +20,10 @@ public abstract class Setting<T extends Setting<T>> {
       return this.description;
    }
 
+   /** Back to the value it had when the client started. */
+   public void reset() {
+   }
+
    public T setDescription(CharSequence desc) {
       this.description = desc;
       return (T)this;

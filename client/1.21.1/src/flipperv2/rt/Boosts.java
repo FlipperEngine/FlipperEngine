@@ -152,4 +152,35 @@ public final class Boosts {
          SkyRoom.failed(error);
       }
    }
+
+   /** Whether one can see through a block in colour, like ice and stained glass. */
+   public static boolean tinted(class_2680 state) {
+      return net.minecraft.class_4696.method_23679(state) == net.minecraft.class_1921.method_23583();
+   }
+
+   private static final java.lang.invoke.MethodHandle BUFFER = Bridge.mh(
+      Boosts.class, 4, "net/minecraft/class_9810", "method_60903",
+      "(Ljava/util/Map;Lnet/minecraft/class_750;Lnet/minecraft/class_1921;)Lnet/minecraft/class_287;",
+      "(Ljava/lang/Object;Ljava/util/Map;Lnet/minecraft/class_750;Lnet/minecraft/class_1921;)Lnet/minecraft/class_287;"
+   );
+
+   /** Where the game collects the faces of blocks like this one while it builds a piece of the world. */
+   public static net.minecraft.class_4588 buffer(Object builder, java.util.Map<?, ?> buffers, net.minecraft.class_750 storage, class_2680 state) throws Throwable {
+      return (net.minecraft.class_287)BUFFER.invokeExact(builder, (java.util.Map)buffers, storage, net.minecraft.class_4696.method_23679(state));
+   }
+
+   /** The face a block shows to one side, or null if it has none that ends there. */
+   public static class_777 face(class_2680 state, net.minecraft.class_2350 side, net.minecraft.class_5819 random) {
+      random.method_43052(42L);
+      java.util.List<class_777> quads = net.minecraft.class_310.method_1551().method_1541().method_3349(state).method_4707(state, side, random);
+      return quads.isEmpty() ? null : quads.get(0);
+   }
+
+   public static net.minecraft.class_1058 sprite(class_2680 state, class_777 quad) {
+      return quad == null ? net.minecraft.class_310.method_1551().method_1541().method_3349(state).method_4711() : quad.method_35788();
+   }
+
+   public static int tint(class_777 quad) {
+      return quad == null ? -1 : quad.method_3359();
+   }
 }

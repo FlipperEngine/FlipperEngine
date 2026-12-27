@@ -20,6 +20,11 @@ public final class NumberSetting extends Setting<NumberSetting> {
       return this.value;
    }
 
+   @Override
+   public void reset() {
+      this.value = this.originalValue;
+   }
+
    public double getOriginalValue() {
       return this.originalValue;
    }

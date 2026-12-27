@@ -66,6 +66,9 @@ public final class FpsBoost extends Module implements TickListener {
       .setDescription(EncryptedString.of("Normal keeps the look, only repeated particles get fewer. Balanced drops small effects. Max FPS drops everything a fight does not need"));
    private final BooleanSetting view = option("Only Your View", true, "Chests, particles and ground behind your back or off the screen are not drawn. They are back in the same frame you turn. Players are never touched");
    private final BooleanSetting ground = option("Smooth Explosions", true, "Ground that blows up is built again once instead of many times, so crystals do not drop your frames");
+   private final BooleanSetting pixels = option("Pixel Far Blocks", true, "Ground far away is drawn in big, coarse blocks without plants and small details. Near you nothing changes. Rests while a shader is on");
+   private final NumberSetting pixelsFrom = new NumberSetting(EncryptedString.of("Pixel Distance"), 2.0, 16.0, 4.0, 1.0)
+      .setDescription(EncryptedString.of("How many chunks around you keep every detail. Less gives more frames"));
    private final Map<Object, BooleanSetting> groups = new IdentityHashMap<>();
    private final Map<BooleanSetting, Integer> owed = new IdentityHashMap<>();
    private int newThisTick;
@@ -85,7 +88,7 @@ public final class FpsBoost extends Module implements TickListener {
       this.group(this.hits, class_2398.field_11205, class_2398.field_11208, class_2398.field_11209, class_2398.field_11227);
       this.addSettings(new Setting[]{
          this.kept, this.totem, this.food, this.explosions, this.potions, this.hits, this.blocks, this.limit, this.totemScreen, this.itemRange,
-         this.clouds, this.shadows, this.particles, this.blend, this.extras, this.far, this.draws, this.sight, this.ticks, this.unlimited, this.together, this.clean, this.level, this.view, this.ground});
+         this.clouds, this.shadows, this.particles, this.blend, this.extras, this.far, this.draws, this.sight, this.ticks, this.unlimited, this.together, this.clean, this.level, this.view, this.ground, this.pixels, this.pixelsFrom});
    }
 
    private static BooleanSetting option(String name, boolean value, String description) {
@@ -168,7 +171,7 @@ public final class FpsBoost extends Module implements TickListener {
       this.change(this.unlimited.getValue(), options.method_42433(), false);
       this.change(this.unlimited.getValue(), options.method_42524(), 260);
       Mc.screenExtras(options).forEach((option, value) -> this.change(this.extras.getValue() || less, option, value));
-      Boost.use(this.draws.getValue(), this.sight.getValue(), this.ticks.getValue(), this.together.getValue(), this.clean.getValue(), this.view.getValue(), this.ground.getValue());
+      Boost.use(this.draws.getValue(), this.sight.getValue(), this.ticks.getValue(), this.together.getValue(), this.clean.getValue(), this.view.getValue(), this.ground.getValue(), this.pixels.getValue() ? this.pixelsFrom.getValueInt() : 0);
       this.change(this.ground.getValue(), options.method_41798(), class_6597.field_34788);
    }
 
@@ -199,7 +202,7 @@ public final class FpsBoost extends Module implements TickListener {
    @Override
    public void onDisable() {
       this.restore();
-      Boost.use(false, false, false, false, false, false, false);
+      Boost.use(false, false, false, false, false, false, false, 0);
       this.eventManager.remove(TickListener.class, this);
       super.onDisable();
    }

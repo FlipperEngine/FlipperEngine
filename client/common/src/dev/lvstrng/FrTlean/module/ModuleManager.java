@@ -30,6 +30,7 @@ import dev.lvstrng.FrTlean.module.modules.misc.KeyPearl;
 import dev.lvstrng.FrTlean.module.modules.misc.Lost;
 import dev.lvstrng.FrTlean.module.modules.misc.PanicKey;
 import dev.lvstrng.FrTlean.module.modules.misc.Prevent;
+import dev.lvstrng.FrTlean.module.modules.misc.Sprint;
 import dev.lvstrng.FrTlean.module.modules.render.PlayerESP;
 import dev.lvstrng.FrTlean.module.modules.spear.LungeSwap;
 import dev.lvstrng.FrTlean.module.modules.spear.PearlCatch;
@@ -50,6 +51,8 @@ import dev.lvstrng.FrTlean.module.modules.vfx.Keystrokes;
 import dev.lvstrng.FrTlean.module.modules.render.SwingAnimation;
 import dev.lvstrng.FrTlean.module.modules.vfx.Light;
 import dev.lvstrng.FrTlean.module.modules.vfx.SoundHud;
+import dev.lvstrng.FrTlean.module.setting.ActionSetting;
+import dev.lvstrng.FrTlean.module.setting.ButtonSetting;
 import dev.lvstrng.FrTlean.module.setting.KeybindSetting;
 import dev.lvstrng.FrTlean.utils.ClientKeyGuard;
 import dev.lvstrng.FrTlean.utils.CommandManager;
@@ -152,6 +155,7 @@ public final class ModuleManager implements ButtonListener {
       }
 
       this.add(new SwingAnimation());
+      this.add(new Sprint());
    }
 
    public List<Module> getEnabledModules() {
@@ -166,11 +170,16 @@ public final class ModuleManager implements ButtonListener {
       FrTlean.INSTANCE.getEventManager().add(ButtonListener.class, this);
 
       for (Module var2 : this.modules) {
+         // Theme has a page with a button of its own, and Config Share has nothing to set.
+         boolean config = !(var2 instanceof Theme || var2 instanceof ConfigShare) && var2.getSettings().stream().anyMatch(setting -> !(setting instanceof ButtonSetting));
          if (CtrlHold.covers(var2)) {
             var2.addSetting(CtrlHold.KEY);
          }
 
          var2.addSetting(new KeybindSetting(EncryptedString.of("Keybind"), var2.getKey(), true).setDescription(EncryptedString.of("The key that turns this on and off")));
+         if (config) {
+            var2.addSetting(new ActionSetting(EncryptedString.of("Reset Config"), var2::resetConfig).setDescription(EncryptedString.of("Every setting of this module back to how it came, also its key")));
+         }
       }
    }
 

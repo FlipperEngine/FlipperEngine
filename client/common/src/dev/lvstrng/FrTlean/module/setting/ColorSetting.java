@@ -32,6 +32,7 @@ public final class ColorSetting extends Setting<ColorSetting> {
       }
    }
 
+   @Override
    public void reset() {
       this.set(this.first);
    }

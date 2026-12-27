@@ -62,6 +62,12 @@ public class MinMaxSetting extends Setting<MinMaxSetting> {
       return this.maxValue;
    }
 
+   @Override
+   public void reset() {
+      this.minValue = this.originalMinValue;
+      this.maxValue = this.originalMaxValue;
+   }
+
    public double getOriginalMinValue() {
       return this.originalMinValue;
    }

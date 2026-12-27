@@ -54,7 +54,7 @@ public final class Boost {
    }
 
    /** What the player wants. Another mod that already does one of these keeps the job. */
-   public static void use(boolean drawing, boolean hidden, boolean ticking, boolean together, boolean clean, boolean looking, boolean ground) {
+   public static void use(boolean drawing, boolean hidden, boolean ticking, boolean together, boolean clean, boolean looking, boolean ground, int far) {
       items = drawing && !broken.contains("items");
       draws = drawing && !BATCHED && !broken.contains("draws");
       sight = hidden && !CULLED && !broken.contains("sight") && !Shaders.on();
@@ -62,12 +62,18 @@ public final class Boost {
       memory = clean && !broken.contains("memory");
       view = looking && !broken.contains("view") && !Shaders.on();
       Ground.on = ground;
+      Far.range = broken.contains("far") ? 0 : far;
+      if (FrTlean.mc.method_18854()) {
+         Far.follow();
+      }
+
       wire = together && !KRYPTON && !broken.contains("wire");
    }
 
    /** Runs every client tick, also in menus. */
    public static void tick(boolean playing) {
       Wire.use(wire);
+      Far.follow();
       Leftovers.tick(playing, memory);
       if (!sight || !playing) {
          Sight.stop();
@@ -197,6 +203,7 @@ public final class Boost {
          case "ticks" -> ticks = false;
          case "view" -> view = false;
          case "memory" -> memory = false;
+         case "far" -> Far.range = 0;
          default -> wire = false;
       }
 

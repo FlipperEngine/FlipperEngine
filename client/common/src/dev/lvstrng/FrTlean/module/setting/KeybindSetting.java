@@ -21,6 +21,11 @@ public final class KeybindSetting extends Setting<KeybindSetting> {
       return this.listening;
    }
 
+   @Override
+   public void reset() {
+      this.keyCode = this.originalKey;
+   }
+
    public int getOriginalKey() {
       return this.originalKey;
    }

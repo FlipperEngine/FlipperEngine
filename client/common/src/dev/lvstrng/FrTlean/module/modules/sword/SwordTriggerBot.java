@@ -192,6 +192,12 @@ public final class SwordTriggerBot extends Module implements TickListener {
          && !me.method_6059(class_1294.field_5902);
    }
 
+   /** Whether it keeps him from sprinting right now, for a crit. */
+   public static boolean walks() {
+      SwordTriggerBot module = FrTlean.INSTANCE.getModuleManager().getModule(SwordTriggerBot.class);
+      return module.isEnabled() && module.walking;
+   }
+
    private void walk(class_746 me) {
       this.walking = true;
       me.method_5728(false);

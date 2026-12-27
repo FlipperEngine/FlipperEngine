@@ -32,6 +32,11 @@ public final class ModeSetting<T extends Enum<T>> extends Setting<ModeSetting<T>
       return this.index;
    }
 
+   @Override
+   public void reset() {
+      this.index = this.originalValue;
+   }
+
    public int getOriginalValue() {
       return this.originalValue;
    }

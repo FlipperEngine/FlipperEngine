@@ -18,6 +18,11 @@ public final class BooleanSetting extends Setting<BooleanSetting> {
       this.value = value;
    }
 
+   @Override
+   public void reset() {
+      this.value = this.originalValue;
+   }
+
    public boolean getOriginalValue() {
       return this.originalValue;
    }

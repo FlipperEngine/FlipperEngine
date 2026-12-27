@@ -2,8 +2,10 @@ package dev.lvstrng.FrTlean.module;
 
 import dev.lvstrng.FrTlean.FrTlean;
 import dev.lvstrng.FrTlean.event.EventManager;
+import dev.lvstrng.FrTlean.module.setting.KeybindSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.ClientKeyGuard;
+import dev.lvstrng.FrTlean.utils.CtrlHold;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -96,6 +98,19 @@ public abstract class Module implements Serializable {
 
    /** The Stop Key went down: drop what is half done. No events come until it is up again. */
    public void onHold() {
+   }
+
+   /** Every setting back to how it came, the key that turns it on too. Whether it is on stays. */
+   public final void resetConfig() {
+      for (Setting<?> setting : this.settings) {
+         // The Stop Key belongs to all combat modules at once.
+         if (setting != CtrlHold.KEY) {
+            setting.reset();
+            if (setting instanceof KeybindSetting bind && bind.isModuleKey()) {
+               this.key = bind.getKey();
+            }
+         }
+      }
    }
 
    public void addSetting(Setting<?> setting) {
