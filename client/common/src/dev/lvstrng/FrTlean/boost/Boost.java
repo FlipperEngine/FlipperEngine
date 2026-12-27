@@ -54,13 +54,14 @@ public final class Boost {
    }
 
    /** What the player wants. Another mod that already does one of these keeps the job. */
-   public static void use(boolean drawing, boolean hidden, boolean ticking, boolean together, boolean clean, boolean looking) {
+   public static void use(boolean drawing, boolean hidden, boolean ticking, boolean together, boolean clean, boolean looking, boolean ground) {
       items = drawing && !broken.contains("items");
       draws = drawing && !BATCHED && !broken.contains("draws");
       sight = hidden && !CULLED && !broken.contains("sight") && !Shaders.on();
       ticks = ticking && !broken.contains("ticks");
       memory = clean && !broken.contains("memory");
       view = looking && !broken.contains("view") && !Shaders.on();
+      Ground.on = ground;
       wire = together && !KRYPTON && !broken.contains("wire");
    }
 
@@ -74,6 +75,7 @@ public final class Boost {
 
       if (!playing) {
          ItemQuads.clear();
+         Ground.clear();
          Boosts.clear();
       }
    }

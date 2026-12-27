@@ -8,6 +8,7 @@ import dev.lvstrng.FrTlean.module.setting.KeybindSetting;
 import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
+import dev.lvstrng.FrTlean.utils.Have;
 import dev.lvstrng.FrTlean.utils.Look;
 import dev.lvstrng.FrTlean.utils.MouseSimulation;
 import dev.lvstrng.FrTlean.utils.Press;
@@ -25,7 +26,7 @@ public final class LungeSwap extends Module implements TickListener, ButtonListe
    /** Ticks a press waits for the attack bar. A mace needs 34. */
    private static final int PATIENCE = 40;
    private final KeybindSetting activateKey = new KeybindSetting(EncryptedString.of("Activate Key"), -1, false)
-      .setDescription(EncryptedString.of("Each press lunges once, to where you look"));
+      .setDescription(EncryptedString.of("Each press lunges once, to where you look. Without a spear on you the key does nothing"));
    private final NumberSetting back = new NumberSetting(EncryptedString.of("Back After"), 1.0, 10.0, 1.0, 1.0)
       .setDescription(EncryptedString.of("Ticks the spear stays in your hand. 1 tick = 50ms"));
    private final SlotTrip trip = new SlotTrip();
@@ -73,7 +74,8 @@ public final class LungeSwap extends Module implements TickListener, ButtonListe
 
    @Override
    public void onButtonPress(ButtonListener.ButtonEvent event) {
-      if (!Press.synthetic && event.action == 1 && event.button >= 0 && event.button == this.activateKey.getKey() && this.mc.field_1755 == null) {
+      if (!Press.synthetic && event.action == 1 && event.button >= 0 && event.button == this.activateKey.getKey() && this.mc.field_1755 == null
+         && Have.any(stack -> Mc.lunge(stack) > 0)) {
          this.wanted = true;
       }
    }

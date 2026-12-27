@@ -37,6 +37,8 @@ public final class AutoElytra extends Module implements TickListener {
       .setDescription(EncryptedString.of("Uses the next firework as soon as the last one has burnt out. Hold sneak to pause"));
    private final NumberSetting delay = new NumberSetting(EncryptedString.of("Delay"), 0.0, 10.0, 1.0, 1.0)
       .setDescription(EncryptedString.of("Ticks between taking the firework and using it, and before going back to your slot. 1 tick = 50ms"));
+   private final BooleanSetting home = new BooleanSetting(EncryptedString.of("Back To Your Slot"), true)
+      .setDescription(EncryptedString.of("On: after the firework it goes back to the slot you had before. Off: the firework stays in your hand"));
    private final SlotTrip trip = new SlotTrip();
    private boolean rose;
    private int airborne;
@@ -57,7 +59,7 @@ public final class AutoElytra extends Module implements TickListener {
          -1,
          Category.SWORD
       );
-      this.addSettings(new Setting[]{this.open, this.again, this.delay});
+      this.addSettings(new Setting[]{this.open, this.again, this.delay, this.home});
    }
 
    @Override
@@ -84,7 +86,7 @@ public final class AutoElytra extends Module implements TickListener {
          this.letGo();
       }
 
-      this.trip.back();
+      this.goBack();
       this.step = AutoElytra.Step.IDLE;
       this.rose = false;
       this.airborne = 0;
@@ -93,6 +95,14 @@ public final class AutoElytra extends Module implements TickListener {
       this.seen = false;
       this.since = 0;
       this.told = false;
+   }
+
+   private void goBack() {
+      if (this.home.getValue()) {
+         this.trip.back();
+      } else {
+         this.trip.stay();
+      }
    }
 
    private void letGo() {
@@ -114,7 +124,7 @@ public final class AutoElytra extends Module implements TickListener {
       }
 
       if (this.trip.interrupted()) {
-         this.trip.back();
+         this.goBack();
          this.step = AutoElytra.Step.IDLE;
       }
 
@@ -177,14 +187,14 @@ public final class AutoElytra extends Module implements TickListener {
          }
 
          if (this.step == AutoElytra.Step.RETURN) {
-            this.trip.back();
+            this.goBack();
             this.step = AutoElytra.Step.IDLE;
             return;
          }
 
          class_1799 rocket = me.method_6047();
          if (power(rocket) < 0) {
-            this.trip.back();
+            this.goBack();
             this.step = AutoElytra.Step.IDLE;
             return;
          }

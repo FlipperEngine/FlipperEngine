@@ -6,6 +6,7 @@ import dev.lvstrng.FrTlean.event.events.TickListener;
 import dev.lvstrng.FrTlean.module.Category;
 import dev.lvstrng.FrTlean.module.Module;
 import dev.lvstrng.FrTlean.module.modules.client.Friends;
+import dev.lvstrng.FrTlean.module.modules.combat.TriggerBot;
 import dev.lvstrng.FrTlean.module.setting.BooleanSetting;
 import dev.lvstrng.FrTlean.module.setting.MinMaxSetting;
 import dev.lvstrng.FrTlean.module.setting.ModeSetting;
@@ -13,6 +14,7 @@ import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
 import dev.lvstrng.FrTlean.utils.Press;
+import dev.lvstrng.FrTlean.utils.Have;
 import dev.lvstrng.FrTlean.utils.HitTap;
 import dev.lvstrng.FrTlean.utils.WorldUtils;
 import net.minecraft.class_1294;
@@ -86,7 +88,8 @@ public final class SwordTriggerBot extends Module implements TickListener {
    @Override
    public void onTick() {
       class_746 me = this.mc.field_1724;
-      if (me == null || this.mc.field_1761 == null || this.mc.field_1755 != null) {
+      if (me == null || this.mc.field_1761 == null || this.mc.field_1755 != null
+         || Have.crystals() && FrTlean.INSTANCE.getModuleManager().getModule(TriggerBot.class).isEnabled()) {
          this.sprintAgain();
          return;
       }

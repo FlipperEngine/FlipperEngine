@@ -47,6 +47,7 @@ import dev.lvstrng.FrTlean.module.modules.vfx.Cape;
 import dev.lvstrng.FrTlean.module.modules.vfx.Effect;
 import dev.lvstrng.FrTlean.module.modules.vfx.Fullbright;
 import dev.lvstrng.FrTlean.module.modules.vfx.Keystrokes;
+import dev.lvstrng.FrTlean.module.modules.render.SwingAnimation;
 import dev.lvstrng.FrTlean.module.modules.vfx.Light;
 import dev.lvstrng.FrTlean.module.modules.vfx.SoundHud;
 import dev.lvstrng.FrTlean.module.setting.KeybindSetting;
@@ -149,6 +150,8 @@ public final class ModuleManager implements ButtonListener {
             this.add(new Light(kind));
          }
       }
+
+      this.add(new SwingAnimation());
    }
 
    public List<Module> getEnabledModules() {
@@ -172,9 +175,7 @@ public final class ModuleManager implements ButtonListener {
    }
 
    public List<Module> getModulesInCategory(Category var1) {
-      return var1 == Category.CEFOURED
-         ? this.modules.stream().filter(Module::isFavorite).toList()
-         : this.modules.stream().filter(var1x -> var1x.getCategory() == var1).toList();
+      return this.modules.stream().filter(var1x -> var1x.getCategory() == var1).toList();
    }
 
    public <T extends Module> T getModule(Class<T> var1) {

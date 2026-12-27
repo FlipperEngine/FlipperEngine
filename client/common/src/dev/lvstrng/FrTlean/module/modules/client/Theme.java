@@ -38,6 +38,11 @@ public final class Theme extends Module {
       .setDescription(EncryptedString.of("How the menu comes in"));
    private static Theme instance;
 
+   /** Whether this colour belongs to the theme page, which has a picker of its own. */
+   public static boolean owns(ColorSetting setting) {
+      return setting == colors || setting == first || setting == second;
+   }
+
    public Theme() {
       super(EncryptedString.of("Theme"), EncryptedString.of("Your colors, light and motion. Right click opens the page"), -1, Category.CLIENT);
       this.addSettings(

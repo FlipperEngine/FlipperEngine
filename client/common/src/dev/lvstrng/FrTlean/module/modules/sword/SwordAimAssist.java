@@ -1,16 +1,20 @@
 package dev.lvstrng.FrTlean.module.modules.sword;
 
 import flipperv2.rt.Mc;
+import dev.lvstrng.FrTlean.FrTlean;
 import dev.lvstrng.FrTlean.event.events.HudListener;
 import dev.lvstrng.FrTlean.event.events.MouseMoveListener;
 import dev.lvstrng.FrTlean.module.Category;
 import dev.lvstrng.FrTlean.module.Module;
+import dev.lvstrng.FrTlean.module.modules.combat.AimAssist;
 import dev.lvstrng.FrTlean.module.setting.BooleanSetting;
 import dev.lvstrng.FrTlean.module.setting.MinMaxSetting;
 import dev.lvstrng.FrTlean.module.setting.ModeSetting;
 import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
+import dev.lvstrng.FrTlean.utils.Hand;
+import dev.lvstrng.FrTlean.utils.Have;
 import dev.lvstrng.FrTlean.utils.Human;
 import dev.lvstrng.FrTlean.utils.MathUtils;
 import dev.lvstrng.FrTlean.utils.RotationUtils;
@@ -63,6 +67,7 @@ public final class SwordAimAssist extends Module implements HudListener, MouseMo
       .setDescription(
          EncryptedString.of("Won't aim while you are holding a wooden, stone, iron or golden sword. Diamond, netherite and every other weapon still work")
       );
+   private final Hand hand = new Hand();
    private final TimerUtils timer = new TimerUtils();
    private final TimerUtils resetSpeed = new TimerUtils();
    private boolean move;
@@ -146,6 +151,14 @@ public final class SwordAimAssist extends Module implements HudListener, MouseMo
 
       if (this.mc.field_1724 != null
          && this.mc.field_1755 == null
+         && (Have.crystals() && FrTlean.INSTANCE.getModuleManager().getModule(AimAssist.class).isEnabled() || this.hand.breaksWeb())) {
+         // The one for crystals has the crosshair now, or he wants out of a web.
+         this.engage = 0.0F;
+         this.velYaw = 0.0F;
+         this.velPitch = 0.0F;
+         this.hand.forget();
+      } else if (this.mc.field_1724 != null
+         && this.mc.field_1755 == null
          && (
             !this.onlyWeapon.getValue()
                || Mc.isSword(this.mc.field_1724.method_6047().method_7909())
@@ -203,8 +216,9 @@ public final class SwordAimAssist extends Module implements HudListener, MouseMo
             boolean var14 = this.pitchAssist.getValue() && (!this.stopAtTargetVertical.getValue() || !var8);
             this.velYaw = this.axis(this.velYaw, var13 ? var11 : 0.0F, this.curYaw, var22, var2);
             this.velPitch = this.axis(this.velPitch, var14 ? var12 : 0.0F, this.curPitch, var22, var2);
-            float var15 = clampTo(this.velYaw * var2, var11);
-            float var16 = clampTo(this.velPitch * var2, var12);
+            float free = this.hand.give(this.mc.field_1724.method_36454(), this.mc.field_1724.method_36455(), var11, var12, var2);
+            float var15 = clampTo(this.velYaw * var2, var11) * free;
+            float var16 = clampTo(this.velPitch * var2, var12) * free;
             if (var15 != 0.0F) {
                this.mc.field_1724.method_36456(this.mc.field_1724.method_36454() + var15);
             }
@@ -212,6 +226,8 @@ public final class SwordAimAssist extends Module implements HudListener, MouseMo
             if (var16 != 0.0F) {
                this.mc.field_1724.method_36457(class_3532.method_15363(this.mc.field_1724.method_36455() + var16, -90.0F, 90.0F));
             }
+
+            this.hand.left(this.mc.field_1724.method_36454(), this.mc.field_1724.method_36455());
          } else {
             this.release(var2);
          }
@@ -241,6 +257,7 @@ public final class SwordAimAssist extends Module implements HudListener, MouseMo
    }
 
    private void release(float var1) {
+      this.hand.forget();
       this.engage = approach(this.engage, 0.0F, var1, 9.0F);
       this.velYaw = approach(this.velYaw, 0.0F, var1, 14.0F);
       this.velPitch = approach(this.velPitch, 0.0F, var1, 14.0F);

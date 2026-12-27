@@ -13,7 +13,7 @@ description: How the FlipperEngine Minecraft client works inside the game - inje
 - 1.21.11 allows one blur per frame and throws on a second.
 - Open screens with `method_1507`. `method_29970` draws one frame without the world, a black flash.
 - `ClickGui` works in 1440x810 design units. Motion is a value that glides or a `Spring`, so it can be turned round at any moment; never a timeline that has to finish.
-- Looks live in `MenuStyle`. The angry and the white eye are painted on their paper and need an opaque room; the chrome eye has nothing around it.
+- Looks live in `MenuStyle`. The white eye is painted on its paper and needs an opaque room; the chrome eye has nothing around it.
 
 # Acting like a player
 - Ticks are 50 ms apart. What must feel instant (the mouse, the first frame of a screen) runs in `FrameHook`, not in `onTick`.

@@ -4,6 +4,7 @@ import dev.lvstrng.FrTlean.cosmetics.Lights;
 import dev.lvstrng.FrTlean.module.Category;
 import dev.lvstrng.FrTlean.module.Module;
 import dev.lvstrng.FrTlean.module.setting.BooleanSetting;
+import dev.lvstrng.FrTlean.module.setting.ColorSetting;
 import dev.lvstrng.FrTlean.module.setting.ModeSetting;
 import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
@@ -20,6 +21,9 @@ public final class Light extends Module {
    private NumberSetting time;
    private NumberSetting glow;
    private BooleanSetting flag;
+   private BooleanSetting night;
+   private ColorSetting high;
+   private ColorSetting low;
    private final ModeSetting<Light.Tint> tint;
 
    public enum Kind {
@@ -39,7 +43,11 @@ public final class Light extends Module {
       WINGS("Wings", "Wings of light on your back that beat as you move. Seen from outside (F5)"),
       HAT("Cone Hat", "A wide hat of light on your head. Seen from outside (F5)"),
       AURORA("Aurora", "Curtains of light wave across the sky"),
-      LANTERNS("Sky Lanterns", "Paper lanterns rise slowly around you");
+      LANTERNS("Sky Lanterns", "Paper lanterns rise slowly around you"),
+      SKY("Sky Color", "The whole sky in your own colors, also over the sky of a resource pack"),
+      GALAXY("Galaxy", "A milky way full of stars turns slowly over your head"),
+      METEORS("Meteors", "Shooting stars fall over the whole sky"),
+      MOON("Big Moon", "A huge moon stands in the sky");
 
       final String title;
       final String about;
@@ -84,7 +92,9 @@ public final class Light extends Module {
    public enum Aura { Orbit, Fireflies, Constellation, Rising }
    public enum Halo { Ring, Double, Crown, Stars, Eclipse, Broken }
    public enum Jump { Ring, Ripple, Dashes, Star }
-   public enum Marker { Ring, Orbit, Helix, Crystals, Brackets }
+   public enum Marker { Ring, Orbit, Helix, Crystals, Brackets, Triangle, Star, Scan, Cage, Arrows }
+   public enum Paint { Fade, Plain, Theme, Rainbow }
+   public enum Moon { Full, Crescent, Eclipse, Ringed }
    public enum Burst { Hits, Kills, Both }
    public enum Drift { Fireflies, Snow, Petals, Glints }
    public enum Wing { Feather, Butterfly, Bone }
@@ -184,16 +194,50 @@ public final class Light extends Module {
             this.size("Strength", 0.1, 2.0, 1.0, "How bright it is");
             this.time("Speed", 0.1, 3.0, 1.0, "How fast it waves");
             this.flag("Stars", true, "More stars that twinkle, a pale band of haze, and shooting stars");
+            this.night();
          }
          case LANTERNS -> {
             this.size("Amount", 4.0, 120.0, 70.0, "How many are in the sky");
             this.time("Speed", 0.1, 3.0, 1.0, "How fast they rise");
             this.addGlow();
          }
+         case SKY -> {
+            this.style(Paint.Fade, Paint.class);
+            this.high = new ColorSetting(EncryptedString.of("Top Color"), 0x2A1B6B).setDescription(EncryptedString.of("The sky over your head"));
+            this.low = new ColorSetting(EncryptedString.of("Horizon Color"), 0xFF7FA8).setDescription(EncryptedString.of("Where the sky meets the ground. Fade uses both, Plain only the top one"));
+            this.addSettings(this.high, this.low);
+            this.size("Cover", 0.1, 1.0, 1.0, "How much of the old sky it covers. 1 hides it, less lets its sun and clouds shine through");
+         }
+         case GALAXY -> {
+            this.size("Strength", 0.1, 2.0, 1.0, "How bright it is");
+            this.time("Speed", 0.0, 3.0, 1.0, "How fast it turns");
+            this.night();
+         }
+         case METEORS -> {
+            this.size("Amount", 1.0, 40.0, 12.0, "How many fall at the same time");
+            this.time("Speed", 0.2, 3.0, 1.0, "How fast they fall");
+            this.addGlow();
+            this.night();
+         }
+         case MOON -> {
+            this.style(Moon.Full, Moon.class);
+            this.size("Size", 0.3, 3.0, 1.0, "How big it is");
+            this.addGlow();
+            this.night();
+         }
       }
 
-      this.tint = new ModeSetting<>(EncryptedString.of("Color"), kind == Kind.LANTERNS ? Tint.Gold : kind == Kind.AURORA ? Tint.Green : Tint.White, Tint.class);
-      this.addSettings(this.tint);
+      this.tint = new ModeSetting<>(EncryptedString.of("Color"), kind == Kind.LANTERNS ? Tint.Gold : kind == Kind.AURORA ? Tint.Green : kind == Kind.GALAXY ? Tint.Violet : kind == Kind.METEORS ? Tint.Ice : Tint.White, Tint.class);
+      if (kind != Kind.SKY) {
+         this.addSettings(this.tint);
+      }
+   }
+
+   /** Light only looks like light on a dark sky. */
+   private void night() {
+      this.night = new BooleanSetting(EncryptedString.of("Night Behind It"), true)
+         .setDescription(EncryptedString.of("A clean night sky behind it, so its colors stay clear by day and over the sky of a resource pack"));
+      this.addSettings(this.night);
    }
 
    private <T extends Enum<T>> void style(T value, Class<T> all) {
@@ -255,6 +299,18 @@ public final class Light extends Module {
 
    public boolean flag() {
       return this.flag.getValue();
+   }
+
+   public boolean isNight() {
+      return this.night != null && this.night.getValue();
+   }
+
+   public int high() {
+      return this.high.get(0);
+   }
+
+   public int low() {
+      return this.low.get(0);
    }
 
    public Light.Tint tint() {

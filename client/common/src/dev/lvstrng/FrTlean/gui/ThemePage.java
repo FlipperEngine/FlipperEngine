@@ -5,7 +5,6 @@ import dev.lvstrng.FrTlean.gui.ClickGui.Hit;
 import dev.lvstrng.FrTlean.gui.ClickGui.Kind;
 import dev.lvstrng.FrTlean.module.Module;
 import dev.lvstrng.FrTlean.module.modules.client.ClickGUI;
-import dev.lvstrng.FrTlean.module.modules.client.MenuPreview;
 import dev.lvstrng.FrTlean.module.modules.client.Theme;
 import dev.lvstrng.FrTlean.module.setting.BooleanSetting;
 import dev.lvstrng.FrTlean.module.setting.ColorSetting;
@@ -51,7 +50,7 @@ final class ThemePage {
       {Theme.ambient, Theme.source, Theme.first, Theme.second, Theme.intensity, Theme.radius},
       {Theme.opening, ClickGUI.animationMode, Theme.drift, Theme.speed}
    };
-   private static final Picture WHITE = new Picture("cosmetics/white.png");
+   static final Picture WHITE = new Picture("cosmetics/white.png");
    private static final float LEFT = 772.0F;
    private static final float PANEL = 380.0F;
    private static final float SQUARE = 176.0F;
@@ -101,8 +100,6 @@ final class ThemePage {
       if (!Theme.active()) {
          Theme.wear(new int[0]);
       }
-
-      MenuPreview.leave();
    }
 
    boolean typed(char letter) {
@@ -263,7 +260,6 @@ final class ThemePage {
          if (to > from) {
             this.gui.hits.add(new Hit(x, from, w, to - from, Kind.RUN, (Runnable)() -> {
                Theme.wear(look.colors());
-               MenuPreview.leave();
                this.shown = -1;
             }, 0));
          }
@@ -494,7 +490,6 @@ final class ThemePage {
       Theme.wear(new int[]{
          Color.HSBtoRGB(hue, pure, 1.0F), Color.HSBtoRGB(next, pure * 0.9F, 0.92F), Color.HSBtoRGB(hue, 0.75F, 0.42F), Color.HSBtoRGB(hue, 0.4F, 0.05F)
       });
-      MenuPreview.leave();
       this.shown = -1;
    }
 

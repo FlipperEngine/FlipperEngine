@@ -79,7 +79,7 @@ public final class MenuEye {
          float middle = chrome ? 0.385F : 0.22F;
          float eye = Math.min(Math.min((space - size * 1.3F) / filled, height * 0.64F), width / 1.5F);
          if (!picture) {
-            EyeView.draw(context, MOTION, width / 2.0F, edge + (space - size * 1.3F - eye * filled) / 2.0F + eye * middle, eye * (style == MenuStyle.ANGRY_EYE ? 1.06F : 1.0F), 1.0F, 1.0F, style.eye, style.iris());
+            EyeView.draw(context, MOTION, width / 2.0F, edge + (space - size * 1.3F - eye * filled) / 2.0F + eye * middle, eye, 1.0F, 1.0F, style.eye, style.iris());
          } else {
             // The picture is what counts here; over a face or a room the name stays small.
             size = style != MenuStyle.ANIME_FLOWERS ? Math.min(height * 0.062F, space * 0.20F) : Math.min(height * 0.11F, space * 0.36F);

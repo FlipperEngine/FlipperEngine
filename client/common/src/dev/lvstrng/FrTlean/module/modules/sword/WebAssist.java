@@ -4,10 +4,12 @@ import dev.lvstrng.FrTlean.FrTlean;
 import dev.lvstrng.FrTlean.event.events.TickListener;
 import dev.lvstrng.FrTlean.module.Category;
 import dev.lvstrng.FrTlean.module.Module;
+import dev.lvstrng.FrTlean.module.setting.BooleanSetting;
 import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
 import dev.lvstrng.FrTlean.utils.Look;
+import dev.lvstrng.FrTlean.utils.SlotTrip;
 import flipperv2.rt.Mc;
 import java.util.HashMap;
 import java.util.Map;
@@ -26,9 +28,9 @@ import net.minecraft.class_640;
 import net.minecraft.class_746;
 
 /**
- * With a cobweb in the hand, looking at the feet of a player puts the web into the block he is about to stand in.
+ * Looking at the feet of a player, or at the block he stands on or walks to, puts a cobweb into the block he is about to stand in.
  *
- * <p>The look decides everything: without the crosshair at his feet nothing happens, and the block has to lie on the look or right beside it. The head is
+ * <p>The look decides everything: without the crosshair there nothing happens, and the block has to lie on the look or right beside it. The head is
  * never turned. Only which of those blocks it is comes from where he will be once the web reaches the server.
  */
 public final class WebAssist extends Module implements TickListener {
@@ -38,6 +40,10 @@ public final class WebAssist extends Module implements TickListener {
    private static final int ONWARD = 3;
    /** Blocks around the feet that still count as looking at them. */
    private static final double AROUND = 0.35;
+   /** How far from the block that is looked at a player may stand. */
+   private static final double NEAR = 2.5;
+   private static final class_2350[] SIDES = {class_2350.field_11043, class_2350.field_11035, class_2350.field_11039, class_2350.field_11034};
+   private static final class_2350[] FACES = {class_2350.field_11033, class_2350.field_11043, class_2350.field_11035, class_2350.field_11039, class_2350.field_11034};
    private final NumberSetting prediction = new NumberSetting(EncryptedString.of("Prediction"), 0.0, 200.0, 100.0, 5.0)
       .setDescription(EncryptedString.of("How far ahead it thinks. 100 = exactly your ping, 0 = the block the server last saw him in"));
    private final NumberSetting beside = new NumberSetting(EncryptedString.of("Side Blocks"), 0.0, 1.5, 0.75, 0.05)
@@ -46,17 +52,25 @@ public final class WebAssist extends Module implements TickListener {
       .setDescription(EncryptedString.of("How much of him counts as feet, from the ground up in percent"));
    private final NumberSetting delay = new NumberSetting(EncryptedString.of("Delay"), 1.0, 40.0, 6.0, 1.0)
       .setDescription(EncryptedString.of("Ticks between two webs. 20 = one second"));
+   private final NumberSetting webs = new NumberSetting(EncryptedString.of("Webs"), 1.0, 5.0, 2.0, 1.0)
+      .setDescription(EncryptedString.of("How many webs one player gets. The first catches him, the others go around it and over it while you keep looking"));
+   private final BooleanSetting itself = new BooleanSetting(EncryptedString.of("Take Web Itself"), true)
+      .setDescription(EncryptedString.of("Takes the web from your hotbar when you look at the block and goes back to your slot. Off: only with a web in your hand"));
+   /** Ticks a slot trip waits for the next web before it goes home. */
+   private static final int LINGER = 2;
+   private final SlotTrip trip = new SlotTrip();
+   private int idle;
    private final Map<Integer, class_243[]> trails = new HashMap<>();
    private int clock;
 
    public WebAssist() {
       super(
          EncryptedString.of("Web Assist"),
-         EncryptedString.of("Hold a cobweb and look at a player's feet: it puts the web into the block he is walking into"),
+         EncryptedString.of("Look at a player's feet or at the block he walks to: it puts a cobweb there by itself"),
          -1,
          Category.SWORD
       );
-      this.addSettings(new Setting[]{this.prediction, this.beside, this.feet, this.delay});
+      this.addSettings(new Setting[]{this.prediction, this.beside, this.feet, this.delay, this.webs, this.itself});
    }
 
    @Override
@@ -70,11 +84,16 @@ public final class WebAssist extends Module implements TickListener {
    @Override
    public void onDisable() {
       this.eventManager.remove(TickListener.class, this);
+      if (this.mc.field_1724 != null) {
+         this.trip.back();
+      }
+
       super.onDisable();
    }
 
    @Override
    public void onHold() {
+      this.trip.back();
       this.trails.clear();
    }
 
@@ -91,22 +110,61 @@ public final class WebAssist extends Module implements TickListener {
          this.clock--;
       }
 
-      if (this.clock > 0 || this.mc.field_1755 != null || me.method_6115() || !me.method_6047().method_31574(class_1802.field_8786)) {
+      if (this.trip.interrupted()) {
+         this.trip.back();
+      }
+
+      if (this.idle > 0 && --this.idle == 0) {
+         this.trip.back();
+      }
+
+      boolean held = me.method_6047().method_31574(class_1802.field_8786);
+      int slot = held ? -1 : this.itself.getValue() ? SlotTrip.find(stack -> stack.method_31574(class_1802.field_8786)) : -1;
+      if (this.clock > 0 || this.mc.field_1755 != null || me.method_6115() || !held && (slot < 0 || this.trip.blocked())) {
          return;
       }
 
       class_243 eyes = me.method_33571();
       class_243 end = Look.end(me.method_55754());
       class_1657 target = this.lookedAt(me, eyes, end);
-      if (target == null) {
-         return;
-      }
-
-      class_3965 spot = this.spot(me, target, eyes, end);
+      class_3965 spot = target != null ? this.spot(me, target, eyes, end) : this.floor(me, eyes, end);
       if (spot != null) {
+         if (!held) {
+            this.trip.to(slot);
+         }
+
          Look.useOn(spot);
          this.clock = this.delay.getValueInt();
+         // The next web may follow right away, so he does not jump between the slots for each one.
+         this.idle = LINGER;
       }
+   }
+
+   /** He looks at a block and not at a player: whoever stands on it or walks to it. */
+   private class_3965 floor(class_746 me, class_243 eyes, class_243 end) {
+      class_3965 ground = Look.between(eyes, end, class_3959.class_242.field_1348);
+      if (ground.method_17783() != class_239.class_240.field_1332) {
+         return null;
+      }
+
+      class_1657 best = null;
+      double nearest = NEAR * NEAR;
+
+      for (class_1657 player : this.mc.field_1687.method_18456()) {
+         if (this.fair(me, player)) {
+            double distance = Mc.pos(player).method_1025(ground.method_17784());
+            if (distance < nearest) {
+               nearest = distance;
+               best = player;
+            }
+         }
+      }
+
+      return best == null ? null : this.spot(me, best, eyes, end);
+   }
+
+   private boolean fair(class_746 me, class_1657 player) {
+      return player != me && player.method_5805() && !player.method_7325() && !FrTlean.INSTANCE.getFriendManager().isFriend(player);
    }
 
    /** Where the server said everybody near is in the last ticks, newest first. What is drawn runs some ticks behind that. */
@@ -147,7 +205,7 @@ public final class WebAssist extends Module implements TickListener {
       double nearest = Double.MAX_VALUE;
 
       for (class_1657 player : this.mc.field_1687.method_18456()) {
-         if (player == me || !player.method_5805() || player.method_7325() || FrTlean.INSTANCE.getFriendManager().isFriend(player)) {
+         if (!this.fair(me, player)) {
             continue;
          }
 
@@ -243,17 +301,16 @@ public final class WebAssist extends Module implements TickListener {
 
    /** The block his way crosses the most from the moment the web lands. */
    private class_3965 spot(class_746 me, class_1657 target, class_243 eyes, class_243 end) {
+      if (this.around(target) >= this.webs.getValueInt()) {
+         return null;
+      }
+
       int first = this.ahead(me);
       class_238[] way = this.walk(target, first + (int)Math.round(ONWARD * Math.min(1.0, this.prediction.getValue() / 100.0)));
       Map<class_2338, Double> blocks = new HashMap<>();
 
       for (int i = first; i < way.length; i++) {
          class_238 box = way[i];
-         if (this.webbed(box)) {
-            // One is waiting for him already.
-            return null;
-         }
-
          int y = (int)Math.floor(box.field_1322 + 0.05);
          for (int x = (int)Math.floor(box.field_1323); x <= (int)Math.floor(box.field_1320 - 1.0E-6); x++) {
             for (int z = (int)Math.floor(box.field_1321); z <= (int)Math.floor(box.field_1324 - 1.0E-6); z++) {
@@ -262,6 +319,14 @@ public final class WebAssist extends Module implements TickListener {
                blocks.merge(new class_2338(x, y, z), wide * deep, Double::sum);
                // Under him only when nothing at his height works.
                blocks.merge(new class_2338(x, y - 1, z), wide * deep * 0.01, Double::sum);
+               if (this.webs.getValueInt() > 1) {
+                  // He is caught already when these come up: over his feet first, then around them.
+                  blocks.merge(new class_2338(x, y + 1, z), wide * deep * 0.1, Double::sum);
+
+                  for (class_2350 side : SIDES) {
+                     blocks.merge(new class_2338(x, y, z).method_10093(side), wide * deep * 0.005, Double::sum);
+                  }
+               }
             }
          }
       }
@@ -281,18 +346,22 @@ public final class WebAssist extends Module implements TickListener {
       return best;
    }
 
-   private boolean webbed(class_238 box) {
-      for (int x = (int)Math.floor(box.field_1323); x <= (int)Math.floor(box.field_1320 - 1.0E-6); x++) {
-         for (int z = (int)Math.floor(box.field_1321); z <= (int)Math.floor(box.field_1324 - 1.0E-6); z++) {
-            for (int y = (int)Math.floor(box.field_1322 - 0.05); y <= (int)Math.floor(box.field_1322 + 1.0); y++) {
-               if (this.mc.field_1687.method_8320(new class_2338(x, y, z)).method_27852(class_2246.field_10343)) {
-                  return true;
+   /** The webs that wait for him already, right where he is. */
+   private int around(class_1657 target) {
+      class_2338 at = target.method_24515();
+      int count = 0;
+
+      for (int x = -2; x <= 2; x++) {
+         for (int z = -2; z <= 2; z++) {
+            for (int y = -1; y <= 2; y++) {
+               if (this.mc.field_1687.method_8320(at.method_10069(x, y, z)).method_27852(class_2246.field_10343)) {
+                  count++;
                }
             }
          }
       }
 
-      return false;
+      return count;
    }
 
    /** The click that puts a web into this block, or null if there is none in reach of the hand and of the look. */
@@ -308,7 +377,7 @@ public final class WebAssist extends Module implements TickListener {
          return null;
       }
 
-      for (class_2350 side : new class_2350[]{class_2350.field_11033, class_2350.field_11043, class_2350.field_11035, class_2350.field_11039, class_2350.field_11034}) {
+      for (class_2350 side : FACES) {
          class_2338 support = at.method_10093(side);
          class_2350 face = side.method_10153();
          if (!this.holds(support, face) || Look.squaredTo(eyes, support) > me.method_55754() * me.method_55754()) {
@@ -333,6 +402,10 @@ public final class WebAssist extends Module implements TickListener {
    /** A full face, on a block that does nothing of its own when it is clicked. */
    private boolean holds(class_2338 support, class_2350 face) {
       class_2680 state = this.mc.field_1687.method_8320(support);
+      if (state.method_27852(class_2246.field_10343)) {
+         return true;
+      }
+
       return state.method_26206(this.mc.field_1687, support, face)
          && state.method_26196(this.mc.field_1687, support) == null
          && !state.method_27852(class_2246.field_23152);

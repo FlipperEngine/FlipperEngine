@@ -12,6 +12,7 @@ import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.BlockUtils;
 import dev.lvstrng.FrTlean.utils.DamageUtils;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
+import dev.lvstrng.FrTlean.utils.Have;
 import dev.lvstrng.FrTlean.utils.InventoryUtils;
 import dev.lvstrng.FrTlean.utils.Press;
 import dev.lvstrng.FrTlean.utils.SlotGuard;
@@ -85,7 +86,7 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
    public DoubleAnchor() {
       super(
          EncryptedString.of("Double Anchor"),
-         EncryptedString.of("Press the Activate Key: it places an anchor, charges and blows it, then does the same again in the same block, even in the air"),
+         EncryptedString.of("Press the Activate Key: it places an anchor, charges and blows it, then does the same again in the same block, even in the air. Rests while you carry no anchor or no glowstone"),
          -1,
          Category.COMBAT
       );
@@ -131,9 +132,15 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
 
    @Override
    public void onButtonPress(ButtonListener.ButtonEvent event) {
-      if (!Press.synthetic && event.action == 1 && event.button == this.activateKey.getKey() && this.mc.field_1755 == null) {
+      if (!Press.synthetic && event.action == 1 && event.button == this.activateKey.getKey() && this.mc.field_1755 == null
+         && Have.item(class_1802.field_8801) && (Have.item(class_1802.field_23141) || this.onAnchor())) {
          this.wanted = true;
       }
+   }
+
+   /** One that stands there already can be the first of the two. */
+   private boolean onAnchor() {
+      return this.mc.field_1765 instanceof class_3965 hit && hit.method_17783() == class_240.field_1332 && BlockUtils.isBlock(hit.method_17777(), class_2246.field_23152);
    }
 
    @Override

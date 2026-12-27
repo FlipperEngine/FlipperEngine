@@ -8,7 +8,6 @@ import java.awt.Color;
 enum MenuStyle {
    CHROME_EYE("chrome-", new Color(0x050506), new Color(0xF6F6F7), new Color(0xA2A3A8), new Color(0xFFFFFF), UiFont.HOST_BOLD, UiFont.WIDE, UiFont.HOST),
    WHITE_EYE("", new Color(0xFFFFFF), new Color(0x0A0A0A), new Color(0x606060), new Color(0x0A0A0A), UiFont.HOST_BOLD, UiFont.WIDE, UiFont.HOST),
-   ANGRY_EYE("angry-", new Color(0x000000), new Color(0xF4F4F4), new Color(0x9A9A9A), new Color(0xFFFFFF), UiFont.HOST_BOLD, UiFont.WIDE, UiFont.HOST),
    ANIME_FLOWERS("", new Color(0xFFFCFD), new Color(0x4B1C36), new Color(0x8A5872), new Color(0xC93A74), UiFont.MARU, UiFont.MARU, UiFont.MARU),
    WHITE_LILY("", new Color(0xFFFFFF), new Color(0x101012), new Color(0x4A4B50), new Color(0x101012), UiFont.HOST_BOLD, UiFont.WIDE, UiFont.HOST),
    BEHIND_GLASS("", new Color(0xFFFFFF), new Color(0x0D0D0F), new Color(0x4C4C52), new Color(0x0D0D0F), UiFont.HOST_BOLD, UiFont.WIDE, UiFont.HOST),
@@ -16,12 +15,18 @@ enum MenuStyle {
    /** The chrome look in the colours of the Theme module, which are mixed anew for every frame. */
    THEMED("chrome-", new Color(0x050506), new Color(0xF6F6F7), new Color(0xA2A3A8), new Color(0xFFFFFF), UiFont.HOST_BOLD, UiFont.WIDE, UiFont.HOST);
 
+   /** How much of the theme is in the white of a light look. */
+   static final float PAPER = 0.08F;
+
    /** The set of pictures of this look's eye. */
    final String eye;
    Color paper;
    Color ink;
    Color quiet;
    Color accent;
+   private final Color[] own;
+   /** Whether it wears the colours of the Theme module right now. */
+   boolean themed;
    final UiFont names;
    final UiFont display;
    final UiFont text;
@@ -32,13 +37,14 @@ enum MenuStyle {
       this.ink = ink;
       this.quiet = quiet;
       this.accent = accent;
+      this.own = new Color[]{paper, ink, quiet, accent};
       this.names = names;
       this.display = display;
       this.text = text;
    }
 
    boolean dark() {
-      return this == CHROME_EYE || this == ANGRY_EYE || this == LATE_NIGHT || this == THEMED && bright(this.paper) < 0.45F;
+      return this == CHROME_EYE || this == LATE_NIGHT || this == THEMED && bright(this.paper) < 0.45F;
    }
 
    private static float bright(Color color) {
@@ -47,20 +53,48 @@ enum MenuStyle {
 
    /** The colour of the iris: that of the theme, or null for the eye as it is painted. */
    Color iris() {
-      return this == THEMED ? this.accent : null;
+      return this.themed ? Theme.main() : null;
    }
 
    /** The colour of words that lie on the accent. */
    Color over() {
-      return this != THEMED ? this.paper : bright(this.accent) > 0.5F ? new Color(0x0B0B0D) : new Color(0xFAFAFC);
+      return !this.themed ? this.paper : bright(this.accent) > 0.5F ? new Color(0x0B0B0D) : new Color(0xFAFAFC);
    }
 
    private MenuStyle dressed() {
+      this.themed = true;
       this.accent = Theme.main();
       this.paper = new Color(Theme.colors.get(3));
       Color plain = this.dark() ? Color.WHITE : new Color(0x101014);
       this.ink = ClickGui.mix(plain, this.accent, 0.05F);
       this.quiet = ClickGui.mix(this.paper, ClickGui.mix(plain, this.accent, 0.12F), 0.64F);
+      return this;
+   }
+
+   /** Every look but the chrome one stays light or dark as it is, and takes only the colour of the theme. */
+   private MenuStyle colored() {
+      this.themed = true;
+      Color main = Theme.main();
+      boolean dark = this.dark();
+      this.paper = ClickGui.mix(this.own[0], main, dark ? 0.06F : PAPER);
+      this.ink = ClickGui.mix(this.own[1], main, dark ? 0.06F : 0.16F);
+      this.quiet = ClickGui.mix(this.own[2], main, 0.22F);
+      this.accent = main;
+
+      // Words and switches have to stand out from the paper.
+      for (int i = 0; i < 12 && (dark ? bright(this.accent) < 0.42F : bright(this.accent) > 0.50F); i++) {
+         this.accent = ClickGui.mix(this.accent, dark ? Color.WHITE : Color.BLACK, 0.12F);
+      }
+
+      return this;
+   }
+
+   private MenuStyle plainly() {
+      this.themed = false;
+      this.paper = this.own[0];
+      this.ink = this.own[1];
+      this.quiet = this.own[2];
+      this.accent = this.own[3];
       return this;
    }
 
@@ -85,20 +119,16 @@ enum MenuStyle {
    }
 
    static MenuStyle current() {
-      if (Theme.active()) {
-         return THEMED.dressed();
-      }
-
       if (!MenuPreview.active()) {
-         return CHROME_EYE;
+         return Theme.active() ? THEMED.dressed() : CHROME_EYE;
       }
 
-      return of(MenuPreview.style.getMode());
+      MenuStyle look = of(MenuPreview.style.getMode());
+      return Theme.active() ? look.colored() : look.plainly();
    }
 
    static MenuStyle of(MenuPreview.Style style) {
       return switch (style) {
-         case Angry_Eye -> ANGRY_EYE;
          case Anime_Flowers -> ANIME_FLOWERS;
          case White_Eye -> WHITE_EYE;
          case White_Lily -> WHITE_LILY;

@@ -1,5 +1,6 @@
 package dev.lvstrng.FrTlean.gui;
 
+import dev.lvstrng.FrTlean.module.modules.client.Theme;
 import java.awt.Color;
 import java.util.EnumMap;
 import java.util.Map;
@@ -10,18 +11,18 @@ import net.minecraft.class_332;
 final class PictureRoom {
    private static final int BUDS = 8;
    private final MenuStyle style;
-   private final Picture backdrop;
-   private final Picture thumb;
+   private final Dyed backdrop;
+   private final Dyed thumb;
    /** How far across the picture lies what should be in the middle of the screen, or below 0 for the picture as it is. */
    private final float focus;
    private final float zoom;
    /** Whether what does not fit is cut off above, instead of below. */
    private final boolean stands;
    private final boolean lily;
-   private Picture petals;
-   private Picture small;
-   private Picture bloom;
-   private Picture buds;
+   private Dyed petals;
+   private Dyed small;
+   private Dyed bloom;
+   private Dyed buds;
    private final Random random = new Random(7);
    /** x, y, speed, size, angle, spin, phase, picture */
    private final float[][] falling;
@@ -29,8 +30,8 @@ final class PictureRoom {
 
    private PictureRoom(MenuStyle style, String name, float focus, float zoom, boolean stands, int petals) {
       this.style = style;
-      this.backdrop = Picture.fitted(name + ".jpg");
-      this.thumb = new Picture(name.replace("backdrop", "") + (name.endsWith("backdrop") ? "thumb.jpg" : "-thumb.jpg"));
+      this.backdrop = new Dyed(name + ".jpg", true);
+      this.thumb = new Dyed(name.replace("backdrop", "") + (name.endsWith("backdrop") ? "thumb.jpg" : "-thumb.jpg"), false);
       this.focus = focus;
       this.zoom = zoom;
       this.stands = stands;
@@ -38,11 +39,16 @@ final class PictureRoom {
       this.falling = new float[petals][];
       if (petals > 0) {
          String flower = this.lily ? "flowers/lily-" : "flowers/";
-         this.petals = new Picture(flower + "petals.png");
-         this.small = this.lily ? new Picture("flowers/lily-petals-small.png") : this.petals;
-         this.bloom = this.lily ? new Picture("flowers/lily.png") : null;
-         this.buds = new Picture(flower + "switch.png");
+         this.petals = new Dyed(flower + "petals.png", false);
+         this.small = this.lily ? new Dyed("flowers/lily-petals-small.png", false) : this.petals;
+         this.bloom = this.lily ? new Dyed("flowers/lily.png", false) : null;
+         this.buds = new Dyed(flower + "switch.png", false);
       }
+   }
+
+   /** The colour the pictures wear, or null for their own. */
+   private Color dye() {
+      return this.style.iris();
    }
 
    /** One for every look that has a picture. */
@@ -77,7 +83,7 @@ final class PictureRoom {
       // On whole pixels, where the picture stays as sharp as it is
       x = Math.round(x * scale) / scale;
       float y = this.stands ? Math.round((height - tall) * scale) / scale : 0.0F;
-      if (!this.backdrop.draw(context, x, y, wide, tall, scale, alpha) && !this.thumb.draw(context, x, y, wide, tall, alpha)) {
+      if (!this.backdrop.draw(context, x, y, wide, tall, scale, alpha, this.dye()) && !this.thumb.draw(context, x, y, wide, tall, alpha, this.dye())) {
          // Nothing is read yet; the small picture is there first.
          ClickGui.rect(context, new Color(this.style.paper.getRGB() & 0xFFFFFF | Math.round(255.0F * alpha) << 24, true), 0.0F, 0.0F, width, height, 0.0F);
       }
@@ -109,18 +115,18 @@ final class PictureRoom {
          p[1] += p[2] * (1.0F - 0.35F * wave) * delta;
          p[4] += p[5] * delta;
          float turn = 0.45F + 0.55F * Math.abs((float)Math.sin(this.time * 1.1F + p[6] * 2.0F));
-         (p[3] < 58.0F ? this.small : this.petals).draw(context, p[0], p[1], p[3], p[3] * turn, p[7] / 4.0F, 0.0F, (p[7] + 1.0F) / 4.0F, 1.0F, p[4], alpha * 0.92F);
+         (p[3] < 58.0F ? this.small : this.petals).draw(context, p[0], p[1], p[3], p[3] * turn, p[7] / 4.0F, 0.0F, (p[7] + 1.0F) / 4.0F, 1.0F, p[4], alpha * 0.92F, this.dye());
       }
    }
 
    void thumbnail(class_332 context, float x, float y, float width, float height, float alpha) {
-      this.thumb.draw(context, x, y, width, height, alpha);
+      this.thumb.draw(context, x, y, width, height, alpha, Theme.active() ? Theme.main() : null);
    }
 
    /** The switch of a menu with flowers: a bud that opens. */
    void bud(class_332 context, float x, float y, float size, float open, float alpha) {
       if (this.bloom != null && size > 80.0F && open >= 1.0F) {
-         this.bloom.draw(context, x - size / 2.0F, y - size / 2.0F, size, size, alpha);
+         this.bloom.draw(context, x - size / 2.0F, y - size / 2.0F, size, size, alpha, this.dye());
          return;
       }
 
@@ -134,6 +140,6 @@ final class PictureRoom {
    }
 
    private void frame(class_332 context, float x, float y, float size, int frame, float alpha) {
-      this.buds.draw(context, x - size / 2.0F, y - size / 2.0F, size, size, (float)frame / BUDS, 0.0F, (frame + 1.0F) / BUDS, 1.0F, 0.0F, alpha);
+      this.buds.draw(context, x - size / 2.0F, y - size / 2.0F, size, size, (float)frame / BUDS, 0.0F, (frame + 1.0F) / BUDS, 1.0F, 0.0F, alpha, this.dye());
    }
 }

@@ -53,7 +53,7 @@ public final class ClickGui extends BaseScreen {
    private static final float RING_TALL = 150.0F;
    private static final float TILT = 0.15F;
    /** The row of sections the ring turns into. */
-   private static final float ROW_X = 232.0F;
+   private static final float ROW_X = 272.0F;
    private static final float ROW_STEP = 80.0F;
    private static final float ROW_Y = 42.0F;
    private static final float EYE_X = 88.0F;
@@ -74,22 +74,20 @@ public final class ClickGui extends BaseScreen {
    private static final float STAGE = 214.0F;
    private static final String SEARCH_HINT = "Type to search";
    private static final Section[] SECTIONS = {
-      new Section("Combat", "Crystals, anchors and totems", Category.COMBAT),
+      new Section("Crystal", "Crystals, anchors and totems", Category.COMBAT),
       new Section("Misc", "Small helpers that work on their own", Category.MISC),
       new Section("Render", "See the players others miss", Category.RENDER),
       new Section("VFX", "Light, crystals and everything that shines", Category.VFX),
       new Section("Client", "The menu, its looks and your friends", Category.CLIENT),
       new Section("Combats", "Swords, buckets, webs and wings", Category.SWORD),
       new Section("SpearMace", "Spear, mace, pearls and wings", Category.SPEAR_MACE),
-      new Section("Kill Effects", "What the world does when someone falls", Category.KILL_EFFECTS),
-      new Section("Starred", "Modules you marked with the middle button", Category.CEFOURED)
+      new Section("Kill Effects", "What the world does when someone falls", Category.KILL_EFFECTS)
    };
    /** The angle between two neighbours on the ring. */
    private static final double RING_STEP = 2.0 * Math.PI / SECTIONS.length;
    private static final int THEME_SECTION = 4;
    private static final int SWITCH_FRAMES = 12;
    private static final Picture SWITCH = new Picture("gui/switch.png");
-   private static final Picture ANGRY_SWITCH = new Picture("gui/switch-angry.png");
    private static final Picture CHROME_SWITCH = new Picture("gui/switch-chrome.png");
    private static final Picture DOT = new Picture("gui/dot.png");
    private static final Picture GLOW = new Picture("gui/halo.png");
@@ -304,12 +302,12 @@ public final class ClickGui extends BaseScreen {
 
    /** The switch: an eye that opens, shut it is a line of lashes; a flower that opens; or an ordinary one. */
    private void eyeSwitch(class_332 context, float x, float y, float w, float open, Color ink, float alpha) {
-      if (this.style.flowers()) {
+      if (this.style.flowers() && (!this.style.themed || Theme.toggle.isMode(Theme.Toggle.Eye))) {
          this.room().bud(context, x + w / 2.0F, y, w * (this.style == MenuStyle.WHITE_LILY ? 1.25F : 1.05F), open, alpha);
          return;
       }
 
-      if (this.style == MenuStyle.THEMED && Theme.toggle.isMode(Theme.Toggle.Classic)) {
+      if (this.style.themed && Theme.toggle.isMode(Theme.Toggle.Classic)) {
          open = Math.max(0.0F, Math.min(1.0F, open));
          float box = w * 0.62F;
          float at = x + w - box;
@@ -332,7 +330,7 @@ public final class ClickGui extends BaseScreen {
          return;
       }
 
-      if (this.style.plain() || this.style == MenuStyle.THEMED && Theme.toggle.isMode(Theme.Toggle.Modern)) {
+      if (this.style.plain() || this.style.themed && Theme.toggle.isMode(Theme.Toggle.Modern)) {
          open = Math.max(0.0F, Math.min(1.0F, open));
          float h = w * 0.58F;
          float in = h * 0.12F;
@@ -343,11 +341,7 @@ public final class ClickGui extends BaseScreen {
          return;
       }
 
-      Picture picture = switch (this.style) {
-         case ANGRY_EYE -> ANGRY_SWITCH;
-         case WHITE_EYE -> SWITCH;
-         default -> CHROME_SWITCH;
-      };
+      Picture picture = this.style == MenuStyle.WHITE_EYE ? SWITCH : CHROME_SWITCH;
       float at = Math.max(0.0F, Math.min(1.0F, open)) * (SWITCH_FRAMES - 1);
       int frame = Math.round(at);
       picture.draw(context, x, y - w / 2.0F, w, w, (float)frame / SWITCH_FRAMES, 0.0F, (frame + 1.0F) / SWITCH_FRAMES, 1.0F, 0.0F, fade(ink, alpha).getRGB());
@@ -697,10 +691,10 @@ public final class ClickGui extends BaseScreen {
          this.room().draw(context, this.width, this.height, this.k, 1.0F, moved, (float)this.eye.lookX(), alpha * fresh);
          rect(context, fade(style.paper, veil(style) * in * alpha), 0.0F, 0.0F, this.width, this.height, 0.0F);
       } else if (style == MenuStyle.WHITE_EYE) {
-         // This eye and the angry one are painted on their paper, which has to reach as far as the screen.
-         rect(context, fade(style.paper, 0.985F * alpha), 0.0F, 0.0F, this.width, this.height, 0.0F);
+         // This eye is painted on its paper, which has to reach as far as the screen.
+         rect(context, fade(style.paper, alpha), 0.0F, 0.0F, this.width, this.height, 0.0F);
       } else {
-         float dark = style == MenuStyle.ANGRY_EYE ? 0.985F : style == MenuStyle.THEMED ? Math.min(0.985F, 1.0F - Theme.seeThrough.getValueFloat() / 100.0F + 0.05F * in) : blurred ? 0.62F + 0.08F * in : 0.90F;
+         float dark = style == MenuStyle.THEMED ? Math.min(0.985F, 1.0F - Theme.seeThrough.getValueFloat() / 100.0F + 0.05F * in) : blurred ? 0.62F + 0.08F * in : 0.90F;
          rect(context, fade(style.paper, dark * alpha), 0.0F, 0.0F, this.width, this.height, 0.0F);
          // The corners fall away into the dark.
          for (int i = 0; i < 2 && style.dark(); i++) {
@@ -887,10 +881,10 @@ public final class ClickGui extends BaseScreen {
       float light = alpha * between(0.34F + 0.66F * near, 1.0F, in);
       if (style.dark()) {
          float glow = radius * 4.4F;
-         GLOW.draw(context, x - glow / 2.0F, y - glow / 2.0F, glow, glow, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(style == MenuStyle.THEMED ? style.accent : Color.WHITE, ((style == MenuStyle.THEMED ? 0.62F : 0.34F) * on + 0.10F * lit) * light).getRGB());
+         GLOW.draw(context, x - glow / 2.0F, y - glow / 2.0F, glow, glow, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(style.themed ? style.accent : Color.WHITE, ((style.themed ? 0.62F : 0.34F) * on + 0.10F * lit) * light).getRGB());
          dot(context, fade(style.paper, alpha), x, y, radius * 0.97F);
          ORB.draw(context, x - radius, y - radius, radius * 2.0F, radius * 2.0F, light);
-         ORB_ON.draw(context, x - radius, y - radius, radius * 2.0F, radius * 2.0F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(style == MenuStyle.THEMED ? style.accent : Color.WHITE, on * light).getRGB());
+         ORB_ON.draw(context, x - radius, y - radius, radius * 2.0F, radius * 2.0F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(style.themed ? style.accent : Color.WHITE, on * light).getRGB());
       } else {
          dot(context, fade(mix(style.quiet, style.accent, Math.max(on, lit)), light), x, y, radius);
          dot(context, fade(style.paper, alpha), x, y, radius - 1.5F);
@@ -918,9 +912,7 @@ public final class ClickGui extends BaseScreen {
 
    /** Auto Elytra is in two sections, but it is one module: on in one is on in the other. */
    private static boolean belongs(Module module, Category category) {
-      return category == Category.CEFOURED
-         ? module.isFavorite()
-         : module.getCategory() == category || category == Category.SPEAR_MACE && module instanceof AutoElytra;
+      return module.getCategory() == category || category == Category.SPEAR_MACE && module instanceof AutoElytra;
    }
 
    private int on(Category category) {
@@ -1102,7 +1094,7 @@ public final class ClickGui extends BaseScreen {
          rect(context, fade(style.quiet, 0.6F * alpha), this.opened != null ? right + 3.0F : right + 10.0F, top + (float)(this.scroll / limit) * (bottom - top - bar), 3.0F, bar, 1.5F);
       }
 
-      String help = this.opened != null ? "Right click: settings      Ctrl + wheel on a bar: one step" : "Left click: on or off      Right click: settings      Middle click: star      Esc: back";
+      String help = this.opened != null ? "Right click: settings      Ctrl + wheel on a bar: one step" : "Left click: on or off      Right click: settings      Esc: back";
       text(context, style.text, help, 2.0F, HEIGHT - 18.0F, 16.0F, fade(style.quiet, alpha));
    }
 
@@ -1174,7 +1166,7 @@ public final class ClickGui extends BaseScreen {
       float on = this.glide(module, module.isEnabled() ? 1.0F : 0.0F, 20.0F);
       float near = this.glide(List.of(module, "near"), over ? 1.0F : 0.0F, 30.0F);
       float marked = this.glide(List.of(module, "open"), open ? 1.0F : 0.0F, 24.0F);
-      boolean themed = style == MenuStyle.THEMED;
+      boolean themed = style.themed;
       // It rises under the mouse, sinks when it is pressed, and jumps when it goes on.
       float pressed = 1.0F - since(this.pressedAt.getOrDefault(module, 0L), 340.0);
       y += pressed * 4.0F * (float)Math.cos(pressed * 5.0F) - near * 2.0F;
@@ -1201,11 +1193,6 @@ public final class ClickGui extends BaseScreen {
       float end = x + w - 16.0F;
       this.eyeSwitch(context, end - 38.0F, y + CARD / 2.0F, 38.0F, on, on > 0.5F ? style.over() : style.quiet, alpha);
       end -= 50.0F;
-      if (module.isFavorite()) {
-         icon(context, SECTIONS.length - 1, end - 9.0F, y + CARD / 2.0F, 20.0F, fade(ink, alpha));
-         end -= 28.0F;
-      }
-
       int key = module.getKey();
       if (key != -1 && key != 0) {
          String name = String.valueOf(KeyUtils.getKey(key));
@@ -1256,7 +1243,7 @@ public final class ClickGui extends BaseScreen {
       } else if (setting instanceof NumberSetting || setting instanceof MinMaxSetting) {
          return 60.0F;
       } else {
-         return setting instanceof StringSetting ? 72.0F : setting instanceof ActionSetting ? 58.0F : 42.0F;
+         return setting instanceof ColorSetting color && !Theme.owns(color) ? 104.0F : setting instanceof StringSetting ? 72.0F : setting instanceof ActionSetting ? 58.0F : 42.0F;
       }
    }
 
@@ -1412,10 +1399,14 @@ public final class ClickGui extends BaseScreen {
          String now = fit(font, done ? "Done" : setting.getName(), 21.0F, w - 24.0F);
          text(context, font, now, this.px + (PANE_WIDTH - font.width(now, 21.0F)) / 2.0F, middle, 21.0F, fade(this.style.over(), alpha));
       } else if (setting instanceof ColorSetting value) {
-         text(context, font, fit(font, setting.getName(), 22.0F, PANE_WIDTH - 24.0F - value.size() * 34.0F), this.px, middle, 22.0F, ink);
+         text(context, font, fit(font, setting.getName(), 22.0F, PANE_WIDTH - 24.0F - value.size() * 34.0F), this.px, module instanceof Theme ? middle : y + 21.0F, 22.0F, ink);
 
          for (int i = 0; i < value.size(); i++) {
-            this.page.swatch(context, value, i, right - 15.0F - (value.size() - 1 - i) * 34.0F, middle, 13.0F, alpha, clipTop, clipBottom);
+            this.page.swatch(context, value, i, right - 15.0F - (value.size() - 1 - i) * 34.0F, module instanceof Theme ? middle : y + 21.0F, 13.0F, alpha, clipTop, clipBottom);
+         }
+
+         if (!(module instanceof Theme)) {
+            this.strips(context, value, y, from, bottom, alpha);
          }
 
          whole = false;
@@ -1491,6 +1482,56 @@ public final class ClickGui extends BaseScreen {
       }
    }
 
+   /** Two strips that reach every colour: which one it is, and from black over the full colour to white. */
+   private void strips(class_332 context, ColorSetting setting, float y, float from, float bottom, float alpha) {
+      int now = setting.get(0);
+      float[] kept = this.strips.computeIfAbsent(setting, any -> new float[]{0.0F, 0.0F, -1.0F});
+      if (kept[2] != now) {
+         float[] hsb = Color.RGBtoHSB(now >> 16 & 0xFF, now >> 8 & 0xFF, now & 0xFF, null);
+         kept[0] = hsb[1] > 0.0F && hsb[2] > 0.0F ? hsb[0] : kept[0];
+         kept[1] = hsb[2] < 0.999F ? hsb[2] / 2.0F : 1.0F - hsb[1] / 2.0F;
+         kept[2] = now;
+      }
+
+      for (int row = 0; row < 2; row++) {
+         float top = y + 44.0F + row * 28.0F;
+         int parts = row == 0 ? 12 : 2;
+
+         for (int i = 0; i < parts; i++) {
+            int a = row == 0 ? Color.HSBtoRGB(i / 12.0F, 1.0F, 1.0F) : shade(kept[0], i / 2.0F);
+            int b = row == 0 ? Color.HSBtoRGB((i + 1) / 12.0F, 1.0F, 1.0F) : shade(kept[0], (i + 1) / 2.0F);
+            int seen = Math.round(255.0F * alpha) << 24;
+            ThemePage.WHITE.blend(context, this.px + PANE_WIDTH * i / parts, top, PANE_WIDTH / parts + 0.4F, 16.0F, a & 0xFFFFFF | seen, b & 0xFFFFFF | seen);
+         }
+
+         float at = this.px + PANE_WIDTH * kept[row];
+         dot(context, fade(new Color(0x101012), 0.8F * alpha), at, top + 8.0F, 12.0F);
+         dot(context, fade(Color.WHITE, alpha), at, top + 8.0F, 11.0F);
+         dot(context, fade(new Color(row == 0 ? Color.HSBtoRGB(kept[0], 1.0F, 1.0F) : now), alpha), at, top + 8.0F, 8.0F);
+         float hitTop = Math.max(from, top - 5.0F);
+         float hitEnd = Math.min(bottom, top + 21.0F);
+         if (hitEnd > hitTop) {
+            float left = this.px;
+            int which = row;
+            this.hits.add(new Hit(left - 6.0F, hitTop, PANE_WIDTH + 12.0F, hitEnd - hitTop, Kind.DRAG, (Runnable)() -> {
+               kept[which] = Math.max(0.0F, Math.min(which == 0 ? 0.9999F : 1.0F, (float)(this.mx - left) / PANE_WIDTH));
+               if (which == 0 && (kept[1] < 0.04F || kept[1] > 0.96F)) {
+                  // From black or white a hue alone would change nothing.
+                  kept[1] = 0.5F;
+               }
+
+               int rgb = shade(kept[0], kept[1]) & 0xFFFFFF;
+               setting.set(0, rgb);
+               kept[2] = rgb;
+            }, 0));
+         }
+      }
+   }
+
+   private static int shade(float hue, float at) {
+      return at < 0.5F ? Color.HSBtoRGB(hue, 1.0F, at * 2.0F) : Color.HSBtoRGB(hue, 2.0F - at * 2.0F, 1.0F);
+   }
+
    private static float pictureTall() {
       return (PANE_WIDTH - 14.0F) / 2.0F * 0.5625F;
    }
@@ -1561,6 +1602,8 @@ public final class ClickGui extends BaseScreen {
       return this.rooms.get(this.style);
    }
 
+   private final java.util.Map<ColorSetting, float[]> strips = new java.util.IdentityHashMap<>();
+
    private Hit hitAt(Kind kind) {
       for (int i = this.hits.size() - 1; i >= 0; i--) {
          Hit hit = this.hits.get(i);
@@ -1611,8 +1654,6 @@ public final class ClickGui extends BaseScreen {
             this.toggle(module);
          } else if (button == 1) {
             this.openSettings(module);
-         } else if (button == 2) {
-            module.toggleFavorite();
          }
       } else if ((hit = this.hitAt(Kind.CHOICE)) != null && button == 0) {
          ((ModeSetting<?>)hit.target()).setModeIndex(hit.index());
@@ -1663,13 +1704,6 @@ public final class ClickGui extends BaseScreen {
    private void toggle(Module module) {
       this.pressedAt.put(module, System.currentTimeMillis());
       module.toggle();
-      // One look at a time: the one that was chosen last.
-      if (module.isEnabled() && module instanceof MenuPreview) {
-         Theme.wear(null);
-      } else if (module.isEnabled() && module instanceof Theme) {
-         MenuPreview.leave();
-      }
-
       if (module.isEnabled()) {
          FrTlean.INSTANCE.getModuleManager().resolveClash(module);
       }

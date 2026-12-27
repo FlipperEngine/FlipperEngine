@@ -36,7 +36,7 @@ public final class Shaders {
       }
    }
 
-   static boolean on() {
+   public static boolean on() {
       try {
          return API != null && (Boolean)inUse.invoke(API);
       } catch (ReflectiveOperationException error) {

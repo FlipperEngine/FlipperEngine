@@ -11,6 +11,8 @@ import dev.lvstrng.FrTlean.module.setting.ModeSetting;
 import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
+import dev.lvstrng.FrTlean.utils.Hand;
+import dev.lvstrng.FrTlean.utils.Have;
 import dev.lvstrng.FrTlean.utils.Human;
 import dev.lvstrng.FrTlean.utils.MathUtils;
 import dev.lvstrng.FrTlean.utils.SwordExclude;
@@ -62,6 +64,7 @@ public final class AimAssist extends Module implements HudListener, MouseMoveLis
    private final NumberSetting mistakes = new NumberSetting(EncryptedString.of("Mistakes"), 0.0, 40.0, 14.0, 1.0)
       .setDescription(EncryptedString.of("How many times a minute it slips off the player on purpose, out of the hitbox for a fraction of a second and back. 0 = never"));
    private static final float PULL = 0.75F;
+   private final Hand hand = new Hand();
    private final TimerUtils timer = new TimerUtils();
    private final TimerUtils resetSpeed = new TimerUtils();
    private boolean move;
@@ -95,7 +98,7 @@ public final class AimAssist extends Module implements HudListener, MouseMoveLis
    private float slipDone;
 
    public AimAssist() {
-      super(EncryptedString.of("Aim Assist For CPVP"), EncryptedString.of("Automatically aims at players for you"), -1, Category.COMBAT);
+      super(EncryptedString.of("Aim Assist For CPVP"), EncryptedString.of("Aims at players for you while you carry end crystals. Without crystals AimAssist in Combats takes over, if it is on"), -1, Category.COMBAT);
       this.addSettings(
          new Setting[]{
             this.stickyAim,
@@ -167,6 +170,14 @@ public final class AimAssist extends Module implements HudListener, MouseMoveLis
 
       if (this.mc.field_1724 != null && this.mc.field_1755 == null) {
          if (SwordGuard.isExcludedAim(this.mc.field_1724.method_6047())) {
+            return;
+         }
+
+         if (!Have.crystals() || this.hand.breaksWeb()) {
+            this.engage = 0.0F;
+            this.velYaw = 0.0F;
+            this.velPitch = 0.0F;
+            this.letGo();
             return;
          }
 
@@ -267,6 +278,7 @@ public final class AimAssist extends Module implements HudListener, MouseMoveLis
       float outside = Math.max(Math.abs(besideYaw) - halfYaw, Math.max(overPitch, underPitch));
       boolean on = outside <= 0.0F;
       boolean active = this.chanceActive && this.move;
+      float free = this.hand.give(yawNow, pitchNow, offYaw, offPitch, delta);
       this.engage = approach(this.engage, active ? 1.0F : 0.0F, delta, active ? 5.5F : 9.0F);
       this.curYaw = approach(this.curYaw, this.yaw, delta, 4.0F);
       this.curPitch = approach(this.curPitch, this.pitch, delta, 4.0F);
@@ -312,6 +324,8 @@ public final class AimAssist extends Module implements HudListener, MouseMoveLis
          }
       }
 
+      turnYaw *= free;
+      turnPitch *= free;
       if (this.yawAssist.getValue() && turnYaw != 0.0F) {
          this.mc.field_1724.method_36456(yawNow + turnYaw);
       }
@@ -321,6 +335,7 @@ public final class AimAssist extends Module implements HudListener, MouseMoveLis
       }
 
       this.leftYaw = this.mc.field_1724.method_36454();
+      this.hand.left(this.leftYaw, this.mc.field_1724.method_36455());
    }
 
    /** Off to one side, just past the edge of the hitbox. Right in front of him that would be a wide swing, so it waits until there is room. */
@@ -358,6 +373,7 @@ public final class AimAssist extends Module implements HudListener, MouseMoveLis
    }
 
    private void letGo() {
+      this.hand.forget();
       this.locked = null;
       this.followed = false;
       this.slipLength = 0.0F;

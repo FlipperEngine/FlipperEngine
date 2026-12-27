@@ -16,7 +16,9 @@ final class Picture {
    private final String name;
    private CompletableFuture<class_1011> image;
    private class_1043 texture;
+   /** A large picture that is brought to the size it is shown at once, with every pixel counted; the graphics card would skip most of them. */
    private final boolean fits;
+   private final Picture.Layer layer;
    // Only for a picture that fits: the size it was made for, and the one it is wanted in
    private int madeWidth;
    private int madeHeight;
@@ -24,21 +26,25 @@ final class Picture {
    private int height;
 
    Picture(String name) {
-      this(name, false);
+      this(name, false, Picture.Layer.WHOLE);
    }
 
-   private Picture(String name, boolean fits) {
+   Picture(String name, boolean fits, Picture.Layer layer) {
       this.name = name;
       this.fits = fits;
-   }
-
-   /** A large picture that is brought to the size it is shown at once, with every pixel counted; the graphics card would skip most of them. */
-   static Picture fitted(String name) {
-      return new Picture(name, true);
+      this.layer = layer;
    }
 
    /** The whole picture, for one that fits; scale is how many pixels of the window one unit has. */
    boolean draw(class_332 context, float x, float y, float width, float height, float scale, float alpha) {
+      return this.draw(context, x, y, width, height, scale, tint(0xFFFFFF, alpha));
+   }
+
+   static int tint(int rgb, float alpha) {
+      return Math.round(255.0F * Math.max(0.0F, Math.min(1.0F, alpha))) << 24 | rgb & 0xFFFFFF;
+   }
+
+   boolean draw(class_332 context, float x, float y, float width, float height, float scale, int tint) {
       int wide = Math.round(width * scale);
       int tall = Math.round(height * scale);
       if (wide != this.madeWidth || tall != this.madeHeight) {
@@ -52,13 +58,13 @@ final class Picture {
                this.texture.close();
             }
 
-            this.texture = Draw.texture(this.name, this.image.join(), true);
+            this.texture = Draw.texture(this.name + this.layer, this.image.join(), true);
             this.madeWidth = wide;
             this.madeHeight = tall;
          }
       }
 
-      return this.texture != null && this.draw(context, x, y, width, height, alpha);
+      return this.texture != null && this.draw(context, x, y, width, height, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, tint);
    }
 
    private class_1043 texture() {
@@ -66,15 +72,57 @@ final class Picture {
          if (this.image == null) {
             this.image = CompletableFuture.supplyAsync(() -> this.read(0, 0));
          } else if (this.image.isDone() && !this.image.isCompletedExceptionally()) {
-            this.texture = Draw.texture(this.name, this.image.join(), true);
+            this.texture = Draw.texture(this.name + this.layer, this.image.join(), true);
          }
       }
 
       return this.texture;
    }
 
+   /** What of a picture is kept: all of it, only how bright it is, or only how much colour it has, which is then drawn over the brightness in any colour. */
+   enum Layer { WHOLE, GRAY, COLOR }
+
+   static class_1011 lit(String name) {
+      return read(name, 0, 0, c -> {
+         int v = Math.min(255, 14 + Math.max(c >> 16 & 0xFF, Math.max(c >> 8 & 0xFF, c & 0xFF)) * 4);
+         return c & 0xFF000000 | v << 16 | v << 8 | v;
+      });
+   }
+
+   /** How much colour a pixel has. The pictures without any get theirs in the half-tones, where a coloured light would show. */
+   private int layer(int c) {
+      if (this.layer == Picture.Layer.WHOLE) {
+         return c;
+      }
+
+      int high = Math.max(c >> 16 & 0xFF, Math.max(c >> 8 & 0xFF, c & 0xFF));
+      int low = Math.min(c >> 16 & 0xFF, Math.min(c >> 8 & 0xFF, c & 0xFF));
+      if (this.layer == Picture.Layer.GRAY) {
+         return c & 0xFF000000 | high << 16 | high << 8 | high;
+      }
+
+      float v = high / 255.0F;
+      float pure = high == 0 ? 0.0F : (float)(high - low) / high;
+      if (this.name.contains("behind-glass")) {
+         pure = 0.26F + 0.62F * 4.0F * v * (1.0F - v);
+      } else if (this.name.contains("lily")) {
+         pure = 0.14F + 0.62F * 4.0F * v * (1.0F - v);
+      } else if (this.name.contains("late-night")) {
+         pure = Math.min(1.0F, pure * 1.7F);
+      } else {
+         pure = Math.min(1.0F, pure * 1.25F);
+      }
+
+      int alpha = Math.round((c >>> 24) * pure);
+      return alpha << 24 | high << 16 | high << 8 | high;
+   }
+
    private class_1011 read(int wide, int tall) {
-      try (InputStream in = Picture.class.getResourceAsStream("/assets/flipperv2/textures/" + this.name)) {
+      return read(this.name, wide, tall, this::layer);
+   }
+
+   private static class_1011 read(String name, int wide, int tall, java.util.function.IntUnaryOperator change) {
+      try (InputStream in = Picture.class.getResourceAsStream("/assets/flipperv2/textures/" + name)) {
          BufferedImage source = ImageIO.read(in);
          int width = source.getWidth();
          int height = source.getHeight();
@@ -88,7 +136,7 @@ final class Picture {
          class_1011 result = new class_1011(width, height, true);
 
          for (int i = 0; i < argb.length; i++) {
-            int c = argb[i];
+            int c = change.applyAsInt(argb[i]);
             result.method_4305(i % width, i / width, c & 0xFF00FF00 | c >> 16 & 0xFF | (c & 0xFF) << 16);
          }
 

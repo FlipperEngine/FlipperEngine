@@ -8,6 +8,7 @@ import dev.lvstrng.FrTlean.module.setting.KeybindSetting;
 import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
+import dev.lvstrng.FrTlean.utils.Have;
 import dev.lvstrng.FrTlean.utils.Look;
 import dev.lvstrng.FrTlean.utils.Press;
 import dev.lvstrng.FrTlean.utils.SlotTrip;
@@ -32,7 +33,7 @@ public final class PearlCatch extends Module implements TickListener, ButtonList
    public PearlCatch() {
       super(
          EncryptedString.of("Pearl Catch"),
-         EncryptedString.of("Look up and press the Activate Key: it throws a pearl and a wind charge after it, and you are high in the air"),
+         EncryptedString.of("Look up and press the Activate Key: it throws a pearl and a wind charge after it, and you are high in the air. Rests while there is no mace on you"),
          -1,
          Category.SPEAR_MACE
       );
@@ -74,7 +75,8 @@ public final class PearlCatch extends Module implements TickListener, ButtonList
 
    @Override
    public void onButtonPress(ButtonListener.ButtonEvent event) {
-      if (!Press.synthetic && event.action == 1 && event.button >= 0 && event.button == this.activateKey.getKey() && this.mc.field_1755 == null) {
+      if (!Press.synthetic && event.action == 1 && event.button >= 0 && event.button == this.activateKey.getKey() && this.mc.field_1755 == null
+         && Have.item(class_1802.field_49814)) {
          this.wanted = true;
       }
    }

@@ -74,6 +74,7 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
    double now;
    /** Only for the one on the menu's stage: the effect it shows, and where it is drawn instead of the world. */
    private Light only;
+   private boolean skyDrawn;
    private Sheet sheet;
    /** The air with particles in it: how wide it is before it repeats, and where its middle is; in the world that is the viewer. */
    private double room = ROOM;
@@ -344,6 +345,15 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
 
    // Drawing
 
+   class_243 eye() {
+      return this.eye;
+   }
+
+   /** The colour of the game's haze in the distance, or -1. */
+   public static int haze() {
+      return instance == null || FrTlean.mc.field_1687 == null ? -1 : Sky.haze(System.nanoTime() / 1.0E9 % 100000.0);
+   }
+
    Vector3f view(double x, double y, double z) {
       return this.camera.transformDirection(new Vector3f((float)(x - this.eye.field_1352), (float)(y - this.eye.field_1351), (float)(z - this.eye.field_1350)));
    }
@@ -403,11 +413,11 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
          this.hat(hat, player.method_36454(), player.method_36455(), player.method_17682(), me);
       }
 
-      Light aurora = this.on(Light.Kind.AURORA);
-      if (aurora != null) {
-         Sky.aurora(this, aurora, this.eye, 1.0);
+      if (!this.skyDrawn) {
+         Sky.lights(this);
       }
 
+      this.skyDrawn = false;
       Light lanterns = this.on(Light.Kind.LANTERNS);
       if (lanterns != null) {
          Sky.lanterns(this, lanterns, this.eye, 76.0, 1.0);
@@ -415,6 +425,23 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
 
       this.particles();
       this.buffers.method_22993();
+   }
+
+   /** The game has drawn its sky and nothing in front of it yet. */
+   public static void sky(class_4598 own) {
+      Lights lights = instance;
+      if (lights == null || FrTlean.mc.field_1687 == null || FrTlean.mc.field_1724 == null || !Sky.wanted()) {
+         return;
+      }
+
+      lights.now = System.nanoTime() / 1.0E9 % 100000.0;
+      lights.eye = Mc.camPos(FrTlean.mc.field_1773.method_19418());
+      lights.camera = new Matrix4f(KillEffects.at(lights.eye).method_23760().method_23761());
+      lights.buffers = own;
+      Sky.dome(lights, lights.eye, 1.0);
+      Sky.lights(lights);
+      own.method_22993();
+      lights.skyDrawn = true;
    }
 
    // The menu's stage
@@ -456,6 +483,14 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
          this.hat(light, yaw, 0.0F, 1.8, me);
       } else if (this.on(Light.Kind.AURORA) != null) {
          Sky.aurora(this, light, new class_243(0.0, -0.4, 0.0), 0.04);
+      } else if (this.on(Light.Kind.GALAXY) != null) {
+         Sky.galaxy(this, light, new class_243(0.0, -0.4, 0.0), 0.04);
+      } else if (this.on(Light.Kind.METEORS) != null) {
+         Sky.meteors(this, light, new class_243(0.0, -1.5, 0.0), 0.04);
+      } else if (this.on(Light.Kind.MOON) != null) {
+         Sky.moon(this, light, new class_243(1.15, 2.05, -1.6), 0.55 * light.size());
+      } else if (this.on(Light.Kind.SKY) != null) {
+         Sky.dome(this, light, null, new class_243(0.0, 0.4, 0.0), 0.045);
       } else if (this.on(Light.Kind.LANTERNS) != null) {
          Sky.lanterns(this, light, new class_243(0.0, 1.2, 0.0), 6.0, 0.35);
       }
@@ -982,6 +1017,113 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
                }
             }
          }
+         case Triangle -> {
+            // Like the brackets, with three corners.
+            this.corners(light, at, tall, wide, shown, 3, Math.PI / 3.0, 0.42, Math.sin(this.now * 1.6) * 0.35 + Math.PI / 2.0);
+         }
+         case Star -> {
+            // Two triangles that turn against each other.
+            this.corners(light, at, tall, wide, shown, 3, Math.PI / 3.0, 1.0, this.now * 0.7);
+            this.corners(light, at, tall, wide, shown, 3, Math.PI / 3.0, 1.0, Math.PI - this.now * 0.7);
+         }
+         case Scan -> {
+            // Rings run up one after the other.
+            for (int i = 0; i < 4; i++) {
+               double life = (this.now * 0.55 + i / 4.0) % 1.0;
+               float shine = shown * (float)Math.sin(Math.PI * life);
+               double phase = i / 4.0;
+               this.annulus(light, at.method_1031(0.0, tall * life, 0.0), EAST, SOUTH, wide * (0.85 + 0.15 * Math.sin(Math.PI * life)), 0.022, turn -> shine, phase);
+            }
+         }
+         case Cage -> {
+            // The corners of a box around him.
+            double turned = this.now * 0.5;
+            double r = wide * 0.92;
+
+            for (int i = 0; i < 4; i++) {
+               double a = turned + i * Math.PI / 2.0;
+               double phase = i / 4.0;
+
+               for (int end = 0; end < 2; end++) {
+                  double y = end == 0 ? 0.02 : tall + 0.08;
+                  double up = (end == 0 ? 1.0 : -1.0) * tall * 0.22;
+                  class_243 corner = at.method_1031(Math.cos(a) * r, y, Math.sin(a) * r);
+                  class_243 before = at.method_1031(Math.cos(a - Math.PI / 2.0) * r, y, Math.sin(a - Math.PI / 2.0) * r);
+                  class_243 after = at.method_1031(Math.cos(a + Math.PI / 2.0) * r, y, Math.sin(a + Math.PI / 2.0) * r);
+                  this.line(light, List.of(this.view(corner.method_35590(before, 0.26)), this.view(corner), this.view(corner.method_35590(after, 0.26))), 0.024, t -> shown, t -> phase);
+                  this.line(light, List.of(this.view(corner), this.view(corner.method_1031(0.0, up, 0.0))), 0.024, t -> shown, t -> phase);
+               }
+            }
+         }
+         case Arrows -> {
+            // Three arrow heads that point at him from around and breathe in and out.
+            Vector3f middle = this.view(at.method_1031(0.0, tall * 0.5, 0.0));
+            if (middle.z < -0.4F) {
+               Vector3f[] axes = facing(middle);
+               double r = Math.max(wide, tall * 0.42 * light.size()) * (1.12 + 0.14 * Math.sin(this.now * 4.0));
+               double head = r * 0.30;
+
+               for (int i = 0; i < 3; i++) {
+                  double a = this.now * 0.9 + TURN * i / 3.0;
+                  double phase = i / 3.0;
+                  List<Vector3f> points = new ArrayList<>();
+
+                  for (int k = -1; k <= 1; k++) {
+                     double away = r + (k == 0 ? 0.0 : head * 0.8);
+                     double aside = k * head * 0.75;
+                     points.add(on(axes, Math.cos(a) * away - Math.sin(a) * aside, Math.sin(a) * away + Math.cos(a) * aside));
+                  }
+
+                  this.line(light, points, 0.034, t -> shown, t -> phase);
+               }
+            }
+         }
+      }
+   }
+
+   /** Right, up and a place a little in front of somebody, as the viewer sees him. */
+   private static Vector3f[] facing(Vector3f middle) {
+      Vector3f right = new Vector3f(0.0F, 1.0F, 0.0F).cross(new Vector3f(middle).negate()).normalize();
+      Vector3f up = new Vector3f(middle).negate().cross(right).normalize();
+      return new Vector3f[]{right, up, new Vector3f(middle)};
+   }
+
+   private static Vector3f on(Vector3f[] axes, double x, double y) {
+      return new Vector3f(axes[2]).add(new Vector3f(axes[0]).mul((float)x)).add(new Vector3f(axes[1]).mul((float)y));
+   }
+
+   /**
+    * The corners of a shape that faces the viewer.
+    *
+    * @param half half the angle in a corner, part how much of each side is drawn; 1 closes the shape
+    */
+   private void corners(Light light, class_243 at, double tall, double wide, float shown, int count, double inside, double part, double turn) {
+      Vector3f middle = this.view(at.method_1031(0.0, tall * 0.5, 0.0));
+      if (middle.z >= -0.4F) {
+         return;
+      }
+
+      // Nearer to the viewer and as much smaller: it looks the same, but no head or chestplate can stick through it.
+      double near = 1.0 - Math.min(0.5, (0.6 + 0.9 * wide) / middle.length());
+      middle.mul((float)near);
+      Vector3f[] axes = facing(middle);
+      // A triangle needs more room than a square around the same body.
+      double r = near * Math.max(wide, tall * 0.42 * light.size()) * 1.35 * (1.0 + 0.05 * Math.sin(this.now * 3.2));
+      double side = 2.0 * r * Math.sin(Math.PI / count) * part / 2.0;
+
+      for (int i = 0; i < count; i++) {
+         double a = turn + TURN * i / count;
+         double x = Math.cos(a) * r;
+         double y = Math.sin(a) * r;
+         List<Vector3f> points = new ArrayList<>();
+
+         for (int k = -1; k <= 1; k++) {
+            double back = a + Math.PI + k * inside / 2.0;
+            points.add(k == 0 ? on(axes, x, y) : on(axes, x + Math.cos(back) * side, y + Math.sin(back) * side));
+         }
+
+         double phase = (double)i / count;
+         this.line(light, points, 0.03 * near, t -> shown, t -> phase);
       }
    }
 

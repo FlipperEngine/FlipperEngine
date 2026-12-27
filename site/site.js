@@ -367,7 +367,7 @@ document.addEventListener("click", e => {
 });
 
 // ---- the two 3D scenes: fetched shortly before they are seen ----
-const NAMES = ["Crystals, anchors and totems", "Small helpers that work on their own", "See the players others miss", "Light, crystals and everything that shines", "The menu, its looks and your friends", "Aim and timing for close fights", "What the world does when someone falls", "Modules you marked with the middle button"];
+const NAMES = ["Crystals, anchors and totems", "Small helpers that work on their own", "See the players others miss", "Light, crystals and everything that shines", "The menu, its looks and your friends", "Aim and timing for close fights", "For the mace and the spear", "What the world does when someone falls"];
 const soon = (el, start) => new IntersectionObserver((seen, o) => { if (seen.some(e => e.isIntersecting)) { o.disconnect(); start().catch(e => { el.closest("section").classList.add("flat"); console.error("The 3D model did not start", e); }); } }, { rootMargin: "700px" }).observe(el);
 const guiStage = document.getElementById("gui-stage"), partTabs = [...document.querySelectorAll(".parts button")];
 let model = null, wanted = 0;

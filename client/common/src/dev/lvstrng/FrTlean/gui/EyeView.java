@@ -1,6 +1,7 @@
 package dev.lvstrng.FrTlean.gui;
 
 import dev.lvstrng.FrTlean.FrTlean;
+import dev.lvstrng.FrTlean.module.modules.client.Theme;
 import flipperengine.eye.EyeMotion;
 import flipperv2.rt.Draw;
 import java.awt.Color;
@@ -20,6 +21,8 @@ public final class EyeView {
    private static final float WIDTH = 768.0F;
    private static final float HEIGHT = 512.0F;
    private static final float LENS = 386.0F;
+   /** The iris of the white eye is nearly black, and a color on black stays black. This one is painted brighter. */
+   private static final String LIT = " lit";
    private static final Map<String, CompletableFuture<class_1011>> IMAGES = new HashMap<>();
    private static final Map<String, class_1043> TEXTURES = new HashMap<>();
    private static long lastUse;
@@ -70,6 +73,10 @@ public final class EyeView {
 
    private static void read(String name) {
       IMAGES.put(name, CompletableFuture.supplyAsync(() -> {
+         if (name.endsWith(LIT)) {
+            return Picture.lit("eye/" + name.substring(0, name.length() - LIT.length()) + ".png");
+         }
+
          try (InputStream in = EyeView.class.getResourceAsStream("/assets/flipperv2/textures/eye/" + name + ".png")) {
             return class_1011.method_4309(in);
          } catch (IOException e) {
@@ -100,14 +107,24 @@ public final class EyeView {
       draw(context, motion, centerX, centerY, height, zoom, alpha, eye, null);
    }
 
-   /** @param iris the colour the iris glows in, the metal around it takes a breath of it as well; null leaves the pictures as they are */
+   /** @param iris the colour the iris glows in; then the lids take of it too, and the ball and its shine take the second colour of the theme; null leaves the pictures as they are */
    static void draw(class_332 context, EyeMotion motion, float centerX, float centerY, float height, float zoom, float alpha, String eye, Color iris) {
       int glow = iris == null ? 0xFFFFFF : ClickGui.mix(iris, Color.WHITE, 0.14F).getRGB() & 0xFFFFFF;
-      int metal = iris == null ? 0xFFFFFF : ClickGui.mix(Color.WHITE, iris, 0.24F).getRGB() & 0xFFFFFF;
+      // The white eye is painted on paper, so all of it has to be as colored as the paper around it.
+      boolean white = iris != null && eye.isEmpty();
+      int skin = white ? ClickGui.mix(Color.WHITE, iris, MenuStyle.PAPER).getRGB() & 0xFFFFFF : 0xFFFFFF;
+      int metal = iris == null ? 0xFFFFFF : white ? skin : ClickGui.mix(Color.WHITE, iris, 0.46F).getRGB() & 0xFFFFFF;
+      // The second color lies in the white of the eye and in what shines on it.
+      int ball = iris == null ? 0xFFFFFF : ClickGui.mix(Color.WHITE, Theme.other(), white ? 0.34F : 0.50F).getRGB() & 0xFFFFFF;
+      int shine = iris == null ? 0xFFFFFF : ClickGui.mix(Color.WHITE, Theme.other(), 0.30F).getRGB() & 0xFFFFFF;
       // A small eye drawn from the large pictures would flicker.
       float scale = Draw.pose(context).method_23760().method_23761().m00();
       String set = (height * scale < 220.0F ? "small-" : "") + eye;
       prepare(set);
+      if (white && !IMAGES.containsKey(set + "lens" + LIT) && !TEXTURES.containsKey(set + "lens" + LIT)) {
+         read(set + "lens" + LIT);
+      }
+
       double open = motion.open();
       float unit = height / HEIGHT * zoom;
       float irisX = (float)(motion.lookX() * 37.0);
@@ -116,11 +133,11 @@ public final class EyeView {
       float x = centerX - irisX * follow * unit;
       float y = centerY - irisY * follow * unit;
       if (open > 0.03) {
-         image(context, set + "ball", x, y, WIDTH * unit, HEIGHT * unit, alpha, 0xFFFFFF);
-         image(context, set + "lens", x + irisX * unit, y + irisY * unit, LENS * unit, LENS * unit, alpha, glow);
+         image(context, set + "ball", x, y, WIDTH * unit, HEIGHT * unit, alpha, ball);
+         image(context, set + (white ? "lens" + LIT : "lens"), x + irisX * unit, y + irisY * unit, LENS * unit, LENS * unit, alpha, glow);
          float pupil = LENS * unit * (float)motion.pupil();
          image(context, set + "pupil", x + irisX * unit, y + irisY * unit, pupil, pupil, alpha, 0xFFFFFF);
-         image(context, set + "gloss", x + (float)motion.lookX() * 11.0F * unit, y + (float)motion.lookY() * 6.0F * unit, WIDTH * unit, HEIGHT * unit, alpha, 0xFFFFFF);
+         image(context, set + "gloss", x + (float)motion.lookX() * 11.0F * unit, y + (float)motion.lookY() * 6.0F * unit, WIDTH * unit, HEIGHT * unit, alpha, shine);
       }
 
       double at = open * (FRAMES - 1);

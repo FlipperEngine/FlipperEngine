@@ -19,8 +19,6 @@ public abstract class Module implements Serializable {
    private boolean enabled;
    private int key;
    private Category category;
-   private boolean favorite;
-   public static int favoriteRevision;
 
    public Module(CharSequence name, CharSequence description, int key, Category category) {
       this.eventManager = FrTlean.INSTANCE.eventManager;
@@ -30,21 +28,6 @@ public abstract class Module implements Serializable {
       this.enabled = false;
       this.key = key;
       this.category = category;
-      this.favorite = false;
-   }
-
-   public boolean isFavorite() {
-      return this.favorite;
-   }
-
-   public void setFavorite(boolean favorite) {
-      this.favorite = favorite;
-      favoriteRevision++;
-   }
-
-   public void toggleFavorite() {
-      this.favorite = !this.favorite;
-      favoriteRevision++;
    }
 
    public void toggle() {

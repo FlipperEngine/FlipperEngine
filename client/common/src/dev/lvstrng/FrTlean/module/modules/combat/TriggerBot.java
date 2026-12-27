@@ -15,6 +15,7 @@ import dev.lvstrng.FrTlean.utils.ClientKeyGuard;
 import dev.lvstrng.FrTlean.utils.CtrlHold;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
 import dev.lvstrng.FrTlean.utils.FrameHook;
+import dev.lvstrng.FrTlean.utils.Have;
 import dev.lvstrng.FrTlean.utils.Human;
 import dev.lvstrng.FrTlean.utils.MouseSimulation;
 import dev.lvstrng.FrTlean.utils.SwordExclude;
@@ -293,6 +294,11 @@ public final class TriggerBot extends Module implements AttackListener {
             return;
          }
 
+         if (!Have.crystals()) {
+            // The one in Combats takes over.
+            return;
+         }
+
          if (!this.inScreen.getValue() && this.mc.field_1755 != null) {
             return;
          }
@@ -537,7 +543,8 @@ public final class TriggerBot extends Module implements AttackListener {
 
    @Override
    public void onAttack(AttackListener.AttackEvent var1) {
-      if (!this.mc.field_1690.field_1886.method_1434() && !MouseSimulation.isMouseButtonPressed(0)) {
+      // While it rests, the hits of the one in Combats are not its business.
+      if (Have.crystals() && !this.mc.field_1690.field_1886.method_1434() && !MouseSimulation.isMouseButtonPressed(0)) {
          var1.cancel();
       }
    }

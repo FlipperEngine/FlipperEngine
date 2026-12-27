@@ -61,3 +61,8 @@ RETURNS	net/minecraft/class_11890	method_74091(Lnet/minecraft/class_1664;)Z	-	-1
 SKIP	net/minecraft/class_761	method_3254()V	-	-1	dev/lvstrng/FrTlean/boost/Boost	noGlow	()Z	0	0
 CALL	net/minecraft/class_4618	method_23286	-	-1	dev/lvstrng/FrTlean/boost/Boost	glow	()V	0	0
 CALL_END	net/minecraft/class_761	method_3269(Lnet/minecraft/class_4184;)V	-	-1	dev/lvstrng/FrTlean/boost/Boost	pieces	(Lnet/minecraft/class_761;)V	0	1
+CALL_END	net/minecraft/class_761	method_62215	-	-1	flipperv2/rt/Boosts	sky	()V	0	0
+RETURNS	net/minecraft/class_758	method_62185	-	-1	flipperv2/rt/Boosts	haze	(Lorg/joml/Vector4f;)Lorg/joml/Vector4f;	0	0
+SKIP	net/minecraft/class_759	method_3217(Lnet/minecraft/class_4587;Lnet/minecraft/class_1306;F)V	-	-1	dev/lvstrng/FrTlean/module/modules/render/SwingAnimation	swing	(Lnet/minecraft/class_4587;Lnet/minecraft/class_1306;F)Z	0	0
+RETURNS	net/minecraft/class_1309	method_6028()I	-	-1	dev/lvstrng/FrTlean/module/modules/render/SwingAnimation	ticks	(ILnet/minecraft/class_1309;)I	0	1
+REDIRECT_INVOKE	net/minecraft/class_761	method_3269(Lnet/minecraft/class_4184;)V	Lnet/minecraft/class_846$class_851;method_3672()Z	-1	dev/lvstrng/FrTlean/boost/Ground	due	(Lnet/minecraft/class_846$class_851;)Z	0	0

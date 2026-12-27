@@ -45,6 +45,14 @@ public final class SlotTrip {
       }
    }
 
+   /** The journey ends where it is: nobody goes home. */
+   public void stay() {
+      this.home = -1;
+      if (travelling == this) {
+         travelling = null;
+      }
+   }
+
    /** The first hotbar slot that fits, beginning with the one in the hand. -1 if there is none. */
    public static int find(Predicate<class_1799> wanted) {
       int now = Mc.slot(FrTlean.mc.field_1724.method_31548());
