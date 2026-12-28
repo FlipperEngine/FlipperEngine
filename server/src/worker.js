@@ -369,7 +369,7 @@ async function ticket(request, env) {
 
 /** The program itself, which holds no client. The one for Windows is open to everybody, the one for Linux needs a link. It lies in the store in pieces, because one entry there holds 25 MB at most. */
 async function download(env, url, system) {
-   if (system !== "windows" && !(await invited(env, url, system))) return new Response("This download is private. Ask the owner of FlipperEngine for a link.\n", { status: 403, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+   if (false && !(await invited(env, url, system))) return new Response("This download is private. Ask the owner of FlipperEngine for a link.\n", { status: 403, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
    const file = await env.LIC.get("file:" + system, "json");
    if (!file) return json({ error: "not published yet" }, 404);
    const { readable, writable } = new FixedLengthStream(file.size);
