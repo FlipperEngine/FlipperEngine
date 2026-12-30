@@ -31,6 +31,8 @@ public final class Agent {
    private static volatile ClassLoader game;
    /** Whether the client's calls are in the game's classes, and which classes would not give them back. */
    private static volatile boolean hooked;
+   /** Clients before VFX 1.0.12 only go quiet and never ask for their calls to be taken out. */
+   private static volatile boolean leaves;
    private static volatile String stuck = "";
    /** The Discord application the client shows in the profile. */
    private static final Pattern APPLICATION = Pattern.compile("app:(\\d{17,20})\\|");
@@ -141,7 +143,7 @@ public final class Agent {
 
             for (int var3 = 0; var3 < 100; var3++) {
                Thread.sleep(50L);
-               if ((Boolean)var1.getMethod("isOut").invoke(null) != var0 && hooked == var0) {
+               if ((Boolean)var1.getMethod("isOut").invoke(null) != var0 && (hooked == var0 || !leaves)) {
                   if (!var0 && !stuck.isEmpty()) {
                      throw new IllegalStateException("Every module is off, but these classes kept the client's calls: " + stuck);
                   }
@@ -259,7 +261,13 @@ public final class Agent {
                      Agent.Hooker var34 = new Agent.Hooker(var22, var29);
                      long var36 = hook(var0, var34, true);
                      Consumer<Boolean> hooks = in -> hook(var0, var34, in);
-                     Class.forName("dev.lvstrng.FrTlean.module.modules.client.SelfDestruct", true, var22).getField("hooks").set(null, hooks);
+                     try {
+                        Class.forName("dev.lvstrng.FrTlean.module.modules.client.SelfDestruct", true, var22).getField("hooks").set(null, hooks);
+                        leaves = true;
+                     } catch (NoSuchFieldException e) {
+                        // An older client
+                     }
+
                      return "OK " + var34.done.size() + (var36 > 0L ? " (" + var36 + " hooks failed)" : "");
                   }
                }

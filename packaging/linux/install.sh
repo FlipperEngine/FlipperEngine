@@ -88,7 +88,7 @@ case "$pinned" in
    *"[]") gsettings set org.gnome.shell favorite-apps "['flipperengine.desktop']" ;;
    *) gsettings set org.gnome.shell favorite-apps "${pinned%]}, 'flipperengine.desktop']" ;;
 esac
-echo "Done. VFX 1.0.11 is installed, FlipperEngine is on your desktop."
+echo "Done. VFX 1.0.12 is installed, FlipperEngine is on your desktop."
 if pgrep -u "$(id -u)" -f 'java.*(KnotClient|org.prismlauncher.EntryPoint)' > /dev/null; then
    echo "Minecraft is open and still has the old version in it: close it and start it again before you inject."
 fi

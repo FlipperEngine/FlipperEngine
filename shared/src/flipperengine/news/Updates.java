@@ -6,6 +6,21 @@ import java.util.List;
 public record Updates(String version, List<String> added, List<String> changed) {
    public static final List<Updates> ALL = List.of(
       new Updates(
+         "VFX 1.0.12",
+         List.of(
+            "WaxedPanic is a real self destruct now: every module goes off, the game gets its own code back and nothing of the client keeps running. Remove in the program does the same, and Inject brings it back with the same modules",
+            "SlideDown, in the Client section: every section of the menu at once, in columns that slide down",
+            "Spear Aim, in SpearMace: helps you aim while you fall, at the last player you hit"
+         ),
+         List.of(
+            "Hit Crystal hits as soon as your crosshair is on the crystal",
+            "Pearl Catch throws the wind charge at the point where it meets the pearl, and no longer gets in the way of Key Pearl",
+            "Aim Assist and Trigger Bot in Combats go on with the player you hit yourself. Sneak and hit him, and they rest",
+            "Double Anchor switches itself off when you have no anchor left, without a message",
+            "Aurora, Galaxy, Meteors, Big Moon, Sky Lanterns and Sky Color are one module now: Sky. Old config codes still work"
+         )
+      ),
+      new Updates(
          "VFX 1.0.11",
          List.of(
             "SpearMace, a new section: Auto Stun Slam breaks the shield and smashes with the mace, Pearl Catch throws your pearl up with a wind charge, and Lunge Swap does the spear lunge and goes back (1.21.11)",
