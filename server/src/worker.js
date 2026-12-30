@@ -84,7 +84,7 @@ const OLD_UNTIL = Date.UTC(2027, 0, 31);
 const old = () => Date.now() < OLD_UNTIL;
 
 /** Opens the signatures of what runs on somebody's computer. The keys that make them are with the owner and not here. */
-const RELEASE_KEY = "MCowBQYDK2VwAyEA16V1NtiLivW0ygHTkK6ezTyYVA0Vbzd4iBeLVGnmE4M=";
+const RELEASE_KEY = "MCowBQYDK2VwAyEAz8FqqBWeZDzdcrDQi9IqmL44wZGmf94Na3tmcwj+5WQ=";
 const SHORTEST_PASSWORD = 8;
 
 async function signed(key, signature, text) {

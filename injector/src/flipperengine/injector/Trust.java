@@ -14,7 +14,7 @@ import java.util.Base64;
  * takes over the server still cannot get anything of their own to run here.
  */
 final class Trust {
-   private static final String RELEASE = "MCowBQYDK2VwAyEA16V1NtiLivW0ygHTkK6ezTyYVA0Vbzd4iBeLVGnmE4M=";
+   private static final String RELEASE = "MCowBQYDK2VwAyEAz8FqqBWeZDzdcrDQi9IqmL44wZGmf94Na3tmcwj+5WQ=";
 
    private Trust() {
    }
