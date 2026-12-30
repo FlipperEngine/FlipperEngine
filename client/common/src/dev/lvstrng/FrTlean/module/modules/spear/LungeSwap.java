@@ -9,6 +9,7 @@ import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
 import dev.lvstrng.FrTlean.utils.Have;
+import dev.lvstrng.FrTlean.utils.InventoryUtils;
 import dev.lvstrng.FrTlean.utils.Look;
 import dev.lvstrng.FrTlean.utils.MouseSimulation;
 import dev.lvstrng.FrTlean.utils.Press;
@@ -29,6 +30,8 @@ public final class LungeSwap extends Module implements TickListener, ButtonListe
       .setDescription(EncryptedString.of("Each press lunges once, to where you look. Without a spear on you the key does nothing"));
    private final NumberSetting back = new NumberSetting(EncryptedString.of("Back After"), 1.0, 10.0, 1.0, 1.0)
       .setDescription(EncryptedString.of("Ticks the spear stays in your hand. 1 tick = 50ms"));
+   private final NumberSetting handSlot = new NumberSetting(EncryptedString.of("Hand Slot"), 0.0, 9.0, 0.0, 1.0)
+      .setDescription(EncryptedString.of("0 = off. Otherwise the slot it lunges from: it takes that slot's weapon first, lunges with the spear, and comes straight back to it"));
    private final SlotTrip trip = new SlotTrip();
    private volatile boolean wanted;
    private int waiting;
@@ -41,7 +44,7 @@ public final class LungeSwap extends Module implements TickListener, ButtonListe
          -1,
          Category.SPEAR_MACE
       );
-      this.addSettings(new Setting[]{this.activateKey, this.back});
+      this.addSettings(new Setting[]{this.activateKey, this.back, this.handSlot});
    }
 
    @Override
@@ -111,6 +114,13 @@ public final class LungeSwap extends Module implements TickListener, ButtonListe
       }
 
       this.waiting--;
+      int hand = this.handSlot.getValueInt();
+      if (hand > 0 && Mc.slot(me.method_31548()) != hand - 1) {
+         // Hold the chosen weapon first, so the bar we wait for is its own and the lunge comes straight back to it.
+         InventoryUtils.setInvSlot(hand - 1);
+         return;
+      }
+
       if (me.method_6115() || me.method_7261(0.0F) < 1.0F) {
          return;
       }

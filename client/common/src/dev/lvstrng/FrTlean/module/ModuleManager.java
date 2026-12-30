@@ -13,6 +13,7 @@ import dev.lvstrng.FrTlean.module.modules.client.Friends;
 import dev.lvstrng.FrTlean.module.modules.client.MenuPreview;
 import dev.lvstrng.FrTlean.module.modules.client.PlayerShare;
 import dev.lvstrng.FrTlean.module.modules.client.SelfDestruct;
+import dev.lvstrng.FrTlean.module.modules.client.SlideDown;
 import dev.lvstrng.FrTlean.module.modules.client.Theme;
 import dev.lvstrng.FrTlean.module.modules.combat.AimAssist;
 import dev.lvstrng.FrTlean.module.modules.combat.AnchorMacro;
@@ -34,6 +35,7 @@ import dev.lvstrng.FrTlean.module.modules.misc.Sprint;
 import dev.lvstrng.FrTlean.module.modules.render.PlayerESP;
 import dev.lvstrng.FrTlean.module.modules.spear.LungeSwap;
 import dev.lvstrng.FrTlean.module.modules.spear.PearlCatch;
+import dev.lvstrng.FrTlean.module.modules.spear.SpearAim;
 import dev.lvstrng.FrTlean.module.modules.spear.StunSlam;
 import dev.lvstrng.FrTlean.module.modules.sword.AutoElytra;
 import dev.lvstrng.FrTlean.module.modules.sword.AxeKey;
@@ -50,6 +52,7 @@ import dev.lvstrng.FrTlean.module.modules.vfx.Fullbright;
 import dev.lvstrng.FrTlean.module.modules.vfx.Keystrokes;
 import dev.lvstrng.FrTlean.module.modules.render.SwingAnimation;
 import dev.lvstrng.FrTlean.module.modules.vfx.Light;
+import dev.lvstrng.FrTlean.module.modules.vfx.Skies;
 import dev.lvstrng.FrTlean.module.modules.vfx.SoundHud;
 import dev.lvstrng.FrTlean.module.setting.ActionSetting;
 import dev.lvstrng.FrTlean.module.setting.ButtonSetting;
@@ -58,6 +61,7 @@ import dev.lvstrng.FrTlean.utils.ClientKeyGuard;
 import dev.lvstrng.FrTlean.utils.CommandManager;
 import dev.lvstrng.FrTlean.utils.CtrlHold;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
+import dev.lvstrng.FrTlean.utils.Fight;
 import dev.lvstrng.FrTlean.utils.Press;
 import dev.lvstrng.FrTlean.utils.SlotGuard;
 import flipperv2.rt.Mc;
@@ -150,7 +154,12 @@ public final class ModuleManager implements ButtonListener {
 
       for (Light.Kind kind : Light.Kind.values()) {
          if (kind.ordinal() >= Light.Kind.WINGS.ordinal() && kind.ordinal() < Light.Kind.BUBBLES.ordinal()) {
-            this.add(new Light(kind));
+            if (Skies.has(kind)) {
+               // They are parts of Sky now.
+               this.gap(1);
+            } else {
+               this.add(new Light(kind));
+            }
          }
       }
 
@@ -158,6 +167,9 @@ public final class ModuleManager implements ButtonListener {
       this.add(new Sprint());
       this.add(new Light(Light.Kind.BUBBLES));
       this.add(new Light(Light.Kind.TOTEM));
+      this.add(new Skies());
+      this.add(new SpearAim());
+      this.add(new SlideDown());
    }
 
    public List<Module> getEnabledModules() {
@@ -213,6 +225,7 @@ public final class ModuleManager implements ButtonListener {
       if (!Press.synthetic && !ClientKeyGuard.isDisabled()) {
          if (var1.action == 1) {
             SlotGuard.onPress(var1.button);
+            Fight.onPress(var1.button);
          }
 
          if (!SelfDestruct.destruct && var1.action == 1 && var1.button >= 0) {

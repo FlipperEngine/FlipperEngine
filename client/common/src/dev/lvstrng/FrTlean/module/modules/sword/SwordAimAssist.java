@@ -13,6 +13,7 @@ import dev.lvstrng.FrTlean.module.setting.ModeSetting;
 import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
+import dev.lvstrng.FrTlean.utils.Fight;
 import dev.lvstrng.FrTlean.utils.Hand;
 import dev.lvstrng.FrTlean.utils.Have;
 import dev.lvstrng.FrTlean.utils.Human;
@@ -30,8 +31,8 @@ import net.minecraft.class_9779;
 import org.lwjgl.glfw.GLFW;
 
 public final class SwordAimAssist extends Module implements HudListener, MouseMoveListener {
-   private final BooleanSetting stickyAim = new BooleanSetting(EncryptedString.of("Sticky Aim"), false)
-      .setDescription(EncryptedString.of("Aims at the last attacked player"));
+   private final BooleanSetting stickyAim = new BooleanSetting(EncryptedString.of("Sticky Aim"), true)
+      .setDescription(EncryptedString.of("Aims only at the player you hit last with your own mouse. Off: at the nearest one"));
    private final BooleanSetting onlyWeapon = new BooleanSetting(EncryptedString.of("Only Weapon"), true);
    private final BooleanSetting onLeftClick = new BooleanSetting(EncryptedString.of("On Left Click"), false)
       .setDescription(EncryptedString.of("Only gets triggered if holding down left click"));
@@ -67,7 +68,7 @@ public final class SwordAimAssist extends Module implements HudListener, MouseMo
       .setDescription(
          EncryptedString.of("Won't aim while you are holding a wooden, stone, iron or golden sword. Diamond, netherite and every other weapon still work")
       );
-   private final Hand hand = new Hand();
+   private final Hand hand = new Hand(1.5F, 0.3F);
    private final TimerUtils timer = new TimerUtils();
    private final TimerUtils resetSpeed = new TimerUtils();
    private boolean move;
@@ -89,7 +90,7 @@ public final class SwordAimAssist extends Module implements HudListener, MouseMo
    private long driftNext;
 
    public SwordAimAssist() {
-      super(EncryptedString.of("AimAssist"), EncryptedString.of("Automatically aims at players for you"), -1, Category.SWORD);
+      super(EncryptedString.of("AimAssist"), EncryptedString.of("Hit somebody and it helps your crosshair stay with him. It gives way to every move of your mouse"), -1, Category.SWORD);
       this.addSettings(
          new Setting[]{
             this.stickyAim,
@@ -165,12 +166,9 @@ public final class SwordAimAssist extends Module implements HudListener, MouseMo
                || this.mc.field_1724.method_6047().method_7909() instanceof class_1743
          )
          && (!this.onLeftClick.getValue() || GLFW.glfwGetMouseButton(this.mc.method_22683().method_4490(), 0) == 1)) {
-         class_1657 var3 = WorldUtils.findNearestPlayer(this.mc.field_1724, this.radius.getValueFloat(), this.seeOnly.getValue(), true);
-         if (this.stickyAim.getValue()
-            && this.mc.field_1724.method_6052() instanceof class_1657 var4
-            && var4.method_5739(this.mc.field_1724) < this.radius.getValue()) {
-            var3 = var4;
-         }
+         class_1657 var3 = this.stickyAim.getValue()
+            ? this.rival()
+            : WorldUtils.findNearestPlayer(this.mc.field_1724, this.radius.getValueFloat(), this.seeOnly.getValue(), true);
 
          if (var3 != null) {
             if (this.resetSpeed.delay(this.speedChange.getValueFloat())) {
@@ -232,6 +230,15 @@ public final class SwordAimAssist extends Module implements HudListener, MouseMo
             this.release(var2);
          }
       }
+   }
+
+   private class_1657 rival() {
+      class_1657 rival = Fight.rival();
+      return rival != null
+            && rival.method_5739(this.mc.field_1724) <= this.radius.getValue()
+            && rival.method_6057(this.mc.field_1724) == this.seeOnly.getValue()
+         ? rival
+         : null;
    }
 
    private void driftAim(float var1) {

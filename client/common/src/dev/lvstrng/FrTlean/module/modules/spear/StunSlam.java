@@ -85,7 +85,7 @@ public final class StunSlam extends Module implements TickListener {
       return stack.method_7909() instanceof class_1743;
    }
 
-   private static boolean isMace(class_1799 stack) {
+   static boolean isMace(class_1799 stack) {
       return stack.method_31574(class_1802.field_49814);
    }
 
@@ -196,7 +196,7 @@ public final class StunSlam extends Module implements TickListener {
       this.rest = REST;
    }
 
-   private static boolean falling(class_746 me) {
+   static boolean falling(class_746 me) {
       return !me.method_24828()
          && !me.method_6128()
          && !me.method_5799()

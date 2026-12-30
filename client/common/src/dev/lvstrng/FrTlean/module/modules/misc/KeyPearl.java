@@ -8,6 +8,7 @@ import dev.lvstrng.FrTlean.module.Category;
 import dev.lvstrng.FrTlean.module.Module;
 import dev.lvstrng.FrTlean.module.setting.BooleanSetting;
 import dev.lvstrng.FrTlean.module.setting.NumberSetting;
+import dev.lvstrng.FrTlean.module.modules.spear.PearlCatch;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
 import dev.lvstrng.FrTlean.utils.Human;
@@ -123,6 +124,18 @@ public final class KeyPearl extends Module implements TickListener, HudListener 
          }
 
          if (this.step == 0) {
+            PearlCatch catcher = FrTlean.INSTANCE.getModuleManager().getModule(PearlCatch.class);
+            if (catcher != null && catcher.isEnabled()) {
+               if (this.hasWindCharge()) {
+                  // Pearl Catch is set to launch here and it can: leave the key to it.
+                  this.setEnabled(false);
+                  return;
+               }
+
+               // Pearl Catch cannot launch without a wind charge: switch it off so this runs instead.
+               catcher.setEnabled(false);
+            }
+
             int var4 = this.findPearlSlot();
             if (var4 != -1 && !this.mc.field_1724.method_6115() && !Mc.onCooldown(this.mc.field_1724, class_1802.field_8634)) {
                if (this.pearlCatch.getValue()) {
@@ -317,6 +330,16 @@ public final class KeyPearl extends Module implements TickListener, HudListener 
             var1 = var5;
          }
       }
+   }
+
+   private boolean hasWindCharge() {
+      for (int var1 = 0; var1 < 9; var1++) {
+         if (this.mc.field_1724.method_31548().method_5438(var1).method_31574(class_1802.field_49098)) {
+            return true;
+         }
+      }
+
+      return false;
    }
 
    private int findPearlSlot() {

@@ -366,18 +366,10 @@ document.addEventListener("click", e => {
   travel(() => { history.pushState(null, "", a.hash); to.scrollIntoView({ behavior: "instant", block: "start" }); to.tabIndex = -1; to.focus({ preventScroll: true }); }, to.getBoundingClientRect().top < 0 ? -1 : 1, () => to);
 });
 
-// ---- the two 3D scenes: fetched shortly before they are seen ----
+// ---- the 3D scenes: fetched shortly before they are seen ----
 const NAMES = ["Crystals, anchors and totems", "Small helpers that work on their own", "See the players others miss", "Light, crystals and everything that shines", "The menu, its looks and your friends", "Aim and timing for close fights", "For the mace and the spear", "What the world does when someone falls"];
 const soon = (el, start) => new IntersectionObserver((seen, o) => { if (seen.some(e => e.isIntersecting)) { o.disconnect(); start().catch(e => { el.closest("section").classList.add("flat"); console.error("The 3D model did not start", e); }); } }, { rootMargin: "700px" }).observe(el);
 const pictures = new Promise(done => { const look = () => ready ? done() : setTimeout(look, 60); look(); });
-const ring3d = document.getElementById("fight-stage");
-soon(ring3d, async () => {
-  const [{ fight }] = await Promise.all([import("./depth.js"), pictures]), canvas = ring3d.querySelector("canvas");
-  const scene = await fight(canvas, "skins/qwestal.png", { eye: new Eye(.7), motion: new Motion(), mouse, calm: () => calm.matches, onMoment: what => ring3d.classList.toggle("eaten", what === "eaten") });
-  // It begins when it is really in view, not while its edge peeks in.
-  let away = true; new IntersectionObserver(([e]) => { if (e.intersectionRatio >= .45 && away) { away = false; scene.again(); } else if (!e.intersectionRatio) away = true; }, { threshold: [0, .45], rootMargin: "0px" }).observe(canvas);
-  canvas.addEventListener("click", scene.again); document.getElementById("fight-again").addEventListener("click", scene.again); whileSeen(canvas, scene.draw); ring3d.scene = scene;
-});
 const guiStage = document.getElementById("gui-stage"), partTabs = [...document.querySelectorAll(".parts button")];
 let model = null, wanted = 0;
 function mark(i) {

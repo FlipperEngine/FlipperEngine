@@ -15,6 +15,7 @@ import dev.lvstrng.FrTlean.module.modules.vfx.Effect;
 import dev.lvstrng.FrTlean.module.modules.vfx.Fullbright;
 import dev.lvstrng.FrTlean.module.modules.vfx.Keystrokes;
 import dev.lvstrng.FrTlean.module.modules.vfx.Light;
+import dev.lvstrng.FrTlean.module.modules.vfx.Skies;
 import dev.lvstrng.FrTlean.module.modules.vfx.SoundHud;
 import flipperv2.rt.Draw;
 import flipperv2.rt.Mc;
@@ -153,7 +154,7 @@ public final class Stage {
          return;
       }
 
-      Light light = wanted instanceof Light one ? one : null;
+      Light light = wanted instanceof Light one ? one : wanted instanceof Skies skies ? skies.preview() : null;
       Effect effect = wanted instanceof Effect one ? one : null;
       Light.Kind kind = light == null ? null : light.kind();
       boolean cape = wanted instanceof Cape;

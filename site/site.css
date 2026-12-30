@@ -42,20 +42,6 @@ h1{--x:50%;font-size:clamp(38px,8.6vw,104px);line-height:1.12;background:linear-
 .glass small{font-size:13px;font-weight:300}
 .note{font-size:14px;color:var(--quiet);margin-top:16px}
 
-/* the fight */
-#fight{padding-top:clamp(8px,2svh,24px);overflow:hidden;text-align:center}
-#fight .head{margin-bottom:0;position:relative;z-index:1}
-#fight .head p{margin-inline:auto;max-width:none}
-#fight-stage{position:relative;height:clamp(400px,min(100svh - 236px,130vw),980px)}
-#fight-stage canvas{width:100%;height:100%;cursor:pointer;-webkit-mask:linear-gradient(transparent,#000 10%,#000 86%,transparent);mask:linear-gradient(transparent,#000 10%,#000 86%,transparent)}
-.feed{position:absolute;inset-inline-start:max(24px,calc(50% - 590px));inset-block-end:36px;max-width:calc(100% - 48px);padding:9px 16px;background:rgba(0,0,0,.62);color:#d5d6da;font-size:clamp(14px,1.4vw,17px);line-height:1.5;text-align:start;opacity:0;transform:translateX(-24px);transition:opacity .3s,transform .5s var(--out)}
-.feed b{color:var(--ink);font-weight:500}
-.eaten .feed{opacity:1;transform:none}
-#fight-again{position:absolute;inset-inline-end:max(24px,calc(50% - 590px));inset-block-end:28px;color:var(--ink);font:500 16px Host,sans-serif;cursor:pointer}
-@media(max-width:760px){.feed{inset-block-end:96px}#fight-again{inset-inline:0;margin-inline:auto;width:max-content}}
-#fight-again:hover{border-color:rgba(246,246,247,.5)}
-#fight.flat{display:none}
-
 /* the menu as a model */
 #gui{padding:clamp(28px,4svh,56px) 0 clamp(80px,9vw,120px);overflow:hidden;text-align:center}
 #gui .head{margin-bottom:0}
@@ -245,4 +231,4 @@ footer.shut.seen .name{clip-path:ellipse(120% 150% at 50% 52%)}
   .dusk>:is(img,canvas){height:620px}
   .cta .metal{flex-basis:100%;justify-content:center}
 }
-@media(prefers-reduced-motion:reduce){#fight-again{display:none}html{scroll-behavior:auto}*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}

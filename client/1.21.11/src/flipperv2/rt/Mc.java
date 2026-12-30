@@ -121,6 +121,10 @@ public final class Mc {
       return true;
    }
 
+   public static boolean spear(class_1799 stack) {
+      return stack.method_58694(net.minecraft.class_9334.field_63631) != null;
+   }
+
    /** The level of Lunge on a spear, 0 for everything else. */
    public static int lunge(class_1799 stack) {
       return stack.method_58694(net.minecraft.class_9334.field_63631) == null ? 0 : dev.lvstrng.FrTlean.utils.Gear.level(stack, net.minecraft.class_1893.field_63420);

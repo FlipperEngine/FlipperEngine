@@ -14,6 +14,7 @@ import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.ClientKeyGuard;
 import dev.lvstrng.FrTlean.utils.CtrlHold;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
+import dev.lvstrng.FrTlean.utils.Fight;
 import dev.lvstrng.FrTlean.utils.FrameHook;
 import dev.lvstrng.FrTlean.utils.Have;
 import dev.lvstrng.FrTlean.utils.Human;
@@ -135,7 +136,7 @@ public final class TriggerBot extends Module implements AttackListener {
    private float cpvpCharge = 0.95F;
 
    public TriggerBot() {
-      super(EncryptedString.of("Trigger Bot"), EncryptedString.of("Automatically hits players for you"), -1, Category.COMBAT);
+      super(EncryptedString.of("Trigger Bot"), EncryptedString.of("Hit a player yourself and it goes on with him. Sneak and hit him: it rests until your next hit"), -1, Category.COMBAT);
       this.addSettings(
          new Setting[]{
             this.inScreen,
@@ -182,6 +183,7 @@ public final class TriggerBot extends Module implements AttackListener {
       this.currentAxeDelay = this.axeDelay.getRandomValueInt();
       this.friendsModule = FrTlean.INSTANCE.getModuleManager().getModule(Friends.class);
       this.resetHumanization();
+      Fight.rest();
       FrameHook.add(this.frame);
       this.eventManager.add(AttackListener.class, this);
       super.onEnable();
@@ -322,6 +324,10 @@ public final class TriggerBot extends Module implements AttackListener {
          }
 
          if (SwordGuard.isExcludedTrigger(this.mc.field_1724.method_6047())) {
+            return;
+         }
+
+         if (!(this.mc.field_1765 instanceof class_3966 aimed) || !Fight.goesOn(aimed.method_17782())) {
             return;
          }
 
@@ -546,6 +552,9 @@ public final class TriggerBot extends Module implements AttackListener {
       // While it rests, the hits of the one in Combats are not its business.
       if (Have.crystals() && !this.mc.field_1690.field_1886.method_1434() && !MouseSimulation.isMouseButtonPressed(0)) {
          var1.cancel();
+      } else {
+         // The hit he does himself counts, so the next one waits its time.
+         this.timer.reset();
       }
    }
 }

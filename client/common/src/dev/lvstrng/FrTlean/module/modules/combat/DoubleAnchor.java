@@ -86,7 +86,7 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
    public DoubleAnchor() {
       super(
          EncryptedString.of("Double Anchor"),
-         EncryptedString.of("Press the Activate Key: it places an anchor, charges and blows it, then does the same again in the same block, even in the air. Rests while you carry no anchor or no glowstone"),
+         EncryptedString.of("Press the Activate Key: it places an anchor, charges and blows it, then does the same again in the same block, even in the air. Switches itself off when you have no anchor left"),
          -1,
          Category.COMBAT
       );
@@ -132,8 +132,17 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
 
    @Override
    public void onButtonPress(ButtonListener.ButtonEvent event) {
-      if (!Press.synthetic && event.action == 1 && event.button == this.activateKey.getKey() && this.mc.field_1755 == null
-         && Have.item(class_1802.field_8801) && (Have.item(class_1802.field_23141) || this.onAnchor())) {
+      if (Press.synthetic || event.action != 1 || event.button != this.activateKey.getKey() || this.mc.field_1755 != null) {
+         return;
+      }
+
+      if (!Have.item(class_1802.field_23141) && !this.onAnchor()) {
+         // Not one anchor left: it switches itself off without a word.
+         this.setEnabled(false);
+         return;
+      }
+
+      if (Have.item(class_1802.field_8801)) {
          this.wanted = true;
       }
    }
@@ -206,7 +215,7 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
       if (this.mc.field_1687.method_27983() == class_1937.field_25180) {
          this.stop("anchors do not explode in the Nether");
       } else if (!(this.mc.field_1765 instanceof class_3965 hit) || hit.method_17783() != class_240.field_1332) {
-         this.stop("look at a block in reach");
+         this.stop();
       } else if (slotOf(class_1802.field_8801) < 0) {
          this.stop("no glowstone in your hotbar");
       } else if (this.mc.field_1724.method_31548().method_5438(this.explodeSlot.getValueInt() - 1).method_31574(class_1802.field_8801)) {
@@ -218,7 +227,7 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
             this.place = at;
             this.step = BlockUtils.isAnchorCharged(at) ? BLOW : CHARGE;
          } else if (slotOf(class_1802.field_23141) < 0) {
-            this.stop("no respawn anchor in your hotbar");
+            this.stop();
             return;
          } else {
             this.place = this.mc.field_1687.method_8320(at).method_45474() ? at : at.method_10081(Mc.normal(hit.method_17780()));
@@ -236,7 +245,7 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
    private boolean act() {
       class_243 eyes = this.mc.field_1724.method_33571();
       if (!this.reaches(eyes)) {
-         this.stop("too far away now");
+         this.stop();
          return false;
       }
 
@@ -250,7 +259,7 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
             if (this.step == PLACE) {
                WorldUtils.placeBlock(this.aimed, true);
                if (!BlockUtils.isBlock(this.place, class_2246.field_23152)) {
-                  this.stop("the anchor does not fit there");
+                  this.stop();
                   return false;
                }
             } else {

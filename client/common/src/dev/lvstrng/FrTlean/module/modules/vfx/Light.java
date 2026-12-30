@@ -25,6 +25,9 @@ public final class Light extends Module {
    private ColorSetting high;
    private ColorSetting low;
    private final ModeSetting<Light.Tint> tint;
+   /** For a part of the sky: the module it is in, and its switch there. */
+   private Module home;
+   private BooleanSetting part;
 
    public enum Kind {
       TRAIL("Trail", "Leaves light behind you as you move"),
@@ -284,7 +287,16 @@ public final class Light extends Module {
    /** The module of this kind while it is on, otherwise null. */
    public static Light on(Light.Kind kind) {
       Light light = ALL.get(kind);
-      return light != null && light.isEnabled() ? light : null;
+      return light != null && (light.home == null ? light.isEnabled() : light.home.isEnabled() && light.isPartOn()) ? light : null;
+   }
+
+   void join(Module home, BooleanSetting part) {
+      this.home = home;
+      this.part = part;
+   }
+
+   boolean isPartOn() {
+      return this.part.getValue();
    }
 
    public Light.Kind kind() {

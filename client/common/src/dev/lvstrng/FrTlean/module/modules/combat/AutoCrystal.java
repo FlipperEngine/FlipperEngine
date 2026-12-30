@@ -81,6 +81,8 @@ public final class AutoCrystal extends Module implements TickListener, ItemUseLi
    /** Ticks since a click at an unsafe spot, 0 when there is none. */
    private int tap;
    public boolean crystalling;
+   /** Hit Crystal works it right now, so its own key does not matter. */
+   private boolean driven;
 
    public AutoCrystal() {
       super(EncryptedString.of("Crystal Macro"), EncryptedString.of("Crystals for you with real clicks and real hotbar keys"), -1, Category.COMBAT);
@@ -120,6 +122,23 @@ public final class AutoCrystal extends Module implements TickListener, ItemUseLi
       this.eventManager.remove(ItemUseListener.class, this);
       this.eventManager.remove(PacketSendListener.class, this);
       super.onDisable();
+   }
+
+   /** A new round of Hit Crystal: what is left of the waits of the last one would only hold it up. */
+   void fresh() {
+      this.placeClock = 0;
+      this.breakClock = 0;
+   }
+
+   /** One tick of it for Hit Crystal, while it is off itself. */
+   void drive() {
+      this.driven = true;
+
+      try {
+         this.onTick();
+      } finally {
+         this.driven = false;
+      }
    }
 
    private static void applyCpvpTbot() {
@@ -195,7 +214,7 @@ public final class AutoCrystal extends Module implements TickListener, ItemUseLi
             }
 
             if (!this.mc.field_1724.method_6115() && (!this.damageTick.getValue() || !this.damageTickCheck())) {
-               if (this.activateKey.getKey() != -1 && !KeyUtils.isKeyPressed(this.activateKey.getKey())) {
+               if (!this.driven && this.activateKey.getKey() != -1 && !KeyUtils.isKeyPressed(this.activateKey.getKey())) {
                   this.placeClock = 0;
                   this.breakClock = 0;
                   this.crystalling = false;
@@ -282,6 +301,11 @@ public final class AutoCrystal extends Module implements TickListener, ItemUseLi
 
                         this.click(0);
                         WorldUtils.hitEntity(var11, true);
+                        if (this.driven && var11 instanceof class_1511) {
+                           // While it is on, the packet listener does this.
+                           this.vanish(var11);
+                        }
+
                         this.breakClock = this.breakWait();
                         if (var7) {
                            InventoryUtils.setInvSlot(var6);
@@ -311,13 +335,7 @@ public final class AutoCrystal extends Module implements TickListener, ItemUseLi
                      && var1x.method_17783() == class_240.field_1331
                      && var1x instanceof class_3966 var2
                      && var2.method_17782() instanceof class_1511) {
-                     if (AutoCrystal.this.cantBreakCrystal()) {
-                        return;
-                     }
-
-                     Mc.kill(var2.method_17782());
-                     var2.method_17782().method_31745(class_5529.field_26998);
-                     var2.method_17782().method_36209();
+                     AutoCrystal.this.vanish(var2.method_17782());
                   }
                }
             }
@@ -343,6 +361,15 @@ public final class AutoCrystal extends Module implements TickListener, ItemUseLi
          }
 
          var1.cancel();
+      }
+   }
+
+   /** The crystal is as good as gone, so the place is free before the server says so. */
+   private void vanish(class_1297 crystal) {
+      if (!this.cantBreakCrystal()) {
+         Mc.kill(crystal);
+         crystal.method_31745(class_5529.field_26998);
+         crystal.method_36209();
       }
    }
 

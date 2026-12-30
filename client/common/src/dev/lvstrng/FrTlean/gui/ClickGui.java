@@ -7,6 +7,7 @@ import dev.lvstrng.FrTlean.module.Module;
 import dev.lvstrng.FrTlean.module.modules.client.AnimationPreview;
 import dev.lvstrng.FrTlean.module.modules.client.ClickGUI;
 import dev.lvstrng.FrTlean.module.modules.client.MenuPreview;
+import dev.lvstrng.FrTlean.module.modules.client.SlideDown;
 import dev.lvstrng.FrTlean.module.modules.client.Theme;
 import dev.lvstrng.FrTlean.module.modules.misc.PanicKey;
 import dev.lvstrng.FrTlean.module.modules.vfx.Light;
@@ -46,7 +47,7 @@ import org.joml.Matrix4f;
 public final class ClickGui extends BaseScreen {
    static final float WIDTH = 1160.0F;
    static final float HEIGHT = 736.0F;
-   private static final float MIDDLE = WIDTH / 2.0F;
+   static final float MIDDLE = WIDTH / 2.0F;
    /** The ring around the eye. */
    private static final float RING_Y = 286.0F;
    private static final float RING_WIDE = 500.0F;
@@ -71,9 +72,9 @@ public final class ClickGui extends BaseScreen {
    static final float PANE_WIDTH = 336.0F;
    static final float PANE = WIDTH - PANE_WIDTH - 22.0F;
    static final float PANE_TOP = 112.0F;
-   private static final float STAGE = 214.0F;
+   static final float STAGE = 214.0F;
    private static final String SEARCH_HINT = "Type to search";
-   private static final Section[] SECTIONS = {
+   static final Section[] SECTIONS = {
       new Section("Crystal", "Crystals, anchors and totems", Category.COMBAT),
       new Section("Misc", "Small helpers that work on their own", Category.MISC),
       new Section("Render", "See the players others miss", Category.RENDER),
@@ -91,7 +92,7 @@ public final class ClickGui extends BaseScreen {
    private static final Picture CHROME_SWITCH = new Picture("gui/switch-chrome.png");
    private static final Picture DOT = new Picture("gui/dot.png");
    private static final Picture GLOW = new Picture("gui/halo.png");
-   private static final Picture LINE = new Picture("gui/line.png");
+   static final Picture LINE = new Picture("gui/line.png");
    private static final Picture ORB = new Picture("gui/orb.png");
    private static final Picture ORB_ON = new Picture("gui/orb-on.png");
    private static final Picture CARD_ON = new Picture("gui/card-on.png");
@@ -101,7 +102,7 @@ public final class ClickGui extends BaseScreen {
    private static final int SEARCH_ICON = 9;
    public static int logoIndex = 0;
 
-   private record Section(String name, String about, Category category) {
+   record Section(String name, String about, Category category) {
    }
 
    enum Kind {
@@ -163,14 +164,14 @@ public final class ClickGui extends BaseScreen {
    /** The module the keyboard is on. */
    private Module selected;
    /** The module whose settings are open, and the one still shown while they close. */
-   private Module opened;
+   Module opened;
    private Module shown;
-   private Module hovered;
+   Module hovered;
       private float[] tipAt;
    private List<String> tipLines;
    private String titled;
    private long titledAt;
-   private String search = "";
+   String search = "";
    private boolean searching;
    double scroll;
    double scrollTarget;
@@ -186,6 +187,9 @@ public final class ClickGui extends BaseScreen {
    private boolean keyboard;
    private long openedAt;
    private final ThemePage page = new ThemePage(this);
+   private final SlideView slide = new SlideView(this);
+   /** What is drawn inside of this is cut off at its edges, whatever cuts it makes itself. */
+   float[] within;
    /** Where the settings that are being drawn start; the theme page has two columns of them. */
    float px = PANE;
    /** The same for the bar that is held. */
@@ -196,9 +200,9 @@ public final class ClickGui extends BaseScreen {
    private double wander;
    private final Map<Module, Long> pressedAt = new HashMap<>();
    private long lastFrame;
-   private float delta = 0.016F;
+   float delta = 0.016F;
    private float k = 1.0F;
-   private float width;
+   float width;
    private float height;
    /** Where the glass starts on the screen. */
    private float left;
@@ -231,7 +235,7 @@ public final class ClickGui extends BaseScreen {
       return ClickGUI.animationMode.isMode(ClickGUI.AnimationMode.Off);
    }
 
-   private static float pace() {
+   static float pace() {
       return ClickGUI.animationMode.isMode(ClickGUI.AnimationMode.Fast) ? 1.8F : 1.0F;
    }
 
@@ -301,7 +305,7 @@ public final class ClickGui extends BaseScreen {
    }
 
    /** The switch: an eye that opens, shut it is a line of lashes; a flower that opens; or an ordinary one. */
-   private void eyeSwitch(class_332 context, float x, float y, float w, float open, Color ink, float alpha) {
+   void eyeSwitch(class_332 context, float x, float y, float w, float open, Color ink, float alpha) {
       if (this.style.flowers() && (!this.style.themed || Theme.toggle.isMode(Theme.Toggle.Eye))) {
          this.room().bud(context, x + w / 2.0F, y, w * (this.style == MenuStyle.WHITE_LILY ? 1.25F : 1.05F), open, alpha);
          return;
@@ -364,7 +368,7 @@ public final class ClickGui extends BaseScreen {
       return whole.stripTrailing() + "…";
    }
 
-   private static List<String> wrap(UiFont font, String text, float size, float space) {
+   static List<String> wrap(UiFont font, String text, float size, float space) {
       List<String> lines = new ArrayList<>();
       String line = "";
 
@@ -401,6 +405,15 @@ public final class ClickGui extends BaseScreen {
          int below = Math.round(Math.max(Math.max(ys[0], ys[1]), Math.max(ys[2], ys[3])));
          Draw.scissor(from, above, to - from, below - above);
          return;
+      }
+
+      if (this.within != null) {
+         float right = Math.min(x + w, this.within[0] + this.within[2]);
+         float under = Math.min(y + h, this.within[1] + this.within[3]);
+         x = Math.max(x, this.within[0]);
+         y = Math.max(y, this.within[1]);
+         w = Math.max(0.0F, right - x);
+         h = Math.max(0.0F, under - y);
       }
 
       Draw.scissor(Math.round((x + this.left) * this.k), Math.round((y + this.top) * this.k), Math.round(w * this.k), Math.round(h * this.k));
@@ -590,6 +603,7 @@ public final class ClickGui extends BaseScreen {
          this.page(context, since(this.openedAt, 220.0));
       } catch (RuntimeException e) {
          Draw.clearScissor();
+         this.within = null;
       }
 
       Warp.on = false;
@@ -627,6 +641,13 @@ public final class ClickGui extends BaseScreen {
       if (pane == 0.0F) {
          this.shown = null;
       }
+
+      if (SlideDown.active()) {
+         this.slideDown(context, alpha);
+         return;
+      }
+
+      this.slide.leave();
 
       float in = Math.max(0.0F, Math.min(1.0F, this.depth.to(this.inside ? 1.0 : 0.0, 17.0, this.delta)));
       float ring = this.turn.to(this.facing, this.turning ? 45.0 : 13.0, this.delta);
@@ -669,6 +690,12 @@ public final class ClickGui extends BaseScreen {
          }
       }
 
+      this.showTip(context);
+
+      pose.method_22909();
+   }
+
+   private void showTip(class_332 context) {
       if (this.tipAt != null) {
          rect(context, fade(style.ink, this.tipAt[4]), this.tipAt[0], this.tipAt[1], this.tipAt[2], this.tipAt[3], 10.0F);
 
@@ -678,8 +705,64 @@ public final class ClickGui extends BaseScreen {
 
          this.tipAt = null;
       }
+   }
 
+   /** The whole menu while SlideDown is on. */
+   private void slideDown(class_332 context, float alpha) {
+      class_4587 pose = Draw.pose(context);
+      // Switched off, the ring opens at the section this module is in.
+      this.inside = true;
+      this.section = THEME_SECTION;
+      this.hovered = null;
+      this.hanger.hide();
+      this.eye.focus(this.dragging != null ? 0.72 : this.slide.interested() ? 0.86 : 1.06);
+      this.eye.update(this.delta, (this.mx - MIDDLE) / 620.0, (this.my - EYE_Y) / 380.0);
+      this.backdrop(context, alpha, 0.5F, 0.0F);
+      pose.method_22903();
+      pose.method_46416(this.left, this.top, 0.0F);
+      if (this.news || this.themed()) {
+         float turned = since(this.switchedAt, 260.0) * alpha;
+         this.eye(context, MIDDLE, EYE_Y, 88.0F, alpha, 1.0F);
+         this.hits.add(new Hit(MIDDLE - 80.0F, 0.0F, 160.0F, 92.0F, Kind.HOME, null, 0));
+         text(context, this.style.display, this.news ? "Updates" : "Theme", 2.0F, 134.0F, 34.0F, fade(this.style.ink, turned));
+         if (this.news) {
+            this.news(context, turned, 0.0F);
+         } else {
+            this.page.draw(context, turned, 0.0F);
+         }
+      } else {
+         this.slide.draw(context, alpha);
+      }
+
+      this.showTip(context);
       pose.method_22909();
+   }
+
+   /** What stands above the columns: the name, the eye, the search, the colours and the news. */
+   void top(class_332 context, float start, float total, float alpha) {
+      MenuStyle style = this.style;
+      this.eye(context, MIDDLE, EYE_Y, 88.0F, alpha * since(this.styledAt, 260.0), 1.0F);
+      text(context, style.display, "FlipperEngine", start + 4.0F, 34.0F, 27.0F, fade(style.ink, alpha));
+      long on = FrTlean.INSTANCE.getModuleManager().getModules().stream().filter(Module::isEnabled).count();
+      text(context, style.text, on + (on == 1 ? " module on" : " modules on"), start + 4.0F, 62.0F, 16.0F, fade(style.quiet, alpha));
+      float right = start + total;
+      this.searchBox(context, right - SEARCH, 24.0F, alpha);
+      this.palette(context, right - SEARCH - 12.0F - PALETTE, 24.0F, alpha, true);
+      this.newsButton(context, start + 28.0F + style.display.width("FlipperEngine", 27.0F), 24.0F, alpha, true);
+      center(context, style.text, "Left click: on or off      Right click: settings      Click a title: roll it up", this.lowest() + 14.0F, 15.0F, fade(style.quiet, 0.8F * alpha));
+   }
+
+   /** How far down the columns may reach. */
+   float lowest() {
+      return HEIGHT + this.top - 26.0F;
+   }
+
+   /** The explanation of the setting under the mouse, beside the column it is in. */
+   void explain(class_332 context, float from, float to, float alpha) {
+      Hit hit = this.hitAt(Kind.SETTING);
+      if (hit != null && ((Setting<?>)((Object[])hit.target())[1]).getDescription() != null && ClickGUI.showDescription.getValue()) {
+         this.tip(context, ((Setting<?>)((Object[])hit.target())[1]).getDescription().toString(), hit, from - 12.0F, to + 12.0F, alpha);
+      }
    }
 
    private void backdrop(class_332 context, float alpha, float in, float ring) {
@@ -906,16 +989,16 @@ public final class ClickGui extends BaseScreen {
       }
    }
 
-   private static void icon(class_332 context, int index, float x, float y, float size, Color color) {
+   static void icon(class_332 context, int index, float x, float y, float size, Color color) {
       ICONS.draw(context, x - size / 2.0F, y - size / 2.0F, size, size, (float)index / ICON_COUNT, 0.0F, (index + 1.0F) / ICON_COUNT, 1.0F, 0.0F, color.getRGB());
    }
 
    /** Auto Elytra is in two sections, but it is one module: on in one is on in the other. */
-   private static boolean belongs(Module module, Category category) {
+   static boolean belongs(Module module, Category category) {
       return module.getCategory() == category || category == Category.SPEAR_MACE && module instanceof AutoElytra;
    }
 
-   private int on(Category category) {
+   int on(Category category) {
       int count = 0;
 
       for (Module module : FrTlean.INSTANCE.getModuleManager().getModules()) {
@@ -975,15 +1058,7 @@ public final class ClickGui extends BaseScreen {
       float top = ROW_Y - 20.0F;
       if (ring > 0.0F) {
          // It faces the search on the other side.
-         boolean near = this.mx >= 0.0 && this.mx < NEWS && this.my >= top && this.my < top + 40.0F;
-         float shine = this.glide("news", near && !this.inside ? 0.6F : 0.0F, 22.0F);
-         rect(context, fade(style.ink, (0.16F + 0.30F * shine) * alpha * ring), -1.0F, top - 1.0F, NEWS + 2.0F, 42.0F, 21.0F);
-         rect(context, fade(style.paper, 0.86F * alpha * ring), 0.0F, top, NEWS, 40.0F, 20.0F);
-         String word = "Updates";
-         text(context, style.text, word, (NEWS - style.text.width(word, 18.0F)) / 2.0F, top + 20.0F, 18.0F, fade(mix(style.quiet, style.ink, 0.4F + shine), alpha * ring));
-         if (!this.inside) {
-            this.hits.add(new Hit(0.0F, top, NEWS, 40.0F, Kind.NEWS, null, 0));
-         }
+         this.newsButton(context, 0.0F, top, alpha * ring, !this.inside);
       }
 
       if (!this.themed()) {
@@ -992,7 +1067,12 @@ public final class ClickGui extends BaseScreen {
          this.palette(context, WIDTH - PALETTE, 114.0F, alpha * Math.max(0.0F, in * 2.0F - 1.0F) * (1.0F - this.anim.getOrDefault("pane", 0.0F)), this.inside && this.opened == null);
       }
 
-      boolean over = this.mx >= left && this.mx < WIDTH && this.my >= top && this.my < top + 40.0F;
+      this.searchBox(context, left, top, alpha);
+   }
+
+   private void searchBox(class_332 context, float left, float top, float alpha) {
+      MenuStyle style = this.style;
+      boolean over = this.mx >= left && this.mx < left + SEARCH && this.my >= top && this.my < top + 40.0F;
       float lit = this.glide("search", this.searching ? 1.0F : over ? 0.6F : 0.0F, 22.0F);
       rect(context, fade(style.ink, (0.16F + 0.30F * lit) * alpha), left - 1.0F, top - 1.0F, SEARCH + 2.0F, 42.0F, 21.0F);
       rect(context, fade(style.paper, 0.86F * alpha), left, top, SEARCH, 40.0F, 20.0F);
@@ -1005,6 +1085,19 @@ public final class ClickGui extends BaseScreen {
       }
 
       this.hits.add(new Hit(left, top, SEARCH, 40.0F, Kind.SEARCH, null, 0));
+   }
+
+   private void newsButton(class_332 context, float x, float y, float alpha, boolean live) {
+      MenuStyle style = this.style;
+      boolean near = this.mx >= x && this.mx < x + NEWS && this.my >= y && this.my < y + 40.0F;
+      float shine = this.glide("news", near && live ? 0.6F : 0.0F, 22.0F);
+      rect(context, fade(style.ink, (0.16F + 0.30F * shine) * alpha), x - 1.0F, y - 1.0F, NEWS + 2.0F, 42.0F, 21.0F);
+      rect(context, fade(style.paper, 0.86F * alpha), x, y, NEWS, 40.0F, 20.0F);
+      String word = "Updates";
+      text(context, style.text, word, x + (NEWS - style.text.width(word, 18.0F)) / 2.0F, y + 20.0F, 18.0F, fade(mix(style.quiet, style.ink, 0.4F + shine), alpha));
+      if (live) {
+         this.hits.add(new Hit(x, y, NEWS, 40.0F, Kind.NEWS, null, 0));
+      }
    }
 
    private void palette(class_332 context, float x, float y, float alpha, boolean live) {
@@ -1278,7 +1371,7 @@ public final class ClickGui extends BaseScreen {
       float all = 0.0F;
 
       for (Setting<?> setting : module.getSettings()) {
-         all += tall(setting);
+         all += setting.isShown() ? tall(setting) : 0.0F;
       }
 
       double limit = Math.max(0.0, all - (bottom - from));
@@ -1287,6 +1380,10 @@ public final class ClickGui extends BaseScreen {
       float y = from - (float)this.paneScroll;
 
       for (Setting<?> setting : module.getSettings()) {
+         if (!setting.isShown()) {
+            continue;
+         }
+
          float h = tall(setting);
          if (y + h > from && y < bottom) {
             this.setting(context, module, setting, y, h, from, bottom, alpha);
@@ -1303,15 +1400,15 @@ public final class ClickGui extends BaseScreen {
 
       Hit hit = this.hitAt(Kind.SETTING);
       if (hit != null && ((Setting<?>)((Object[])hit.target())[1]).getDescription() != null && ClickGUI.showDescription.getValue()) {
-         this.tip(context, ((Setting<?>)((Object[])hit.target())[1]).getDescription().toString(), hit, alpha);
+         this.tip(context, ((Setting<?>)((Object[])hit.target())[1]).getDescription().toString(), hit, PANE - 30.0F, PANE - 30.0F, alpha);
       }
 
       Draw.pose(context).method_22909();
    }
 
    /** The player with this effect on, in the dark whatever the menu looks like, because the effects are light. */
-   private void stage(class_332 context, Module module, float y, float alpha) {
-      float x = PANE - 4.0F;
+   void stage(class_332 context, Module module, float y, float alpha) {
+      float x = this.px - 4.0F;
       float w = PANE_WIDTH + 8.0F;
       rect(context, fade(this.style.quiet, 0.35F * alpha), x - 1.5F, y - 1.5F, w + 3.0F, STAGE + 3.0F, 13.5F);
       rect(context, fade(new Color(0x0B0B0D), alpha), x, y, w, STAGE, 12.0F);
@@ -1322,7 +1419,7 @@ public final class ClickGui extends BaseScreen {
    }
 
    /** A setting's explanation, beside it. */
-   private void tip(class_332 context, String text, Hit hit, float alpha) {
+   private void tip(class_332 context, String text, Hit hit, float before, float behind, float alpha) {
       List<String> lines = wrap(this.style.text, text, 18.0F, 300.0F);
       float w = 0.0F;
 
@@ -1331,7 +1428,11 @@ public final class ClickGui extends BaseScreen {
       }
 
       float h = lines.size() * 22.0F + 18.0F;
-      float x = PANE - 30.0F - w - 28.0F;
+      float x = before - w - 28.0F;
+      if (behind > before && x < 8.0F - this.left) {
+         x = behind;
+      }
+
       float y = Math.max(PANE_TOP, Math.min(HEIGHT - h - 12.0F, hit.y() + hit.h() / 2.0F - h / 2.0F));
       this.tipAt = new float[]{x, y, w + 28.0F, h, alpha};
       this.tipLines = lines;
@@ -1839,6 +1940,11 @@ public final class ClickGui extends BaseScreen {
       }
 
       double by = down * ClickGUI.scrollSpeed.getValue() * 2.9;
+      if (SlideDown.active() && !this.news && !this.themed()) {
+         this.slide.wheel(by);
+         return true;
+      }
+
       if (this.opened != null && this.mx >= PANE - 14.0F) {
          this.paneScrollTarget -= by;
       } else {
@@ -1892,6 +1998,18 @@ public final class ClickGui extends BaseScreen {
 
             return true;
          }
+      }
+
+      if (SlideDown.active()) {
+         if (key == 256 && this.news) {
+            this.news = false;
+         } else if (key == 256 && this.opened != null) {
+            this.openSettings(this.opened);
+         } else {
+            return super.keyPressed(key, scancode, modifiers);
+         }
+
+         return true;
       }
 
       if (!this.inside) {
@@ -1993,6 +2111,7 @@ public final class ClickGui extends BaseScreen {
 
    protected void method_25426() {
       super.method_25426();
+      this.slide.leave();
       this.openedAt = System.currentTimeMillis();
       this.pulling = null;
       this.lastFrame = 0L;

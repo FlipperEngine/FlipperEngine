@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import dev.lvstrng.FrTlean.FrTlean;
 import dev.lvstrng.FrTlean.module.Category;
 import dev.lvstrng.FrTlean.module.Module;
+import dev.lvstrng.FrTlean.module.modules.vfx.Skies;
 import dev.lvstrng.FrTlean.module.setting.ActionSetting;
 import dev.lvstrng.FrTlean.module.setting.BooleanSetting;
 import dev.lvstrng.FrTlean.module.setting.ColorSetting;
@@ -258,7 +259,7 @@ public final class ConfigShare extends Module {
       int changed = 0;
 
       for (String line : lines) {
-         String[] part = line.split("\t", -1);
+         String[] part = Skies.renew(line.split("\t", -1));
          Module module = part.length < 3 ? null : named.get(part[1]);
          if (module == null) {
             continue;
@@ -273,6 +274,11 @@ public final class ConfigShare extends Module {
                   // It keeps the key it has.
                }
             }
+         } else if (part[0].equals("P") && part[3].equals("1")) {
+            on.put(module, true);
+            module.getSettings().stream().filter(setting -> setting.getName().toString().equals(part[2])).findFirst().ifPresent(setting -> apply(setting, "1"));
+         } else if (part[0].equals("P")) {
+            module.getSettings().stream().filter(setting -> setting.getName().toString().equals(part[2])).findFirst().ifPresent(setting -> apply(setting, "0"));
          } else if (part[0].equals("S") && part.length >= 4) {
             for (Setting<?> setting : module.getSettings()) {
                if (setting.getName().toString().equals(part[2])) {

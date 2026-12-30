@@ -126,6 +126,10 @@ public final class Mc {
       return false;
    }
 
+   public static boolean spear(class_1799 stack) {
+      return false;
+   }
+
    /** The level of Lunge on a spear, 0 for everything else. */
    public static int lunge(class_1799 stack) {
       return 0;

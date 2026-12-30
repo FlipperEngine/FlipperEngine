@@ -13,6 +13,7 @@ import dev.lvstrng.FrTlean.module.setting.ModeSetting;
 import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
+import dev.lvstrng.FrTlean.utils.Fight;
 import dev.lvstrng.FrTlean.utils.Press;
 import dev.lvstrng.FrTlean.utils.Have;
 import dev.lvstrng.FrTlean.utils.HitTap;
@@ -49,7 +50,7 @@ public final class SwordTriggerBot extends Module implements TickListener {
    private boolean struck;
 
    public SwordTriggerBot() {
-      super(EncryptedString.of("TriggerBot"), EncryptedString.of("Hits the player under your crosshair at the right moment: crits while you fall, full hits on the ground"), -1, Category.SWORD);
+      super(EncryptedString.of("TriggerBot"), EncryptedString.of("Hit a player yourself and it goes on with him at the right moment. Sneak and hit him: it rests until your next hit"), -1, Category.SWORD);
       this.addSettings(new Setting[]{this.cooldown, this.attackInAir, this.attackOnJump, this.hitRange, this.crits, this.elytra, this.skipShields});
    }
 
@@ -69,6 +70,7 @@ public final class SwordTriggerBot extends Module implements TickListener {
    public void onEnable() {
       this.wait = 0;
       this.walking = false;
+      Fight.rest();
       this.eventManager.add(TickListener.class, this);
       super.onEnable();
    }
@@ -109,7 +111,7 @@ public final class SwordTriggerBot extends Module implements TickListener {
    private boolean strike(class_746 me) {
       // Where the crosshair is in this very tick, not where the last picture showed it.
       this.mc.field_1773.method_3190(1.0F);
-      if (!(this.mc.field_1765 instanceof class_3966 hit) || !(hit.method_17782() instanceof class_1657 target) || !target.method_5805()) {
+      if (!(this.mc.field_1765 instanceof class_3966 hit) || !(hit.method_17782() instanceof class_1657 target) || !target.method_5805() || !Fight.goesOn(target)) {
          return false;
       }
 

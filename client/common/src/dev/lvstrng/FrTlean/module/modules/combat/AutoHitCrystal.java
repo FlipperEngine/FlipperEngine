@@ -19,6 +19,7 @@ import dev.lvstrng.FrTlean.utils.MathUtils;
 import dev.lvstrng.FrTlean.utils.MouseSimulation;
 import dev.lvstrng.FrTlean.utils.SlotGuard;
 import dev.lvstrng.FrTlean.utils.WorldUtils;
+import net.minecraft.class_1511;
 import net.minecraft.class_1799;
 import net.minecraft.class_1802;
 import net.minecraft.class_2246;
@@ -28,6 +29,7 @@ import net.minecraft.class_2350;
 import net.minecraft.class_238;
 import net.minecraft.class_239;
 import net.minecraft.class_3965;
+import net.minecraft.class_3966;
 import net.minecraft.class_239.class_240;
 
 public final class AutoHitCrystal extends Module implements TickListener, ItemUseListener, AttackListener {
@@ -60,7 +62,7 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
    private int slotPicks;
    /** He picked another slot himself in the middle of it: no more obsidian and no slot changes until he takes the sword again. */
    private boolean left;
-   private static final int NEXT_OBSIDIAN = 6;
+   private static final int NEXT_OBSIDIAN = 4;
    private static final int REFUSED = 2;
 
    public AutoHitCrystal() {
@@ -82,7 +84,8 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
 
    @Override
    public void onEnable() {
-      this.eventManager.add(TickListener.class, this);
+      // Before Crystal Macro, so that one finds the crystal in the hand in the same tick.
+      this.eventManager.add(TickListener.class, this, 10);
       this.eventManager.add(ItemUseListener.class, this);
       this.eventManager.add(AttackListener.class, this);
       this.reset();
@@ -111,6 +114,8 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
                return;
             }
 
+            // Where the crosshair is in this very tick: the last picture may still show the ground without the obsidian.
+            this.mc.field_1773.method_3190(1.0F);
             if (this.mc.field_1765 instanceof class_3965 var2
                && this.mc.field_1765.method_17783() == class_240.field_1332
                && !this.active
@@ -143,6 +148,10 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
             if (!this.active) {
                this.active = true;
                this.slotPicks = SlotGuard.picks();
+               AutoCrystal macro = macro();
+               if (!macro.isEnabled()) {
+                  macro.fresh();
+               }
             }
 
             this.legitTick(var7);
@@ -154,6 +163,12 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
    }
 
    private void legitTick(class_239 var1) {
+      if (this.crystalling && var1 instanceof class_3966 on && on.method_17782() instanceof class_1511) {
+         // The crystal stands and the crosshair is on it: this is the moment to hit.
+         this.crystal();
+         return;
+      }
+
       class_3965 var2 = var1 instanceof class_3965 ? (class_3965)var1 : null;
       if (var2 != null) {
          if (this.mc.field_1765.method_17783() != class_240.field_1332) {
@@ -226,22 +241,31 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
             this.crystalling = true;
          }
 
-         if (!this.left && !this.mc.field_1724.method_24518(class_1802.field_8301)) {
-            if (this.legitSwitchWait == 0) {
-               this.legitSwitchWait = wait(this.switchDelay);
-            }
+         this.crystal();
+      }
+   }
 
-            if (--this.legitSwitchWait <= 0 && MathUtils.randomInt(1, 101) <= this.switchChance.getValueInt()) {
-               this.crystalSelected = InventoryUtils.selectItemFromHotbar(class_1802.field_8301);
-            }
+   private static AutoCrystal macro() {
+      return FrTlean.INSTANCE.getModuleManager().getModule(AutoCrystal.class);
+   }
+
+   /** Takes the crystal, then places or hits it, whichever the crosshair asks for. */
+   private void crystal() {
+      if (!this.left && !this.mc.field_1724.method_24518(class_1802.field_8301)) {
+         if (this.legitSwitchWait == 0) {
+            this.legitSwitchWait = wait(this.switchDelay);
          }
 
-         if (this.mc.field_1724.method_24518(class_1802.field_8301)) {
-            AutoCrystal var3 = FrTlean.INSTANCE.getModuleManager().getModule(AutoCrystal.class);
-            if (!var3.isEnabled()) {
-               this.used = true;
-               var3.onTick();
-            }
+         if (--this.legitSwitchWait <= 0 && MathUtils.randomInt(1, 101) <= this.switchChance.getValueInt()) {
+            this.crystalSelected = InventoryUtils.selectItemFromHotbar(class_1802.field_8301);
+         }
+      }
+
+      if (this.mc.field_1724.method_24518(class_1802.field_8301)) {
+         AutoCrystal macro = macro();
+         if (!macro.isEnabled()) {
+            this.used = true;
+            macro.drive();
          }
       }
    }

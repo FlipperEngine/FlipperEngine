@@ -12,14 +12,24 @@ import net.minecraft.class_3965;
  */
 public final class Hand {
    /** Degrees a second away from the target that count as wanting to leave. Less is only a shaking hand. */
-   private static final float AWAY = 9.0F;
+   private final float away;
    /** Seconds until most of the pull is back. */
-   private static final float BACK = 0.14F;
+   private final float back;
    private float yaw;
    private float pitch;
    private boolean known;
    private float held;
    private boolean webbing;
+
+   public Hand() {
+      this(9.0F, 0.14F);
+   }
+
+   /** Lower and longer is a softer assist: it gives way to the smallest pull and takes its time to come back. */
+   public Hand(float away, float back) {
+      this.away = away;
+      this.back = back;
+   }
 
    /**
     * Call before the assist turns anything.
@@ -33,10 +43,10 @@ public final class Hand {
          float turnPitch = pitchNow - this.pitch;
          float off = (float)Math.sqrt(offYaw * offYaw + offPitch * offPitch);
          float towards = off < 1.0E-3F ? 0.0F : (turnYaw * offYaw + turnPitch * offPitch) / off;
-         if (towards / delta < -AWAY) {
+         if (towards / delta < -this.away) {
             this.held = 1.0F;
          } else {
-            this.held *= (float)Math.exp(-delta / BACK);
+            this.held *= (float)Math.exp(-delta / this.back);
          }
       }
 

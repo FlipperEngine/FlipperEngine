@@ -146,7 +146,7 @@ public final class BucketKey extends Module implements TickListener, ButtonListe
       } else if (this.kind == BucketKey.Kind.WATER && this.mc.field_1687.method_27983() == class_1937.field_25180) {
          this.stop("water dries up in the Nether");
       } else if (this.target() == null) {
-         this.stop("look at a block in reach");
+         this.stop();
       } else {
          boolean there = this.mc.field_1724.method_6047().method_31574(this.kind.bucket);
          this.trip.to(slot);
@@ -191,7 +191,7 @@ public final class BucketKey extends Module implements TickListener, ButtonListe
 
       class_2338 at = this.target();
       if (at == null) {
-         this.stop("look at a block in reach");
+         this.stop();
          return;
       }
 
@@ -202,7 +202,7 @@ public final class BucketKey extends Module implements TickListener, ButtonListe
 
       Look.useItem();
       if (this.mc.field_1724.method_6047().method_31574(this.kind.bucket) && !this.isSource(at)) {
-         this.stop("it does not fit there");
+         this.stop();
          return;
       }
 
@@ -239,7 +239,7 @@ public final class BucketKey extends Module implements TickListener, ButtonListe
       class_3965 hit = Look.block(class_3959.class_242.field_1345);
       if (hit == null || !hit.method_17777().equals(this.poured)) {
          if (++this.waited > AWAY) {
-            this.stop("you looked away, it stays there");
+            this.stop();
          }
 
          return;
