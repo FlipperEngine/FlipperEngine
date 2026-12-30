@@ -32,7 +32,7 @@ public final class SelfDestruct extends Module {
    public SelfDestruct() {
       super(
          EncryptedString.of("Self Destruct"),
-         EncryptedString.of("Every module off, the game's own code back in place, the downloaded client wiped from the disk, and nothing of the client running. Press Inject again to bring it back"),
+         EncryptedString.of("Every module off, the game's own code back in place, every file and trace the client left wiped from the disk, and nothing of it running. Press Inject again to bring it back"),
          -1,
          Category.CLIENT
       );
@@ -91,17 +91,37 @@ public final class SelfDestruct extends Module {
       }
 
       long mine = ProcessHandle.current().pid();
-      try (DirectoryStream<Path> files = Files.newDirectoryStream(Path.of(dir), "{client,agent,status,state}-*")) {
+      Path folder = Path.of(dir);
+      try (DirectoryStream<Path> files = Files.newDirectoryStream(folder, "{client,agent,status,state}-*")) {
          for (Path file : files) {
             if (free(file, mine)) {
-               try {
-                  Files.deleteIfExists(file);
-               } catch (IOException e) {
-                  // Still in use, or already gone. The program takes it on the next inject, and the game takes it when it closes.
-               }
+               delete(file);
             }
          }
       } catch (IOException e) {
+      }
+
+      // The one broadcast this computer last showed is kept here between games; after this there is nothing to find.
+      delete(folder.resolve("heard.txt"));
+      // On Windows the helper that reads what plays leaves a script in the temporary folder.
+      try (DirectoryStream<Path> scripts = Files.newDirectoryStream(Path.of(System.getProperty("java.io.tmpdir")), "flipper-playing*.ps1")) {
+         for (Path script : scripts) {
+            delete(script);
+         }
+      } catch (IOException | RuntimeException e) {
+      }
+
+      // Nothing of the client stays in this game's own settings for anyone to read. The program sets them again on the next inject.
+      System.clearProperty("flipperv2.folder");
+      System.clearProperty("flipperv2.discord");
+      System.clearProperty("flipperv2.pass");
+   }
+
+   private static void delete(Path file) {
+      try {
+         Files.deleteIfExists(file);
+      } catch (IOException e) {
+         // Still in use, or already gone. The program takes it on the next inject, and the game takes it when it closes.
       }
    }
 
