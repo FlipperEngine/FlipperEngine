@@ -28,6 +28,7 @@ import java.util.stream.Collectors;
 final class Injection {
    static final Set<String> SUPPORTED = Set.of("1.21.1", "1.21.11");
    private static final Map<ProcessHandle, String> ASKED = new ConcurrentHashMap<>();
+   private static final Set<String> FROZEN = ConcurrentHashMap.newKeySet();
    private static final Pattern VERSION = Pattern.compile("(1\\.\\d+(?:\\.\\d+)?)");
 
    private Injection() {
@@ -168,6 +169,10 @@ final class Injection {
          VirtualMachine machine = VirtualMachine.attach(game.pid());
 
          try {
+            if (!remove && !FROZEN.contains(game.pid()) && freeze(machine, shared)) {
+               FROZEN.add(game.pid());
+            }
+
             machine.loadAgent(shared.pathInGame(agent), options + shared.pathInGame(status));
          } finally {
             machine.detach();
@@ -221,6 +226,46 @@ final class Injection {
       }
    }
 
+   /**
+    * Loads the native Freezer into the game before the client goes in. It wraps the game's log so the warning the Java machine prints when an agent is
+    * attached, and every line that names the client, never reach the log. A native library attaches without that warning, so the Freezer itself leaves
+    * nothing. Only x64 Windows and Linux carry a Freezer; anywhere else the client is put in as before, with the one machine warning on the first inject.
+    */
+   private static boolean freeze(VirtualMachine machine, GameFiles shared) {
+      String name = freezer();
+      if (name == null) {
+         return false;
+      }
+
+      try {
+         Path lib = shared.here().resolve("boot-" + System.nanoTime() + name.substring(name.lastIndexOf('.')));
+         if (!unpack(name, lib)) {
+            return false;
+         }
+
+         lib.toFile().deleteOnExit();
+         machine.loadAgentPath(shared.pathInGame(lib), null);
+         return true;
+      } catch (Throwable e) {
+         // No Freezer for this game, or it would not load. Put the client in anyway.
+         return false;
+      }
+   }
+
+   private static String freezer() {
+      String os = System.getProperty("os.name", "").toLowerCase();
+      String arch = System.getProperty("os.arch", "").toLowerCase();
+      if (!arch.equals("amd64") && !arch.equals("x86_64")) {
+         return null;
+      }
+
+      if (os.contains("win")) {
+         return "/freezer-win-x64.dll";
+      }
+
+      return os.contains("linux") ? "/freezer-linux-x64.so" : null;
+   }
+
    private static boolean unpack(String name, Path to) throws IOException {
       try (InputStream in = Injection.class.getResourceAsStream(name)) {
          if (in == null) {
@@ -241,7 +286,7 @@ final class Injection {
 
    /** Windows keeps an agent file locked while its game runs, so old ones can only go later. */
    private static void clean(Path folder) throws IOException {
-      try (DirectoryStream<Path> old = Files.newDirectoryStream(folder, "{agent,client,status}-*")) {
+      try (DirectoryStream<Path> old = Files.newDirectoryStream(folder, "{agent,client,status,boot}-*")) {
          for (Path file : old) {
             try {
                if (!inUse(file) && Files.getLastModifiedTime(file).toMillis() < System.currentTimeMillis() - 60000L) {

@@ -101,6 +101,14 @@ public final class SelfDestruct extends Module {
       } catch (IOException e) {
       }
 
+      // The native Freezer's library. It keeps filtering the log from memory after this, so the file on disk can go (Windows holds it until the game closes).
+      try (DirectoryStream<Path> libs = Files.newDirectoryStream(folder, "boot-*")) {
+         for (Path lib : libs) {
+            delete(lib);
+         }
+      } catch (IOException e) {
+      }
+
       // The one broadcast this computer last showed is kept here between games; after this there is nothing to find.
       delete(folder.resolve("heard.txt"));
       // On Windows the helper that reads what plays leaves a script in the temporary folder.
