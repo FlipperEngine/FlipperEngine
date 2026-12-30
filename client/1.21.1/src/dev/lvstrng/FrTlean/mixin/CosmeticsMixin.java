@@ -25,8 +25,9 @@ public class CosmeticsMixin {
 
    /** What the doll holds goes to her hand. */
    public static void onHold(class_591 model, class_1306 side, class_4587 pose, CallbackInfo ci) {
-      if (CosmeticsRender.dollNow()) {
-         Doll.hold(model, side, pose);
+      class_742 doll = CosmeticsRender.dollNow();
+      if (doll != null) {
+         Doll.hold(doll, model, side, pose);
          ci.cancel();
       }
    }

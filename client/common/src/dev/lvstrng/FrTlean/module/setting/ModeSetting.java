@@ -20,12 +20,12 @@ public final class ModeSetting<T extends Enum<T>> extends Setting<ModeSetting<T>
       return this.possibleValues.get(this.index);
    }
 
-   public void setMode(T mode) {
-      this.index = this.possibleValues.indexOf(mode);
-   }
-
    public void setModeIndex(int mode) {
       this.index = mode;
+   }
+
+   public int size() {
+      return this.possibleValues.size();
    }
 
    public int getModeIndex() {

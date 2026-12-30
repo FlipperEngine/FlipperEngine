@@ -11,7 +11,6 @@ import dev.lvstrng.FrTlean.module.modules.client.ClickGUI;
 import dev.lvstrng.FrTlean.module.modules.client.ConfigShare;
 import dev.lvstrng.FrTlean.module.modules.client.Friends;
 import dev.lvstrng.FrTlean.module.modules.client.MenuPreview;
-import dev.lvstrng.FrTlean.module.modules.client.PlayerShare;
 import dev.lvstrng.FrTlean.module.modules.client.SelfDestruct;
 import dev.lvstrng.FrTlean.module.modules.client.SlideDown;
 import dev.lvstrng.FrTlean.module.modules.client.Theme;
@@ -67,10 +66,14 @@ import dev.lvstrng.FrTlean.utils.SlotGuard;
 import flipperv2.rt.Mc;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class ModuleManager implements ButtonListener {
    private final List<Module> modules = new ArrayList<>();
    private final List<Module> slots = new ArrayList<>();
+   /** What each class was found as. Modules ask for each other many times in one frame. */
+   private final Map<Class<?>, Module> found = new ConcurrentHashMap<>();
 
    public ModuleManager() {
       this.addModules();
@@ -114,7 +117,8 @@ public final class ModuleManager implements ButtonListener {
       this.add(new KillEffect(KillEffect.Kind.GRAVE, "Grave Rise", "A tombstone rises, he sinks into his grave and his little ghost floats away"));
       this.add(new KillEffect(KillEffect.Kind.ANVIL, "Anvil Drop", "A giant anvil falls and squashes him flat, cartoon style, dizzy stars included"));
       this.gap(2);
-      this.add(new PlayerShare());
+      // PlayerShare was here.
+      this.gap(1);
       this.add(new SwordBot());
       this.add(new PanicKey());
       this.add(new EyeScreen());
@@ -137,7 +141,7 @@ public final class ModuleManager implements ButtonListener {
 
       this.add(new Fullbright());
       this.add(new Cape());
-      this.add(new Cosmetic(Cosmetic.Kind.DOLL, "Doll", "You are a porcelain doll in a pale frilled dress, with her own walk, long hair and a hand for what you hold"));
+      this.add(new Cosmetic("Doll", "You are a porcelain doll in a pale frilled dress, with her own walk, long hair and a hand for what you hold"));
       this.add(new SoundHud());
       this.add(new DoubleAnchor());
       this.add(new Theme());
@@ -172,10 +176,6 @@ public final class ModuleManager implements ButtonListener {
       this.add(new SlideDown());
    }
 
-   public List<Module> getEnabledModules() {
-      return this.modules.stream().filter(Module::isEnabled).toList();
-   }
-
    public List<Module> getModules() {
       return this.modules;
    }
@@ -197,12 +197,19 @@ public final class ModuleManager implements ButtonListener {
       }
    }
 
-   public List<Module> getModulesInCategory(Category var1) {
-      return this.modules.stream().filter(var1x -> var1x.getCategory() == var1).toList();
-   }
-
    public <T extends Module> T getModule(Class<T> var1) {
-      return (T)this.modules.stream().filter(var1::isInstance).findFirst().orElse(null);
+      Module known = this.found.get(var1);
+      if (known == null) {
+         for (Module module : this.modules) {
+            if (var1.isInstance(module)) {
+               this.found.put(var1, module);
+               known = module;
+               break;
+            }
+         }
+      }
+
+      return (T)known;
    }
 
    public void add(Module var1) {
@@ -251,8 +258,5 @@ public final class ModuleManager implements ButtonListener {
    }
 
    public void resolveClash(Module var1) {
-   }
-
-   public void useSection(boolean var1) {
    }
 }

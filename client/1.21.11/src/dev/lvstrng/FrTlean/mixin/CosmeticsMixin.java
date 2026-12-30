@@ -3,6 +3,7 @@ package dev.lvstrng.FrTlean.mixin;
 import dev.lvstrng.FrTlean.FrTlean;
 import dev.lvstrng.FrTlean.cosmetics.CosmeticsRender;
 import dev.lvstrng.FrTlean.cosmetics.Doll;
+import net.minecraft.class_742;
 import net.minecraft.class_1007;
 import net.minecraft.class_10042;
 import net.minecraft.class_10055;
@@ -28,8 +29,9 @@ public class CosmeticsMixin {
 
    /** What the doll holds goes to her hand. */
    public static void onHold(class_591 model, class_10055 state, class_1306 side, class_4587 pose, CallbackInfo ci) {
-      if (CosmeticsRender.doll(state)) {
-         Doll.hold(model, side, pose);
+      class_742 doll = CosmeticsRender.doll(state);
+      if (doll != null) {
+         Doll.hold(doll, model, side, pose);
          ci.cancel();
       }
    }

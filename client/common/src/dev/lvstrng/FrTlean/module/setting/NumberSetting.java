@@ -49,10 +49,6 @@ public final class NumberSetting extends Setting<NumberSetting> {
       return (float)this.value;
    }
 
-   public long getValueLong() {
-      return (long)this.value;
-   }
-
    public void setValue(double value) {
       double d0 = 1.0 / this.increment;
       this.value = Math.round(Math.max(this.min, Math.min(this.max, value)) * d0) / d0;

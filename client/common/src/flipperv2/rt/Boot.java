@@ -14,7 +14,7 @@ public final class Boot {
    private static volatile String state = "waiting";
 
    private static final String[] TEXTURES = {
-      "textures/gui/mark.png", "textures/cosmetics/white.png", "textures/cosmetics/cape-sideways-1024.png",
+      "textures/cosmetics/white.png", "textures/cosmetics/cape-sideways-1024.png",
       "textures/cosmetics/cape-sideways-512.png", "textures/cosmetics/cape-upright-1024.png", "textures/cosmetics/cape-upright-512.png", "textures/vfx/glow.png", "textures/vfx/eye.png", "textures/vfx/ring.png",
       "textures/vfx/glint.png", "textures/vfx/pane.png", "textures/vfx/soft.png", "textures/vfx/blob.png", "textures/vfx/petal.png", "textures/vfx/flake.png"
    };

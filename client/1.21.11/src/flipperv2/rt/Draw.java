@@ -356,6 +356,9 @@ public final class Draw {
          if (smooth) {
             this.field_63613 = RenderSystem.getSamplerCache().method_75294(FilterMode.LINEAR);
          }
+
+         // The graphics card has the picture now, so the game's memory need not hold it a second time.
+         this.method_4526(null);
       }
    }
 
@@ -520,10 +523,6 @@ public final class Draw {
       return MESH_LAYERS.computeIfAbsent(
          texture, id -> layer("mesh", class_12247.method_75927(MESH).method_75934("Sampler0", id).method_75928().method_75935().method_75938())
       );
-   }
-
-   public static class_1921 solidLayer(class_2960 texture) {
-      return class_12249.method_75982(texture);
    }
 
    public static class_1921 glowLayer(class_2960 texture) {

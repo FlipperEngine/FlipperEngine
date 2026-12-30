@@ -17,17 +17,9 @@ public final class KeybindSetting extends Setting<KeybindSetting> {
       return this.moduleKey;
    }
 
-   public boolean isListening() {
-      return this.listening;
-   }
-
    @Override
    public void reset() {
       this.keyCode = this.originalKey;
-   }
-
-   public int getOriginalKey() {
-      return this.originalKey;
    }
 
    public void setListening(boolean listening) {
@@ -40,9 +32,5 @@ public final class KeybindSetting extends Setting<KeybindSetting> {
 
    public void setKey(int key) {
       this.keyCode = key;
-   }
-
-   public void toggleListening() {
-      this.listening = !this.listening;
    }
 }

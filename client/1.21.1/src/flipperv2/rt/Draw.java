@@ -191,7 +191,7 @@ public final class Draw {
    }
 
    public static class_1043 texture(String name, class_1011 image, boolean smooth) {
-      class_1043 texture = new class_1043(image);
+      class_1043 texture = new Texture(image);
       if (smooth) {
          texture.method_4527(true, false);
       }
@@ -201,12 +201,29 @@ public final class Draw {
 
    /** A picture the game itself draws with. It would fall into pixels there, as the game wants its own pictures to; this one stays smooth. */
    public static class_1043 fine(String name, class_1011 image) {
-      return new class_1043(image) {
+      return new Texture(image) {
          @Override
          public void method_4527(boolean smooth, boolean levels) {
             super.method_4527(true, false);
          }
       };
+   }
+
+   /** Once the graphics card has the picture, the game's memory need not hold it a second time. */
+   private static class Texture extends class_1043 {
+      Texture(class_1011 image) {
+         super(image);
+         if (RenderSystem.isOnRenderThread()) {
+            this.method_4526(null);
+         }
+      }
+
+      @Override
+      public void close() {
+         super.close();
+         // The game only does this while it still has the picture.
+         this.method_4528();
+      }
    }
 
    /** One pixel, with its four parts in whatever order this version keeps them. */
@@ -301,10 +318,6 @@ public final class Draw {
    /** For the client's own models, whose triangles do not all wind the same way. */
    public static class_1921 meshLayer(class_2960 texture) {
       return entityLayer(texture);
-   }
-
-   public static class_1921 solidLayer(class_2960 texture) {
-      return class_1921.method_23572(texture);
    }
 
    public static class_1921 glowLayer(class_2960 texture) {

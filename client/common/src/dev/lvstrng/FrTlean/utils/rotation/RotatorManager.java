@@ -48,35 +48,8 @@ public final class RotatorManager
       this.clientPitch = 0.0F;
    }
 
-   public void shutDown() {
-      this.eventManager.remove(PacketSendListener.class, this);
-      this.eventManager.remove(AttackListener.class, this);
-      this.eventManager.remove(ItemUseListener.class, this);
-      this.eventManager.remove(MovementPacketListener.class, this);
-      this.eventManager.remove(PacketReceiveListener.class, this);
-      this.eventManager.remove(BlockBreakingListener.class, this);
-   }
-
-   public Rotation getServerRotation() {
-      return new Rotation(this.serverYaw, this.serverPitch);
-   }
-
-   public void enable() {
-      this.enabled = true;
-      this.rotateBack = false;
-   }
-
    public boolean isEnabled() {
       return this.enabled;
-   }
-
-   public void disable() {
-      if (this.isEnabled()) {
-         this.enabled = false;
-         if (!this.rotateBack) {
-            this.rotateBack = true;
-         }
-      }
    }
 
    public void setRotation(Rotation rotation) {
@@ -85,12 +58,6 @@ public final class RotatorManager
 
    public void setRotation(double yaw, double pitch) {
       this.setRotation(new Rotation(yaw, pitch));
-   }
-
-   private void resetClientRotation() {
-      FrTlean.mc.field_1724.method_36456(this.clientYaw);
-      FrTlean.mc.field_1724.method_36457(this.clientPitch);
-      this.resetRotation = false;
    }
 
    public void setClientRotation(Rotation rotation) {

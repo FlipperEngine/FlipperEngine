@@ -20,7 +20,7 @@ build() {
   out="$root/build/client-$v"
   rm -rf "$out"
   mkdir -p "$out"
-  "$JDK/bin/javac" -proc:none -nowarn --release 21 -cp "$cp" -d "$out" $(find "$root/shared/src/flipperengine/eye" "$root/shared/src/flipperengine/news" "$root/client/common/src" "$root/client/$v/src" -name '*.java')
+  "$JDK/bin/javac" -g:none -proc:none -nowarn --release 21 -cp "$cp" -d "$out" $(find "$root/shared/src/flipperengine/eye" "$root/shared/src/flipperengine/news" "$root/client/common/src" "$root/client/$v/src" -name '*.java')
   "$JDK/bin/jar" cf "$root/build/clients/client-$v.jar" -C "$out" . -C "$root/client/common/resources" . -C "$root/client/$v/resources" .
 }
 build 1.21.1 & first=$!

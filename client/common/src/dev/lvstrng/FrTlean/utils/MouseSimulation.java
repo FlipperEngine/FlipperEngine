@@ -24,28 +24,8 @@ public final class MouseSimulation {
       });
    }
 
-   public static int getClickDelay() {
-      return clickDelay;
-   }
-
-   public static void setClickDelay(int var0) {
-      clickDelay = Math.max(0, var0);
-   }
-
    public static boolean isInstant() {
       return instant;
-   }
-
-   public static void setInstant(boolean var0) {
-      instant = var0;
-   }
-
-   public static boolean isStaleInputFix() {
-      return staleInputFix;
-   }
-
-   public static void setStaleInputFix(boolean var0) {
-      staleInputFix = var0;
    }
 
    public static int getThreadCount() {

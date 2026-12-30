@@ -79,34 +79,6 @@ public final class RenderUtils {
       Draw.strip(matrix(Draw.pose(context)), points, at / 2 + 2, color);
    }
 
-   public static void renderCircle(class_4587 matrices, Color color, double x, double y, double radius, int segments) {
-      int step = 360 / Math.max(4, Math.min(360, segments));
-      float[] points = new float[(360 / step + 1) * 2];
-      int at = 0;
-
-      for (int angle = 0; angle < 360; angle += step) {
-         points[at++] = (float)(x + Math.sin(Math.toRadians(angle)) * radius);
-         points[at++] = (float)(y + Math.cos(Math.toRadians(angle)) * radius);
-      }
-
-      Draw.fan(matrix(matrices), points, at / 2, color);
-   }
-
-   public static void renderStar(class_4587 matrices, Color color, double x, double y, double radius) {
-      float[] points = new float[24];
-      points[0] = (float)x;
-      points[1] = (float)y;
-
-      for (int i = 0; i <= 10; i++) {
-         double angle = Math.toRadians(-90.0 - i * 36.0);
-         double reach = i % 2 == 0 ? radius : radius * 0.45;
-         points[i * 2 + 2] = (float)(x + Math.cos(angle) * reach);
-         points[i * 2 + 3] = (float)(y + Math.sin(angle) * reach);
-      }
-
-      Draw.fan(matrix(matrices), points, 12, color);
-   }
-
    public static void renderFilledBox(class_4587 matrices, float x, float y, float z, float x2, float y2, float z2, Color color) {
       float[] points = {
          x, y, z, x, y, z, x, y, z, x, y, z2, x, y2, z, x, y2, z2, x, y2, z2, x, y, z2, x2, y2, z2, x2, y, z2,

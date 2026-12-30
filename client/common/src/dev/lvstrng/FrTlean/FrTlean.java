@@ -51,12 +51,4 @@ public final class FrTlean {
    public EventManager getEventManager() {
       return this.eventManager;
    }
-
-   public ClickGui getClickGui() {
-      return this.clickGui;
-   }
-
-   public String getVersion() {
-      return this.version;
-   }
 }

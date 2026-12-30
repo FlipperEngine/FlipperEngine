@@ -1,8 +1,6 @@
 package dev.lvstrng.FrTlean.cosmetics;
 
 import dev.lvstrng.FrTlean.FrTlean;
-import dev.lvstrng.FrTlean.module.modules.client.PlayerShare;
-import dev.lvstrng.FrTlean.module.modules.cosmetics.Cosmetic;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -23,27 +21,23 @@ public final class CosmeticsRender {
    private static final Set<Object> HAS_FEATURE = Collections.newSetFromMap(new WeakHashMap<>());
    private static final Map<Object, List<class_572<?>>> ARMOR_MODELS = new WeakHashMap<>();
    private static Field featuresField;
-   private static boolean doll;
+   private static class_742 doll;
    private static boolean replaced;
 
    private CosmeticsRender() {
    }
 
-   /** Whether the player that is being drawn at this moment is the doll. */
-   public static boolean dollNow() {
+   /** The player that is being drawn at this moment, if as the doll; otherwise null. */
+   public static class_742 dollNow() {
       return doll;
    }
 
    public static void before(Object var0, Object var1) {
-      doll = Doll.is(var1);
+      doll = var1 instanceof class_742 player && Doll.is(player) ? player : null;
       if (var0 instanceof class_922 var2) {
          try {
             ensureFeature(var2);
-            if ((var1 != FrTlean.mc.field_1724 || Cosmetic.character() == null) && PlayerShare.skinFor(var1) == null) {
-               if (var1 == FrTlean.mc.field_1724 && Cosmetic.isOn(Cosmetic.Kind.KORBLOX)) {
-                  setRightLegHidden(var2, true);
-               }
-            } else {
+            if (doll != null) {
                setAllHidden(var2, true);
                replaced = true;
             }
@@ -53,11 +47,10 @@ public final class CosmeticsRender {
    }
 
    public static void after(Object var0) {
-      doll = false;
+      doll = null;
       replaced = false;
       if (var0 instanceof class_922 var1) {
          try {
-            setRightLegHidden(var1, false);
             setAllHidden(var1, false);
          } catch (Throwable var3) {
          }
@@ -104,20 +97,6 @@ public final class CosmeticsRender {
          }
 
          ARMOR_MODELS.put(var0, var2);
-      }
-   }
-
-   private static void setRightLegHidden(class_922<?, ?> var0, boolean var1) {
-      if (var0.method_4038() instanceof class_591 var3) {
-         hide(var3.field_3392, var1);
-         hide(var3.field_3479, var1);
-      }
-
-      List<class_572<?>> var6 = ARMOR_MODELS.get(var0);
-      if (var6 != null) {
-         for (class_572 var5 : var6) {
-            hide(var5.field_3392, var1);
-         }
       }
    }
 

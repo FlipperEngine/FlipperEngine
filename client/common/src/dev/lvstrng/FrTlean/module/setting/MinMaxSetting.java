@@ -30,20 +30,12 @@ public class MinMaxSetting extends Setting<MinMaxSetting> {
       return (float)this.minValue;
    }
 
-   public long getMinLong() {
-      return (long)this.minValue;
-   }
-
    public int getMaxInt() {
       return (int)this.maxValue;
    }
 
    public float getMaxFloat() {
       return (float)this.maxValue;
-   }
-
-   public long getMaxLong() {
-      return (long)this.maxValue;
    }
 
    public double getMin() {
@@ -68,14 +60,6 @@ public class MinMaxSetting extends Setting<MinMaxSetting> {
       this.maxValue = this.originalMaxValue;
    }
 
-   public double getOriginalMinValue() {
-      return this.originalMinValue;
-   }
-
-   public double getOriginalMaxValue() {
-      return this.originalMaxValue;
-   }
-
    public double getIncrement() {
       return this.increment;
    }
@@ -90,10 +74,6 @@ public class MinMaxSetting extends Setting<MinMaxSetting> {
 
    public float getRandomValueFloat() {
       return this.getMaxValue() > this.getMinValue() ? new Random().nextFloat(this.getMinFloat(), this.getMaxFloat()) : this.getMinFloat();
-   }
-
-   public long getRandomValueLong() {
-      return this.getMaxValue() > this.getMinValue() ? new Random().nextLong(this.getMinLong(), this.getMaxLong()) : this.getMinLong();
    }
 
    public void setMinValue(double value) {

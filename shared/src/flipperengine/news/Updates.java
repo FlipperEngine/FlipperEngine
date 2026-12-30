@@ -6,6 +6,16 @@ import java.util.List;
 public record Updates(String version, List<String> added, List<String> changed) {
    public static final List<Updates> ALL = List.of(
       new Updates(
+         "VFX 1.0.14",
+         List.of(
+            "You see what other Flipper players wear, and they see yours: the doll, the cape, wings, halo, hat, aura, trail, jump circles, Jump Eye and Glowy, each in the style and colors its player chose. It works by itself, there is nothing to switch on"
+         ),
+         List.of(
+            "PlayerShare is gone, and so is the mark next to names in TAB",
+            "The client is lighter: a smaller download, and pictures no longer lie in the game's memory twice"
+         )
+      ),
+      new Updates(
          "VFX 1.0.13",
          List.of(),
          List.of(

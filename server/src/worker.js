@@ -44,6 +44,7 @@ const ROUTES = {
    "POST /api/client": clientDownload,
    "POST /api/beat": beat,
    "POST /api/playing": playing,
+   "POST /api/looks": looks,
    "POST /api/config/save": saveConfig,
    "POST /api/config/load": loadConfig,
    // An older program that still listens for the owner is told that this is over, and stops.
@@ -309,6 +310,32 @@ async function playing(request, env) {
    const skin = typeof body.skin === "string" && /^[a-f0-9]{16,64}$/.test(body.skin) ? body.skin : "";
    await env.LIC.put("mc:" + who.user.name, "", { metadata: { name, skin, slim: body.slim === true } });
    return json({ ok: true });
+}
+
+const LOOK_MINUTES = 20;
+const cleanPlayer = (v) => (typeof v === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v) ? v : "");
+
+/**
+ * Which cosmetics a player wears, for the others who use the client to see. Whoever asks names the players around and hears only of those who wear something.
+ * Nothing is kept of whom they asked about, and a look is forgotten by itself soon after its player stops telling.
+ */
+async function looks(request, env) {
+   const body = await readJson(request);
+   const who = await player(env, body.token);
+   if (who.state !== "ok") return json({ error: "not allowed" }, 403);
+   const me = cleanPlayer(body.me);
+   if (me && typeof body.look === "string") {
+      if (!/^[A-Z_0-9:;,.]{0,700}$/.test(body.look)) return json({ error: "bad" }, 400);
+      const before = await env.LIC.getWithMetadata("look:" + me);
+      // Nobody dresses somebody else.
+      if (before.value === null || before.metadata?.by === who.user.name) {
+         if (body.look) await env.LIC.put("look:" + me, body.look, { expirationTtl: LOOK_MINUTES * 60, metadata: { by: who.user.name } });
+         else if (before.value !== null) await env.LIC.delete("look:" + me);
+      }
+   }
+   const near = [...new Set((Array.isArray(body.near) ? body.near : []).slice(0, 40).map(cleanPlayer).filter(Boolean))];
+   const found = await Promise.all(near.map((one) => env.LIC.get("look:" + one, { cacheTtl: 30 })));
+   return json({ looks: Object.fromEntries(near.map((one, i) => [one, found[i]]).filter(([, look]) => look)) });
 }
 
 function cleanCode(v) {

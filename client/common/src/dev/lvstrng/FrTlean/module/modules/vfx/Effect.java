@@ -25,9 +25,21 @@ public final class Effect extends Module {
    }
 
    public Effect(Effect.Kind kind) {
+      this(kind, true);
+   }
+
+   /** One that another player wears. It is in no menu and never switched on. */
+   public static Effect of(Effect.Kind kind) {
+      return new Effect(kind, false);
+   }
+
+   private Effect(Effect.Kind kind, boolean own) {
       super(EncryptedString.of(name(kind)), EncryptedString.of(about(kind)), -1, Category.VFX);
       this.kind = kind;
-      ALL.put(kind, this);
+      if (own) {
+         ALL.put(kind, this);
+      }
+
       switch (kind) {
          case CRYSTAL -> {
             this.amount = number("Sparkle", 0.0, 10.0, 5.0, 1.0, "How many glints play around each crystal, 0 = none");

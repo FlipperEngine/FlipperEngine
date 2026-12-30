@@ -24,12 +24,7 @@ public final class CosmeticsFeature extends class_3887<class_742, class_591<clas
             (at, layer, geometry) -> geometry.accept(at.method_23760(), buffers.getBuffer(layer)),
             light,
             player,
-            this.method_17165(),
-            limbPos,
-            limbSpeed,
-            age,
-            yaw,
-            pitch
+            this.method_17165()
          );
    }
 }

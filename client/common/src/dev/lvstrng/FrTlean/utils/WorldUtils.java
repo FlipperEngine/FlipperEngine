@@ -3,23 +3,18 @@ package dev.lvstrng.FrTlean.utils;
 import flipperv2.rt.Mc;
 import dev.lvstrng.FrTlean.FrTlean;
 import dev.lvstrng.FrTlean.module.modules.client.Friends;
-import java.util.Objects;
-import java.util.stream.Stream;
 import net.minecraft.class_1268;
 import net.minecraft.class_1269;
-import net.minecraft.class_1294;
 import net.minecraft.class_1297;
 import net.minecraft.class_1309;
 import net.minecraft.class_1657;
 import net.minecraft.class_1675;
 import net.minecraft.class_1799;
-import net.minecraft.class_1923;
 import net.minecraft.class_2338;
 import net.minecraft.class_2350;
 import net.minecraft.class_238;
 import net.minecraft.class_239;
 import net.minecraft.class_243;
-import net.minecraft.class_2818;
 import net.minecraft.class_3532;
 import net.minecraft.class_3959;
 import net.minecraft.class_3965;
@@ -30,13 +25,13 @@ import net.minecraft.class_3959.class_3960;
 
 public final class WorldUtils {
    public static boolean isDeadBodyNearby() {
-      return FrTlean.mc
-         .field_1687
-         .method_18456()
-         .parallelStream()
-         .filter(e -> e != FrTlean.mc.field_1724)
-         .filter(e -> e.method_5858(FrTlean.mc.field_1724) <= 36.0)
-         .anyMatch(class_1309::method_29504);
+      for (class_1657 player : FrTlean.mc.field_1687.method_18456()) {
+         if (player != FrTlean.mc.field_1724 && player.method_29504() && player.method_5858(FrTlean.mc.field_1724) <= 36.0) {
+            return true;
+         }
+      }
+
+      return false;
    }
 
    /** Someone died next to the player and nobody else is left to fight there. */
@@ -44,23 +39,6 @@ public final class WorldUtils {
       return isDeadBodyNearby()
          && FrTlean.mc.field_1687.method_18456().stream()
             .noneMatch(e -> e != FrTlean.mc.field_1724 && !e.method_29504() && !e.method_7325() && e.method_5858(FrTlean.mc.field_1724) <= 144.0);
-   }
-
-   public static class_1297 findNearestEntity(class_1657 toPlayer, float radius, boolean seeOnly) {
-      float f = Float.MAX_VALUE;
-      class_1297 class_1297 = null;
-
-      assert FrTlean.mc.field_1687 != null;
-
-      for (class_1297 class_1297x : FrTlean.mc.field_1687.method_18112()) {
-         float f1 = class_1297x.method_5739(toPlayer);
-         if (class_1297x != toPlayer && f1 <= radius && FrTlean.mc.field_1724.method_6057(class_1297x) == seeOnly && f1 < f) {
-            f = f1;
-            class_1297 = class_1297x;
-         }
-      }
-
-      return class_1297;
    }
 
    public static double distance(class_243 fromVec, class_243 toVec) {
@@ -162,32 +140,6 @@ public final class WorldUtils {
       }
    }
 
-   public static Stream<class_2818> getLoadedChunks() {
-      int i = Math.max(2, FrTlean.mc.field_1690.method_38521()) + 3;
-      int j = i * 2 + 1;
-      class_1923 class_1923 = FrTlean.mc.field_1724.method_31476();
-      class_1923 class_1923x = new class_1923(class_1923.field_9181 - i, class_1923.field_9180 - i);
-      class_1923 class_1923xx = new class_1923(class_1923.field_9181 + i, class_1923.field_9180 + i);
-      return Stream.<class_1923>iterate(class_1923x, pos -> {
-            int k = pos.field_9181;
-            int l = pos.field_9180;
-            if (++k > class_1923x.field_9181) {
-               k = class_1923xx.field_9181;
-               l++;
-            }
-
-            if (l > class_1923x.field_9180) {
-               throw new IllegalStateException("Stream limit didn't work.");
-            } else {
-               return new class_1923(k, l);
-            }
-         })
-         .limit((long)j * j)
-         .filter(c -> FrTlean.mc.field_1687.method_8393(c.field_9181, c.field_9180))
-         .map(c -> FrTlean.mc.field_1687.method_8497(c.field_9181, c.field_9180))
-         .filter(Objects::nonNull);
-   }
-
    /**
     * Whether his shield points away from the player. The game asks only for the direction on the map, and for the head, not for how high one of them stands
     * or how far down he looks. Right above him no direction is away.
@@ -206,30 +158,8 @@ public final class WorldUtils {
       return far > 0.35 && (-Math.sin(yaw) * x + Math.cos(yaw) * z) / far < -0.05;
    }
 
-   public static boolean isLowTierSword(class_1799 itemStack) {
-      if (itemStack == null) {
-         return false;
-      } else {
-         String s = itemStack.method_7909().method_7876();
-         return "item.minecraft.wooden_sword".equals(s)
-            || "item.minecraft.stone_sword".equals(s)
-            || "item.minecraft.iron_sword".equals(s)
-            || "item.minecraft.golden_sword".equals(s);
-      }
-   }
-
    public static boolean isTool(class_1799 itemStack) {
       return Mc.isDiamondOrNetheriteTool(itemStack);
-   }
-
-   public static boolean isCrit(class_1657 player, class_1297 target) {
-      return player.method_7261(0.5F) > 0.9F
-         && player.field_6017 > 0.0F
-         && !player.method_24828()
-         && !player.method_6101()
-         && !player.method_5869()
-         && !player.method_6059(class_1294.field_5919)
-         && target instanceof class_1309;
    }
 
    public static void hitEntity(class_1297 entity, boolean swingHand) {

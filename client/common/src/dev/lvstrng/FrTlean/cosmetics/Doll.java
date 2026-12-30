@@ -104,13 +104,18 @@ public final class Doll {
 
    /** Whether this one is drawn as the doll. */
    public static boolean is(Object player) {
-      return player != null && player == FrTlean.mc.field_1724 && !broken && Cosmetic.character() == Cosmetic.Kind.DOLL;
+      return player != null && mesh != null && !broken && (player == FrTlean.mc.field_1724 ? Cosmetic.on() : Looks.doll(player));
+   }
+
+   private static DollPose pose(class_742 player) {
+      DollPose other = Looks.pose(player, () -> new DollPose(mesh.pivots, mesh.parents));
+      return other == null ? pose : other;
    }
 
    private static float[] bones(class_742 player, class_591 model) {
       read(player, model);
       float[] bones = new float[DollPose.BONES * 12];
-      pose.pose(IN, bones);
+      pose(player).pose(IN, bones);
       return bones;
    }
 
@@ -168,10 +173,10 @@ public final class Doll {
    }
 
    /** Puts what she holds into her hand. */
-   public static void hold(class_591 model, class_1306 side, class_4587 at) {
-      bones((class_742)(Object)FrTlean.mc.field_1724, model);
+   public static void hold(class_742 player, class_591 model, class_1306 side, class_4587 at) {
+      bones(player, model);
       float[] g = new float[12];
-      pose.grip(side == class_1306.field_6183, g);
+      pose(player).grip(side == class_1306.field_6183, g);
       float s = 1.0F / 16.0F;
       at.method_34425(new Matrix4f(g[0], g[4], g[8], 0.0F, g[1], g[5], g[9], 0.0F, g[2], g[6], g[10], 0.0F, g[3] * s, g[7] * s, g[11] * s, 1.0F));
    }

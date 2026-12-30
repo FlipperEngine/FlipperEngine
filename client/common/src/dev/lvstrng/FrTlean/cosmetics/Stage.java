@@ -101,7 +101,7 @@ public final class Stage {
    }
 
    private static boolean doll(Module module) {
-      return module instanceof Cosmetic cosmetic && cosmetic.kind() == Cosmetic.Kind.DOLL;
+      return module instanceof Cosmetic;
    }
 
    /** Turned by hand, in degrees. */

@@ -11,7 +11,6 @@ import net.minecraft.class_1297;
 import net.minecraft.class_1304;
 import net.minecraft.class_1309;
 import net.minecraft.class_1657;
-import net.minecraft.class_1799;
 import net.minecraft.class_1802;
 import net.minecraft.class_1887;
 import net.minecraft.class_1893;
@@ -22,7 +21,6 @@ import net.minecraft.class_2338;
 import net.minecraft.class_238;
 import net.minecraft.class_243;
 import net.minecraft.class_2680;
-import net.minecraft.class_3959;
 import net.minecraft.class_3965;
 import net.minecraft.class_5134;
 import net.minecraft.class_640;
@@ -30,10 +28,6 @@ import net.minecraft.class_6880;
 import net.minecraft.class_746;
 import net.minecraft.class_8103;
 import net.minecraft.class_9304;
-import net.minecraft.class_239.class_240;
-import net.minecraft.class_2902.class_2903;
-import net.minecraft.class_3959.class_242;
-import net.minecraft.class_3959.class_3960;
 
 public class DamageUtils {
    public static final DamageUtils.RaycastFactory HIT_FACTORY = (context, blockPos) -> {
@@ -71,10 +65,6 @@ public class DamageUtils {
       class_1309 target, class_243 targetPos, class_238 targetBox, class_243 explosionPos, DamageUtils.RaycastFactory raycastFactory
    ) {
       return explosionDamage(target, targetPos, targetBox, explosionPos, 12.0F, raycastFactory);
-   }
-
-   public static float bedDamage(class_1309 target, class_243 targetPos, class_238 targetBox, class_243 explosionPos, DamageUtils.RaycastFactory raycastFactory) {
-      return explosionDamage(target, targetPos, targetBox, explosionPos, 10.0F, raycastFactory);
    }
 
    public static float anchorDamage(
@@ -146,10 +136,6 @@ public class DamageUtils {
       return explosionDamage(target, crystal, 12.0F, false);
    }
 
-   public static float bedDamage(class_1309 target, class_243 bed) {
-      return explosionDamage(target, bed, 10.0F, false);
-   }
-
    public static float anchorDamage(class_1309 target, class_243 anchor) {
       return overridingExplosionDamage(target, anchor, 10.0F, false, class_2338.method_49638(anchor), class_2246.field_10124.method_9564());
    }
@@ -201,72 +187,6 @@ public class DamageUtils {
 
          return class_2680.method_26220(FrTlean.mc.field_1687, blockPos).method_1092(context.start(), context.end(), blockPos);
       };
-   }
-
-   public static float getAttackDamage(class_1309 attacker, class_1309 target) {
-      float f = (float)attacker.method_45325(class_5134.field_23721);
-      class_1282 class_1282 = attacker instanceof class_1657 class_1657
-         ? FrTlean.mc.field_1687.method_48963().method_48802(class_1657)
-         : FrTlean.mc.field_1687.method_48963().method_48812(attacker);
-      class_1799 class_1799 = attacker.method_59958();
-      float f1 = 0.0F;
-      if (attacker instanceof class_1657 class_1657x) {
-         float f2 = class_1657x.method_7261(0.5F);
-         f *= 0.2F + f2 * f2 * 0.8F;
-         f1 *= f2;
-         if (f2 > 0.9F
-            && attacker.field_6017 > 0.0F
-            && !attacker.method_24828()
-            && !attacker.method_6101()
-            && !attacker.method_5799()
-            && !attacker.method_6059(class_1294.field_5919)
-            && !attacker.method_5765()) {
-            f *= 1.5F;
-         }
-      }
-
-      float f3 = f + f1;
-      return calculateReductions(f3, target, class_1282);
-   }
-
-   public static float fallDamage(class_1309 entity) {
-      if (entity instanceof class_1657 class_1657 && class_1657.method_31549().field_7479) {
-         return 0.0F;
-      } else if (!entity.method_6059(class_1294.field_5906) && !entity.method_6059(class_1294.field_5902)) {
-         int i = FrTlean.mc
-            .field_1687
-            .method_8500(entity.method_24515())
-            .method_12032(class_2903.field_13197)
-            .method_12603(entity.method_31477() & 15, entity.method_31479() & 15);
-         if (entity.method_31478() >= i) {
-            return fallDamageReductions(entity, i);
-         } else {
-            class_3965 class_3965 = FrTlean.mc
-               .field_1687
-               .method_17742(
-                  new class_3959(
-                     Mc.pos(entity),
-                     new class_243(entity.method_23317(), FrTlean.mc.field_1687.method_31607(), entity.method_23321()),
-                     class_3960.field_17558,
-                     class_242.field_36338,
-                     entity
-                  )
-               );
-            return class_3965.method_17783() == class_240.field_1333 ? 0.0F : fallDamageReductions(entity, class_3965.method_17777().method_10264());
-         }
-      } else {
-         return 0.0F;
-      }
-   }
-
-   private static float fallDamageReductions(class_1309 entity, int surface) {
-      int i = (int)(entity.method_23318() - surface + entity.field_6017 - 3.0);
-      class_1293 class_1293 = entity.method_6112(class_1294.field_5913);
-      if (class_1293 != null) {
-         i -= class_1293.method_5578() + 1;
-      }
-
-      return calculateReductions(i, entity, FrTlean.mc.field_1687.method_48963().method_48827());
    }
 
    public static float calculateReductions(float damage, class_1309 entity, class_1282 damageSource) {

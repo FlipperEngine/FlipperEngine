@@ -26,7 +26,6 @@ import net.minecraft.class_1297;
 import net.minecraft.class_1304;
 import net.minecraft.class_1511;
 import net.minecraft.class_1657;
-import net.minecraft.class_1921;
 import net.minecraft.class_2338;
 import net.minecraft.class_238;
 import net.minecraft.class_239.class_240;
@@ -531,7 +530,7 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
 
    /** Called while the game draws a player. */
    static void onPlayer(class_4587 pose, CosmeticsDraw.Out out, class_742 player, class_591 model) {
-      Effect glowy = player == FrTlean.mc.field_1724 ? Effect.on(Effect.Kind.GLOWY) : null;
+      Effect glowy = player == FrTlean.mc.field_1724 ? Effect.on(Effect.Kind.GLOWY) : Looks.effect(player, Effect.Kind.GLOWY);
       if (glowy != null && glowy.other()) {
          glow(glowy, armored(player), (texture, painter) -> body(pose, out, model, slim(player), texture, painter));
       }
@@ -740,9 +739,7 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
          return;
       }
 
-      from = Mc.camPos(FrTlean.mc.field_1773.method_19418());
-      camera = new Matrix4f(KillEffects.at(from).method_23760().method_23761());
-      class_4598 buffers = FrTlean.mc.method_22940().method_23000();
+      class_4598 buffers = open();
       Effect crystal = Effect.on(Effect.Kind.CRYSTAL);
       if (crystal != null) {
          this.crystals(buffers, crystal, event.delta);
@@ -753,12 +750,7 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
       if (jump == null) {
          this.eyes.clear();
       } else if (!this.eyes.isEmpty()) {
-         this.eyes.removeIf(eye -> age(eye.born()) > jump.second());
-         this.eyes.forEach(eye -> ground(buffers, eye, GLOW, jump));
-         buffers.method_22993();
-         this.eyes.forEach(eye -> ground(buffers, eye, RING, jump));
-         this.eyes.forEach(eye -> ground(buffers, eye, EYE, jump));
-         buffers.method_22993();
+         eyes(buffers, this.eyes, jump);
       }
 
       Effect outline = Effect.on(Effect.Kind.OUTLINE);
@@ -768,6 +760,29 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
          this.outline(buffers, outline);
          buffers.method_22993();
       }
+   }
+
+   /** Looks through this frame's camera. */
+   private static class_4598 open() {
+      from = Mc.camPos(FrTlean.mc.field_1773.method_19418());
+      camera = new Matrix4f(KillEffects.at(from).method_23760().method_23761());
+      return FrTlean.mc.method_22940().method_23000();
+   }
+
+   /** The eyes on the ground where another player jumped. */
+   static void eyes(List<JumpEye> eyes, Effect jump) {
+      if (!eyes.isEmpty()) {
+         eyes(open(), eyes, jump);
+      }
+   }
+
+   private static void eyes(class_4598 buffers, List<JumpEye> eyes, Effect jump) {
+      eyes.removeIf(eye -> age(eye.born()) > jump.second());
+      eyes.forEach(eye -> ground(buffers, eye, GLOW, jump));
+      buffers.method_22993();
+      eyes.forEach(eye -> ground(buffers, eye, RING, jump));
+      eyes.forEach(eye -> ground(buffers, eye, EYE, jump));
+      buffers.method_22993();
    }
 
    private void settle(class_4598 buffers) {

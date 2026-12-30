@@ -431,19 +431,6 @@ public final class AimAssist extends Module implements HudListener, MouseMoveLis
       return var2 + class_3532.method_15393(var3 - var2) * var1;
    }
 
-   public static double easeOutBackDegrees(double var0, double var2, float var4) {
-      double var5 = 1.70158;
-      double var7 = 2.70158;
-      double var9 = 1.0 - Math.pow(1.0 - var4, 3.0);
-      return var0 + class_3532.method_15338(var2 - var0) * (1.0 + var7 * Math.pow(var9 - 1.0, 3.0) + var5 * Math.pow(var9 - 1.0, 2.0));
-   }
-
-   public double smoothStepLerp(double var1, double var3, double var5) {
-      var1 = Math.max(0.0, Math.min(1.0, var1));
-      double var7 = var1 * var1 * (3.0 - 2.0 * var1);
-      return var3 + class_3532.method_15338(var5 - var3) * var7;
-   }
-
    @Override
    public void onMouseMove(MouseMoveListener.MouseMoveEvent var1) {
       this.move = false;

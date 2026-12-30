@@ -106,9 +106,21 @@ public final class Light extends Module {
    public enum Cross { Cross, Dot, Circle, Arrow, Eye }
 
    public Light(Light.Kind kind) {
+      this(kind, true);
+   }
+
+   /** One that another player wears. It is in no menu and never switched on. */
+   public static Light of(Light.Kind kind) {
+      return new Light(kind, false);
+   }
+
+   private Light(Light.Kind kind, boolean own) {
       super(EncryptedString.of(kind.title), EncryptedString.of(kind.about), -1, Category.VFX);
       this.kind = kind;
-      ALL.put(kind, this);
+      if (own) {
+         ALL.put(kind, this);
+      }
+
       switch (kind) {
          case TRAIL -> {
             this.style(Trail.Line, Trail.class);

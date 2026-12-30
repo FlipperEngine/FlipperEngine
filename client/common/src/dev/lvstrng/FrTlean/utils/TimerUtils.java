@@ -11,10 +11,6 @@ public final class TimerUtils {
       return System.nanoTime() / 1000000L;
    }
 
-   public boolean hasReached(double milliseconds) {
-      return this.getCurrentMS() - this.lastMS >= milliseconds;
-   }
-
    public void reset() {
       this.lastMS = this.getCurrentMS();
    }

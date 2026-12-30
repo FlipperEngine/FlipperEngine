@@ -138,10 +138,22 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
       }
    }
 
+   /** What another player wears, when these are drawn on that player. */
+   private final Map<Light.Kind, Light> worn;
+
    Lights() {
+      this(null);
+   }
+
+   Lights(Map<Light.Kind, Light> worn) {
+      this.worn = worn;
    }
 
    private Light on(Light.Kind kind) {
+      if (this.worn != null) {
+         return this.worn.get(kind);
+      }
+
       return this.sheet == null ? Light.on(kind) : this.only != null && this.only.kind() == kind ? this.only : null;
    }
 
@@ -469,13 +481,7 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
          return;
       }
 
-      long time = System.nanoTime();
-      float delta = this.lastFrame == 0L ? 0.016F : Math.min(0.05F, (time - this.lastFrame) / 1.0E9F);
-      this.lastFrame = time;
-      this.now = time / 1.0E9 % 100000.0;
-      this.eye = Mc.camPos(FrTlean.mc.field_1773.method_19418());
-      this.camera = new Matrix4f(KillEffects.at(this.eye).method_23760().method_23761());
-      this.buffers = FrTlean.mc.method_22940().method_23000();
+      float delta = this.open();
       boolean outside = !FrTlean.mc.field_1690.method_31044().method_31034();
       class_243 me = player.method_30950(event.delta);
       this.trail(me, outside);
@@ -492,21 +498,8 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
          this.aura(aura, me);
       }
 
-      Light halo = this.on(Light.Kind.HALO);
-      if (halo != null && outside && !player.method_5767()) {
-         this.halo(halo, player.method_36454(), player.method_36455(), player.method_17682(), me);
-      }
-
-      Light wings = this.on(Light.Kind.WINGS);
-      if (wings != null && outside && !player.method_5767()) {
-         this.strict(true);
-         Wings.draw(this, wings, player.field_6283, me);
-         this.strict(false);
-      }
-
-      Light hat = this.on(Light.Kind.HAT);
-      if (hat != null && outside && !player.method_5767()) {
-         this.hat(hat, player.method_36454(), player.method_36455(), player.method_17682(), me);
+      if (outside && !player.method_5767()) {
+         this.body(player, me);
       }
 
       if (!this.skyDrawn && Sky.wanted()) {
@@ -669,6 +662,76 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
 
          before = side;
          beforeTint = now;
+      }
+   }
+
+   /** Looks through this frame's camera. Returns the seconds since the last one. */
+   private float open() {
+      long time = System.nanoTime();
+      float delta = this.lastFrame == 0L ? 0.016F : Math.min(0.05F, (time - this.lastFrame) / 1.0E9F);
+      this.lastFrame = time;
+      this.now = time / 1.0E9 % 100000.0;
+      this.eye = Mc.camPos(FrTlean.mc.field_1773.method_19418());
+      this.camera = new Matrix4f(KillEffects.at(this.eye).method_23760().method_23761());
+      this.buffers = FrTlean.mc.method_22940().method_23000();
+      return delta;
+   }
+
+   /** Every tick, for another player: rings where that one jumps and lands. */
+   void follow(class_1657 player) {
+      if (this.world != FrTlean.mc.field_1687) {
+         this.world = FrTlean.mc.field_1687;
+         this.steps.clear();
+         this.rings.clear();
+         this.grounded = player.method_24828();
+      }
+
+      class_243 at = Mc.pos(player);
+      boolean onGround = player.method_24828();
+      Light jump = this.on(Light.Kind.JUMP_CIRCLE);
+      if (jump != null && this.grounded != onGround && !player.method_5767()) {
+         if (!onGround && at.field_1351 > this.ground.field_1351 + 0.1) {
+            this.ring(Light.Kind.JUMP_CIRCLE, this.ground);
+         } else if (onGround && jump.flag()) {
+            this.ring(Light.Kind.JUMP_CIRCLE, at);
+         }
+      }
+
+      this.grounded = onGround;
+      this.ground = at;
+   }
+
+   /** Draws what another player wears on that player. */
+   void wear(class_1657 player, float partial) {
+      this.open();
+      class_243 at = player.method_30950(partial);
+      this.trail(at, true);
+      this.rings();
+      Light aura = this.on(Light.Kind.AURA);
+      if (aura != null) {
+         this.aura(aura, at);
+      }
+
+      this.body(player, at);
+      this.settle();
+   }
+
+   private void body(class_1657 player, class_243 me) {
+      Light halo = this.on(Light.Kind.HALO);
+      if (halo != null) {
+         this.halo(halo, player.method_36454(), player.method_36455(), player.method_17682(), me);
+      }
+
+      Light wings = this.on(Light.Kind.WINGS);
+      if (wings != null) {
+         this.strict(true);
+         Wings.draw(this, wings, player.field_6283, me);
+         this.strict(false);
+      }
+
+      Light hat = this.on(Light.Kind.HAT);
+      if (hat != null) {
+         this.hat(hat, player.method_36454(), player.method_36455(), player.method_17682(), me);
       }
    }
 

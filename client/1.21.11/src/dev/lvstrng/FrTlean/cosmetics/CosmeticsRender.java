@@ -1,13 +1,12 @@
 package dev.lvstrng.FrTlean.cosmetics;
 
 import dev.lvstrng.FrTlean.FrTlean;
-import dev.lvstrng.FrTlean.module.modules.client.PlayerShare;
-import dev.lvstrng.FrTlean.module.modules.cosmetics.Cosmetic;
 import java.lang.reflect.Field;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.WeakHashMap;
+import net.minecraft.class_742;
 import net.minecraft.class_1007;
 import net.minecraft.class_10055;
 import net.minecraft.class_1297;
@@ -28,8 +27,9 @@ public final class CosmeticsRender {
       return FrTlean.mc.field_1687 == null ? null : FrTlean.mc.field_1687.method_8469(state.field_53528);
    }
 
-   public static boolean doll(class_10055 state) {
-      return Doll.is(entity(state));
+   /** The player of this state while drawn as the doll, otherwise null. */
+   public static class_742 doll(class_10055 state) {
+      return entity(state) instanceof class_742 player && Doll.is(player) ? player : null;
    }
 
    public static boolean hidden(class_10055 state) {
@@ -60,13 +60,11 @@ public final class CosmeticsRender {
     */
    public static void posed(class_591 model, class_10055 state) {
       class_1297 player = entity(state);
-      boolean own = player != null && player == FrTlean.mc.field_1724;
-      boolean all = own && Cosmetic.character() != null || player != null && PlayerShare.skinFor(player) != null;
-      boolean leg = all || own && Cosmetic.isOn(Cosmetic.Kind.KORBLOX);
+      boolean all = Doll.is(player);
 
       for (class_630 part : new class_630[]{
          model.field_3398, model.field_3394, model.field_3391, model.field_3401, model.field_27433, model.field_3397,
-         model.field_3484, model.field_3486, model.field_3482, model.field_3483
+         model.field_3484, model.field_3486, model.field_3482, model.field_3483, model.field_3392, model.field_3479
       }) {
          part.field_38456 = all;
       }
@@ -78,7 +76,5 @@ public final class CosmeticsRender {
          }
       }
 
-      model.field_3392.field_38456 = leg;
-      model.field_3479.field_38456 = leg;
    }
 }

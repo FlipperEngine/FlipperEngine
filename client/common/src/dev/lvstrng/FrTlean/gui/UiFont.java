@@ -22,7 +22,6 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 public final class UiFont {
-   public static final UiFont MEDIUM = new UiFont("/assets/flipperv2/font/Geist-SemiBold.ttf");
    public static final UiFont MARU = new UiFont("/assets/flipperv2/font/ZenMaru.ttf");
    public static final UiFont WIDE = new UiFont("/assets/flipperv2/font/Anybody.ttf");
    public static final UiFont HOST = new UiFont("/assets/flipperv2/font/Host.ttf");

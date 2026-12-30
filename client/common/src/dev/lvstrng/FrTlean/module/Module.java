@@ -70,10 +70,6 @@ public abstract class Module implements Serializable {
       return this.category;
    }
 
-   public void setCategory(Category category) {
-      this.category = category;
-   }
-
    public void setName(CharSequence name) {
       this.name = name;
    }

@@ -1,6 +1,5 @@
 package flipperv2.rt;
 
-import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
 import dev.lvstrng.FrTlean.FrTlean;
@@ -8,7 +7,6 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
-import java.util.UUID;
 import net.minecraft.class_12079;
 import net.minecraft.class_1269;
 import net.minecraft.class_1297;
@@ -16,7 +14,6 @@ import net.minecraft.class_1657;
 import net.minecraft.class_1661;
 import net.minecraft.class_1792;
 import net.minecraft.class_1799;
-import net.minecraft.class_1844;
 import net.minecraft.class_2338;
 import net.minecraft.class_2350;
 import net.minecraft.class_2382;
@@ -24,19 +21,16 @@ import net.minecraft.class_243;
 import net.minecraft.class_2708;
 import net.minecraft.class_2960;
 import net.minecraft.class_312;
-import net.minecraft.class_3675;
 import net.minecraft.class_4184;
 import net.minecraft.class_8685;
 import net.minecraft.class_10185;
 import net.minecraft.class_2851;
 import net.minecraft.class_746;
 import net.minecraft.class_765;
-import net.minecraft.class_8791;
 import net.minecraft.class_9334;
 import org.lwjgl.glfw.GLFW;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
-import net.minecraft.class_11890;
 import net.minecraft.class_11908;
 import net.minecraft.class_11910;
 import net.minecraft.class_3489;
@@ -112,10 +106,6 @@ public final class Mc {
       return side.method_62675();
    }
 
-   public static class_1844 potion(class_1799 stack) {
-      return stack.method_58694(class_9334.field_49651);
-   }
-
    /** Whether this version has spears. */
    public static boolean hasSpears() {
       return true;
@@ -156,10 +146,6 @@ public final class Mc {
       return packet.comp_3228().comp_3151();
    }
 
-   public static boolean keyDown(int key) {
-      return class_3675.method_15987(FrTlean.mc.method_22683(), key);
-   }
-
    public static void mouseButton(long window, int button, int action) throws Throwable {
       if (mouseButton == null) {
          mouseButton = MethodHandles.privateLookupIn(class_312.class, MethodHandles.lookup())
@@ -188,32 +174,6 @@ public final class Mc {
 
    public static class_8685 withCape(class_8685 skin, class_2960 cape) {
       return new class_8685(skin.comp_1626(), new class_12079.class_10726(cape, cape), skin.comp_1628(), skin.comp_1629(), skin.comp_1630());
-   }
-
-   public static Field modelPartsField() throws NoSuchFieldException {
-      return class_11890.class.getDeclaredField("field_62514");
-   }
-
-   public static class_8791 withModelParts(class_8791 info, int parts) {
-      return new class_8791(
-         info.comp_1951(),
-         info.comp_1952(),
-         info.comp_1953(),
-         info.comp_1954(),
-         parts,
-         info.comp_1956(),
-         info.comp_1957(),
-         info.comp_1958(),
-         info.comp_2906()
-      );
-   }
-
-   public static String profileName(GameProfile profile) {
-      return profile.name();
-   }
-
-   public static UUID profileId(GameProfile profile) {
-      return profile.id();
    }
 
    /**

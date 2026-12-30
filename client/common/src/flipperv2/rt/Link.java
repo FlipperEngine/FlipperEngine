@@ -3,6 +3,7 @@ package flipperv2.rt;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.lvstrng.FrTlean.FrTlean;
+import dev.lvstrng.FrTlean.cosmetics.Looks;
 import dev.lvstrng.FrTlean.gui.Notice;
 import dev.lvstrng.FrTlean.module.modules.client.SelfDestruct;
 import dev.lvstrng.FrTlean.module.modules.misc.PanicKey;
@@ -36,6 +37,10 @@ public final class Link {
          thread.setDaemon(true);
          thread.start();
       }
+
+      if (!pass.isEmpty()) {
+         Looks.start();
+      }
    }
 
    private static synchronized void refresh() {
@@ -50,6 +55,7 @@ public final class Link {
    public static synchronized void rest() {
       Thread old = thread;
       thread = null;
+      Looks.rest();
       if (old != null) {
          old.interrupt();
       }

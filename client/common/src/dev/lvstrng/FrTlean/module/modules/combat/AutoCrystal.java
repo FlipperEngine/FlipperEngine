@@ -151,9 +151,6 @@ public final class AutoCrystal extends Module implements TickListener, ItemUseLi
       }
    }
 
-   public void applyCrystalSlotPreset() {
-   }
-
    /** Whether a crystal whose foot is at this height would hit the player with nothing in between. */
    private boolean isTooLow(double foot) {
       return this.safeHeight.getValue() && Mc.pos(this.mc.field_1724).field_1351 > foot - 0.5;

@@ -4,26 +4,10 @@ import dev.lvstrng.FrTlean.FrTlean;
 import dev.lvstrng.FrTlean.utils.rotation.Rotation;
 import net.minecraft.class_1297;
 import net.minecraft.class_1657;
-import net.minecraft.class_2338;
 import net.minecraft.class_243;
 import net.minecraft.class_3532;
 
 public final class RotationUtils {
-   public static class_243 getEyesPos(class_1657 player) {
-      return RenderUtils.getCameraPos();
-   }
-
-   public static class_2338 getCameraBlockPos() {
-      return FrTlean.mc.field_1773.method_19418().method_19328();
-   }
-
-   public static class_2338 getEyesBlockPos() {
-      return new class_2338(
-         (int)getEyesPos(FrTlean.mc.field_1724).field_1352,
-         (int)getEyesPos(FrTlean.mc.field_1724).field_1351,
-         (int)getEyesPos(FrTlean.mc.field_1724).field_1350
-      );
-   }
 
    public static class_243 getPlayerLookVec(float yaw, float pitch) {
       float f = pitch * (float) (Math.PI / 180.0);
@@ -55,10 +39,6 @@ public final class RotationUtils {
    public static double getTotalDiff(Rotation rotation1, Rotation rotation2) {
       Rotation rotation = getDiff(rotation1, rotation2);
       return rotation.yaw() + rotation.pitch();
-   }
-
-   public static class_243 getClientLookVec() {
-      return getPlayerLookVec(FrTlean.mc.field_1724);
    }
 
    public static Rotation getDirection(class_1297 entity, class_243 vec) {

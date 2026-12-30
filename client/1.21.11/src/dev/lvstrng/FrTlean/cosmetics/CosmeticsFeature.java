@@ -27,12 +27,7 @@ public final class CosmeticsFeature extends class_3887<class_10055, class_591> {
                (at, layer, geometry) -> later.method_73483(at, layer, geometry::accept),
                light,
                player,
-               this.method_17165(),
-               state.field_53450,
-               state.field_53451,
-               state.field_53328,
-               yaw,
-               pitch
+               this.method_17165()
             );
       }
    }
