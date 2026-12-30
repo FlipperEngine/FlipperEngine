@@ -7,6 +7,8 @@ import dev.lvstrng.FrTlean.module.Module;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
 import dev.lvstrng.FrTlean.utils.MouseSimulation;
 import flipperv2.rt.Link;
+import java.io.IOException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -15,6 +17,8 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import net.minecraft.class_310;
 
 public final class SelfDestruct extends Module {
@@ -28,7 +32,7 @@ public final class SelfDestruct extends Module {
    public SelfDestruct() {
       super(
          EncryptedString.of("Self Destruct"),
-         EncryptedString.of("Every module off, the game's own code back in place and nothing of the client running. Press Inject again to bring it back"),
+         EncryptedString.of("Every module off, the game's own code back in place, the downloaded client wiped from the disk, and nothing of the client running. Press Inject again to bring it back"),
          -1,
          Category.CLIENT
       );
@@ -73,6 +77,48 @@ public final class SelfDestruct extends Module {
       EyeView.release();
       gone = true;
       hooks.accept(false);
+      wipe();
+   }
+
+   /**
+    * Deletes what the injection left on the disk: the client the program downloaded for this game and the files it was carried in. The game keeps the
+    * classes it has already read, so it does not need the file any more. Anything of another game that is still open is left alone.
+    */
+   private static void wipe() {
+      String dir = System.getProperty("flipperv2.folder");
+      if (dir == null) {
+         return;
+      }
+
+      long mine = ProcessHandle.current().pid();
+      try (DirectoryStream<Path> files = Files.newDirectoryStream(Path.of(dir), "{client,agent,status,state}-*")) {
+         for (Path file : files) {
+            if (free(file, mine)) {
+               try {
+                  Files.deleteIfExists(file);
+               } catch (IOException e) {
+                  // Still in use, or already gone. The program takes it on the next inject, and the game takes it when it closes.
+               }
+            }
+         }
+      } catch (IOException e) {
+      }
+   }
+
+   /** Whether a leftover belongs to this game, or to one that is no longer open. A file of a game still running is kept. */
+   private static boolean free(Path file, long mine) {
+      Matcher pid = Pattern.compile("(?:client|state)-(\\d+)[.-].*").matcher(file.getFileName().toString());
+      if (pid.matches()) {
+         long who = Long.parseLong(pid.group(1));
+         return who == mine || ProcessHandle.of(who).isEmpty();
+      }
+
+      try {
+         // An agent or status file is named by the moment it was made, not by a game. Only once it is not from an inject going on right now.
+         return Files.getLastModifiedTime(file).toMillis() < System.currentTimeMillis() - 20000L;
+      } catch (IOException e) {
+         return false;
+      }
    }
 
    public static synchronized void out() {
