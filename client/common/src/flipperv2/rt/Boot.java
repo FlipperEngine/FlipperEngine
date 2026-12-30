@@ -28,6 +28,7 @@ public final class Boot {
 
    /** The pictures are read here, on the injector's thread. The game's own thread only gets what nobody else may do. */
    public static void start() throws InterruptedException {
+      dev.lvstrng.FrTlean.utils.LogHush.install();
       class_310 game = class_310.method_1551();
       Map<String, class_1011> images = new LinkedHashMap<>();
 
