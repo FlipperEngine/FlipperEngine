@@ -62,6 +62,8 @@ for path in "$home" "${folders[@]}"; do
    if grep -qiE '^[[:space:]]*[2-9A-Z]{6}[[:space:]]*$' "$path/always-inject.txt" 2>/dev/null; then cp "$path/always-inject.txt" "$ready/"; echo "Kept your code for Always inject"; break; fi
 done
 
+always=
+pgrep -u "$(id -u)" -f 'java .*FlipperEngineV2.1.jar always' > /dev/null && always=1
 pkill -u "$(id -u)" -f 'java .*-jar .*FlipperEngineV2.1.jar|java -jar FlipperEngineV2.1.jar'
 for path in "${files[@]}"; do rm -f -- "$path"; done
 for path in "${sources[@]}"; do rm -rf -- "${path:?}"; done
@@ -71,6 +73,8 @@ for path in "${folders[@]}"; do
 done
 mkdir -p "$home" && cp -r "$ready/." "$home/" && rm -rf "$ready" || { echo "Could not finish. The new version is in $ready"; exit 1; }
 chmod 755 "$home"
+# Java's own classes prepared for a quick start. Without that it only opens a little slower.
+"$home/runtime/bin/java" -XX:+UseSerialGC -Xshare:dump > /dev/null 2>&1
 
 entry=~/.local/share/applications/flipperengine.desktop
 mkdir -p ~/.local/share/applications
@@ -89,6 +93,10 @@ case "$pinned" in
    *) gsettings set org.gnome.shell favorite-apps "${pinned%]}, 'flipperengine.desktop']" ;;
 esac
 echo "Done. VFX 1.0.12 is installed, FlipperEngine is on your desktop."
+if [ -n "$always" ]; then
+   setsid "$home/start.sh" always > /dev/null 2>&1 < /dev/null &
+   echo "Always inject was running, so it is open again."
+fi
 if pgrep -u "$(id -u)" -f 'java.*(KnotClient|org.prismlauncher.EntryPoint)' > /dev/null; then
    echo "Minecraft is open and still has the old version in it: close it and start it again before you inject."
 fi

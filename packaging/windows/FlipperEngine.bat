@@ -33,14 +33,14 @@ rem Options meant for other Java programs do not belong here.
 set _JAVA_OPTIONS=
 set JAVA_TOOL_OPTIONS=
 set JDK_JAVA_OPTIONS=
-rem The Java that came with Minecraft: first where the launchers keep it, then the one of a game that is open.
+rem Its own Java. Only without it: first where the launchers keep theirs, then the one of a game that is open.
 set JAVA=
+if exist "%~dp0runtime\bin\javaw.exe" set "JAVA=%~dp0runtime\bin\javaw.exe"
 for %%v in (1 [2-9]) do for %%r in ("%APPDATA%\.minecraft\runtime" "%LOCALAPPDATA%\Packages\Microsoft.4297127D64EC6_8wekyb3d8bbwe\LocalCache\Local\runtime" "%ProgramFiles(x86)%\Minecraft Launcher\runtime" "%APPDATA%\PrismLauncher\java" "%APPDATA%\ModrinthApp\meta\java_versions" "%APPDATA%\com.modrinth.theseus\meta\java_versions" "%USERPROFILE%\curseforge\minecraft\Install\runtime" "%USERPROFILE%\.lunarclient\jre" "%APPDATA%\ATLauncher\runtimes" "%USERPROFILE%\.jdks" "%ProgramFiles%\Java" "%ProgramFiles%\Eclipse Adoptium" "%ProgramFiles%\Microsoft" "%ProgramFiles%\Zulu") do if not defined JAVA if exist "%%~r\" for /r "%%~r" %%f in (javaw.ex?) do if not defined JAVA call :fits "%%f" "%%v"
 if not defined JAVA for /f "delims=" %%q in ('powershell -NoProfile -Command "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Process javaw,java -ErrorAction SilentlyContinue | ForEach-Object Path" 2^>nul') do if not defined JAVA call :fits "%%~dpqjavaw.exe" "[1-9]"
 if not defined JAVA (
   echo.
-  echo   FlipperEngine uses the Java that comes with Minecraft, and there is none yet.
-  echo   Open Minecraft 1.21.1 or 1.21.11, wait for the title screen, then open FlipperEngine again.
+  echo   The Java of FlipperEngine is missing. Download FlipperEngine again and extract the whole zip.
   echo.
   pause
   exit /b 1

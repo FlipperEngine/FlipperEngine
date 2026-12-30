@@ -21,8 +21,11 @@ homes() {
    done
 }
 
-found=$(homes)
+# Its own Java. The others are only looked at when that one is gone or does not run here.
 java=
+if fits ./runtime 21 && ./runtime/bin/java -version > /dev/null 2>&1; then java=./runtime/bin/java; fi
+found=
+[ -n "$java" ] || found=$(homes)
 for version in 21 '2[2-9]'; do
    while IFS= read -r home; do
       if [ -z "$java" ] && fits "$home" "$version"; then java=$home/bin/java; fi
@@ -31,7 +34,7 @@ $found
 END
 done
 if [ -z "$java" ]; then
-   text="FlipperEngine uses the Java that comes with Minecraft, and there is none yet. Open Minecraft 1.21.1 or 1.21.11, wait for the title screen, then open FlipperEngine again."
+   text="The Java of FlipperEngine is missing. Download FlipperEngine again and install it."
    echo "$text"
    zenity --info --title=FlipperEngine --text="$text" 2>/dev/null || kdialog --msgbox "$text" 2>/dev/null || notify-send FlipperEngine "$text" 2>/dev/null
    exit 1

@@ -11,7 +11,7 @@ Always inject: press "Always inject" on the left of the window. Hide puts it awa
 Keystrokes: press T in game to drag the keyboard and the mouse, and pull their corner to resize them.
 An account works on one computer. The owner can reset that for you. While you play, the game asks the FlipperEngine server every half minute whether your account is still open. If the owner blocks it, the game says so, saves and closes. If your time runs out, the client leaves the game.
 FlipperEngine updates itself. It keeps its newest version and your sign-in in ~/.flipperengine; Sign out forgets you.
-It uses the Java that came with your Minecraft. Settings are not saved when Minecraft closes. To keep them, copy a code in Config Share.
+Java is included. Settings are not saved when Minecraft closes. To keep them, copy a code in Config Share.
 To load a new build: close Minecraft, open it again, inject again.
 Flatpak launchers work too.
 Discord Presence needs your own Discord application (free, 2 minutes), and Discord open on the same computer:

@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # usage: JDK=<linux jdk 21> ./build.sh linux
-#        JDK=<linux jdk 21> ./build.sh windows
+#        JDK=<linux jdk 21> WINDOWS_JDK=<windows jdk of exactly the same version> ./build.sh windows
 #        LICENSE=licenses/<name>.properties in front of either makes a copy for one person and one Windows computer
 set -euo pipefail
 cd "$(dirname "$0")"
 target="${1:-linux}"
 case "$target" in
-   linux | windows) ;;
+   linux) modules=() ;;
+   windows) modules=(--module-path "${WINDOWS_JDK:?Set WINDOWS_JDK to a Windows JDK 21 folder}/jmods") ;;
    *) echo "linux or windows" >&2; exit 1 ;;
 esac
 : "${JDK:?Set JDK to a Linux JDK 21 folder}"
@@ -40,7 +41,10 @@ printf 'Main-Class: flipperengine.injector.Main\nAdd-Opens: java.desktop/sun.awt
 "$JDK/bin/jar" cfm "$out/FlipperEngineV2.1.jar" build/injector.mf -C build/injector .
 
 # The client is not in here: it comes from the license server after a login the owner approved.
-# Java is not in here either: the start files use the one that came with the player's Minecraft, which has every part this needs.
+# Java is in here: many launchers bring one without jdk.attach, and with that nothing can be injected. It also has to be there before the first game is.
+"$JDK/bin/jlink" ${modules[@]+"${modules[@]}"} --add-modules java.desktop,java.net.http,java.prefs,jdk.attach,jdk.crypto.ec,jdk.management --compress zip-9 --strip-debug --no-header-files --no-man-pages --output "$out/runtime"
+# The licenses of Java in one file, no tools nobody needs, and none of the Windows parts that Windows 10 and 11 always bring themselves.
+(cd "$out/runtime" && zip -qr legal.zip legal && rm -rf legal && rm -f bin/keytool bin/keytool.exe bin/api-ms-win-*.dll bin/ucrtbase.dll)
 cp "packaging/$target"/* "$out/"
 if [ "$target" = linux ]; then
    chmod +x "$out/start.sh" "$out/install.sh"
