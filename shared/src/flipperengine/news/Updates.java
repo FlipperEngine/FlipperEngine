@@ -8,7 +8,8 @@ public record Updates(String version, List<String> added, List<String> changed) 
       new Updates(
          "VFX 1.0.14",
          List.of(
-            "You see what other Flipper players wear, and they see yours: the doll, the cape, wings, halo, hat, aura, trail, jump circles, Jump Eye and Glowy, each in the style and colors its player chose. It works by itself, there is nothing to switch on"
+            "You see what other Flipper players wear, and they see yours: the doll, the cape, wings, halo, hat, aura, trail, jump circles, Jump Eye and Glowy, each in the style and colors its player chose. It works by itself, there is nothing to switch on",
+            "Cape has a new picture, Cortisol: the gauge from low to high on your back"
          ),
          List.of(
             "PlayerShare is gone, and so is the mark next to names in TAB",

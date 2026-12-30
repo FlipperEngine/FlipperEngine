@@ -44,9 +44,9 @@ public final class Cape extends Module {
       }
    }
 
-   /** Sideways shows the whole picture, turned by a quarter; Upright shows the part of it that fits. */
+   /** Sideways shows the whole picture, turned by a quarter; Upright shows the part of it that fits; Cortisol is a picture of its own. */
    public enum Picture {
-      Sideways, Upright;
+      Sideways, Upright, Cortisol;
 
       private final class_2960 large = id(1024);
       private final class_2960 small = id(512);
@@ -57,7 +57,7 @@ public final class Cape extends Module {
    }
 
    public Cape() {
-      super(EncryptedString.of("Cape"), EncryptedString.of("The lily on your back. Seen from outside (F5), hidden while you wear an elytra"), -1, Category.VFX);
+      super(EncryptedString.of("Cape"), EncryptedString.of("The lily or the cortisol gauge on your back. Seen from outside (F5), hidden while you wear an elytra"), -1, Category.VFX);
       this.addSettings(this.picture);
       instance = this;
    }
