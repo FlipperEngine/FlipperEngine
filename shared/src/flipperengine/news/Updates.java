@@ -6,6 +6,15 @@ import java.util.List;
 public record Updates(String version, List<String> added, List<String> changed) {
    public static final List<Updates> ALL = List.of(
       new Updates(
+         "VFX 1.0.13",
+         List.of(),
+         List.of(
+            "The game's log never shows Flipper. From the moment it goes in, at Inject and at Self Destruct, nothing of the client is written to the log, not even the note the game would otherwise print about a program joining it",
+            "Lunge Swap is much faster: it lunges at once instead of waiting to reach the other slot first",
+            "Self Destruct is stronger: it wipes every file and trace the client left on the disk, and clears what it set in the game"
+         )
+      ),
+      new Updates(
          "VFX 1.0.12",
          List.of(
             "Self Destruct, WaxedPanic before: every module goes off, the game gets its own code back, the downloaded client is wiped from the disk and nothing of the client keeps running. Remove in the program does the same, and Inject brings it back with the same modules",
