@@ -61,6 +61,14 @@ public final class MouseSimulation {
       }
    }
 
+   /** Ends the click threads once their last click is over. New ones only start with the next click. */
+   public static ExecutorService rest() {
+      ExecutorService old = clickExecutor;
+      clickExecutor = newExecutor(getThreadCount());
+      old.shutdown();
+      return old;
+   }
+
    public static void reset() {
       clickDelay = 35;
       instant = false;

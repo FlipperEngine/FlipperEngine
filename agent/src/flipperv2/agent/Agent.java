@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import org.objectweb.asm.ClassReader;
@@ -28,6 +29,9 @@ public final class Agent {
    private static volatile boolean loaded;
    private static volatile boolean clientAdded;
    private static volatile ClassLoader game;
+   /** Whether the client's calls are in the game's classes, and which classes would not give them back. */
+   private static volatile boolean hooked;
+   private static volatile String stuck = "";
    /** The Discord application the client shows in the profile. */
    private static final Pattern APPLICATION = Pattern.compile("app:(\\d{17,20})\\|");
    /** The client for one Minecraft version, which the injector put next to this file. */
@@ -137,7 +141,11 @@ public final class Agent {
 
             for (int var3 = 0; var3 < 100; var3++) {
                Thread.sleep(50L);
-               if ((Boolean)var1.getMethod("isOut").invoke(null) != var0) {
+               if ((Boolean)var1.getMethod("isOut").invoke(null) != var0 && hooked == var0) {
+                  if (!var0 && !stuck.isEmpty()) {
+                     throw new IllegalStateException("Every module is off, but these classes kept the client's calls: " + stuck);
+                  }
+
                   return var0 ? "OK back" : "OK out";
                }
             }
@@ -249,28 +257,42 @@ public final class Agent {
                      }
 
                      Agent.Hooker var34 = new Agent.Hooker(var22, var29);
-                     var0.addTransformer(var34, true);
-
-                     List<Class<?>> patched = new ArrayList<>();
-                     for (Class<?> loadedClass : var0.getAllLoadedClasses()) {
-                        if (loadedClass.getClassLoader() == var22 && var29.containsKey(loadedClass.getName().replace('.', '/')) && var0.isModifiableClass(loadedClass)) {
-                           patched.add(loadedClass);
-                        }
-                     }
-
-                     retransform(var0, patched, var34.log);
-
-                     long var36 = var34.log.stream().filter(var0x -> var0x.startsWith("FAIL")).count();
-                     for (String line : var34.log) {
-                        System.err.println("[FlipperEngineV2] " + line);
-                     }
-
+                     long var36 = hook(var0, var34, true);
+                     Consumer<Boolean> hooks = in -> hook(var0, var34, in);
+                     Class.forName("dev.lvstrng.FrTlean.module.modules.client.SelfDestruct", true, var22).getField("hooks").set(null, hooks);
                      return "OK " + var34.done.size() + (var36 > 0L ? " (" + var36 + " hooks failed)" : "");
                   }
                }
             }
          }
       }
+   }
+
+   /** Puts the client's calls into the game's classes or takes them out: without the transformer Java builds each class from what the game itself loaded. Returns how many failed. */
+   private static long hook(Instrumentation instrumentation, Hooker hooker, boolean in) {
+      hooker.log.clear();
+      if (in) {
+         instrumentation.addTransformer(hooker, true);
+      } else {
+         instrumentation.removeTransformer(hooker);
+      }
+
+      List<Class<?>> classes = new ArrayList<>();
+      for (Class<?> loadedClass : instrumentation.getAllLoadedClasses()) {
+         if (loadedClass.getClassLoader() == hooker.game && hooker.hooks.containsKey(loadedClass.getName().replace('.', '/')) && instrumentation.isModifiableClass(loadedClass)) {
+            classes.add(loadedClass);
+         }
+      }
+
+      retransform(instrumentation, classes, hooker.log);
+      List<String> failed = hooker.log.stream().filter(line -> line.startsWith("FAIL")).toList();
+      for (String line : hooker.log) {
+         System.err.println("[FlipperEngineV2] " + line);
+      }
+
+      stuck = in ? "" : String.join(", ", failed);
+      hooked = in;
+      return failed.size();
    }
 
    /** All classes at once: the game stands still for every single call, however few classes are in it. */

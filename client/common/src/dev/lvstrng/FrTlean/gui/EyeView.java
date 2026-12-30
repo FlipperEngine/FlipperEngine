@@ -56,11 +56,15 @@ public final class EyeView {
 
    public static void releaseIfIdle() {
       if (isLoaded() && System.currentTimeMillis() - lastUse > 5000L) {
-         TEXTURES.values().forEach(texture -> texture.close());
-         TEXTURES.clear();
-         IMAGES.values().forEach(image -> image.thenAccept(class_1011::close));
-         IMAGES.clear();
+         release();
       }
+   }
+
+   public static void release() {
+      TEXTURES.values().forEach(texture -> texture.close());
+      TEXTURES.clear();
+      IMAGES.values().forEach(image -> image.thenAccept(class_1011::close));
+      IMAGES.clear();
    }
 
    public static boolean isLoaded() {

@@ -22,7 +22,7 @@ public final class Link {
    private static volatile String pass = "";
    /** Blocked, or out of time: the client stays out until the injector brings a new pass. */
    private static volatile boolean refused;
-   private static Thread thread;
+   private static volatile Thread thread;
    private static long heard = -1L;
 
    private Link() {
@@ -30,16 +30,28 @@ public final class Link {
 
    /** The pass the injector handed over with this injection. It is taken out of the properties, where every other mod could read it. */
    public static synchronized void take() {
+      refresh();
+      if (thread == null && !pass.isEmpty()) {
+         thread = new Thread(Link::run, "FlipperEngine link");
+         thread.setDaemon(true);
+         thread.start();
+      }
+   }
+
+   private static synchronized void refresh() {
       String fresh = System.clearProperty("flipperv2.pass");
       if (fresh != null && !fresh.isEmpty()) {
          pass = fresh;
          refused = false;
       }
+   }
 
-      if (thread == null && !pass.isEmpty()) {
-         thread = new Thread(Link::run, "FlipperEngine link");
-         thread.setDaemon(true);
-         thread.start();
+   /** The client left the game, so nothing is asked any more until {@link #take}. */
+   public static synchronized void rest() {
+      Thread old = thread;
+      thread = null;
+      if (old != null) {
+         old.interrupt();
       }
    }
 
@@ -48,8 +60,8 @@ public final class Link {
    }
 
    private static void run() {
-      while (true) {
-         take();
+      while (thread == Thread.currentThread()) {
+         refresh();
          long wait = EVERY;
          if (!refused) {
             try {
