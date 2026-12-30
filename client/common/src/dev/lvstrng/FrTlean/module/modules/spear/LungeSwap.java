@@ -9,7 +9,6 @@ import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
 import dev.lvstrng.FrTlean.utils.Have;
-import dev.lvstrng.FrTlean.utils.InventoryUtils;
 import dev.lvstrng.FrTlean.utils.MouseSimulation;
 import dev.lvstrng.FrTlean.utils.Press;
 import dev.lvstrng.FrTlean.utils.SlotTrip;
@@ -19,18 +18,20 @@ import net.minecraft.class_746;
 /**
  * One key: spear, jab, and back. The Lunge of the spear throws the player forward while the weapon he fights with is out of his hand for a tick.
  *
- * <p>The game asks for a full attack bar before a jab, and it still counts the bar of the item that was in the hand before. So the jab goes out in the same
- * tick as the change, and not after the slow bar of the spear.
+ * <p>The game asks for a full attack bar before a jab, and a tick with another item in the hand empties it. So nothing is taken into the hand before the
+ * spear, and the jab goes out in the same tick as the change: the bar that counts is still the one of the item he held.
  */
 public final class LungeSwap extends Module implements TickListener, ButtonListener {
    /** Ticks a press waits for the attack bar. A mace needs 34. */
    private static final int PATIENCE = 40;
+   /** Servers let a jab through five ticks before the bar is full. Two of them are left for an uneven connection. */
+   private static final float EARLY = 3.0F;
    private final KeybindSetting activateKey = new KeybindSetting(EncryptedString.of("Activate Key"), -1, false)
       .setDescription(EncryptedString.of("Each press lunges once, to where you look. Without a spear on you the key does nothing"));
-   private final NumberSetting back = new NumberSetting(EncryptedString.of("Back After"), 1.0, 10.0, 1.0, 1.0)
-      .setDescription(EncryptedString.of("Ticks the spear stays in your hand. 1 tick = 50ms"));
+   private final NumberSetting back = new NumberSetting(EncryptedString.of("Back After"), 0.0, 10.0, 0.0, 1.0)
+      .setDescription(EncryptedString.of("Ticks the spear stays in your hand. 0 = back at once, 1 tick = 50ms"));
    private final NumberSetting handSlot = new NumberSetting(EncryptedString.of("Hand Slot"), 0.0, 9.0, 0.0, 1.0)
-      .setDescription(EncryptedString.of("0 = off. Otherwise the slot it lunges from: it takes that slot's weapon first, lunges with the spear, and comes straight back to it"));
+      .setDescription(EncryptedString.of("0 = off, back to the slot you had. Otherwise the slot you land on after the lunge, for example your mace"));
    private final SlotTrip trip = new SlotTrip();
    private volatile boolean wanted;
    private int waiting;
@@ -113,14 +114,7 @@ public final class LungeSwap extends Module implements TickListener, ButtonListe
       }
 
       this.waiting--;
-      int hand = this.handSlot.getValueInt();
-      if (hand > 0 && Mc.slot(me.method_31548()) != hand - 1) {
-         // Hold the chosen weapon first, so the bar we wait for is its own and the lunge comes straight back to it.
-         InventoryUtils.setInvSlot(hand - 1);
-         return;
-      }
-
-      if (me.method_6115() || me.method_7261(0.0F) < 1.0F) {
+      if (me.method_6115() || me.method_7261(EARLY) < 1.0F) {
          return;
       }
 
@@ -128,10 +122,17 @@ public final class LungeSwap extends Module implements TickListener, ButtonListe
       int slot = SlotTrip.find(stack -> Mc.lunge(stack) > 0);
       // A spear does not lunge for a hungry player.
       if (slot >= 0 && (me.method_7344().method_7586() > 6 || me.method_31549().field_7477)) {
-         this.trip.to(slot);
-         MouseSimulation.mouseClick(0);
+         int hand = this.handSlot.getValueInt();
+         this.trip.to(slot, hand > 0 ? hand - 1 : Mc.slot(me.method_31548()));
          Mc.jab(me);
          this.clock = this.back.getValueInt();
+         if (this.clock > 0) {
+            MouseSimulation.mouseClick(0);
+         } else {
+            // No click: the game would only get to it with the weapon in the hand again, and swing that.
+            this.trip.back();
+            Press.forget();
+         }
       }
    }
 }

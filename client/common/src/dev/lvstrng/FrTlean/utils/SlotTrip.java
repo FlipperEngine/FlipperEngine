@@ -20,8 +20,13 @@ public final class SlotTrip {
    }
 
    public void to(int slot) {
+      this.to(slot, Mc.slot(FrTlean.mc.field_1724.method_31548()));
+   }
+
+   /** @param home the slot the journey ends on, which may be another one than it started from */
+   public void to(int slot, int home) {
       if (this.home < 0) {
-         this.home = Mc.slot(FrTlean.mc.field_1724.method_31548());
+         this.home = home;
          this.changes = SlotGuard.changes();
          travelling = this;
       }

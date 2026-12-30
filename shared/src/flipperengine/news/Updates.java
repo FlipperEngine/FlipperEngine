@@ -8,7 +8,7 @@ public record Updates(String version, List<String> added, List<String> changed) 
       new Updates(
          "VFX 1.0.12",
          List.of(
-            "WaxedPanic is a real self destruct now: every module goes off, the game gets its own code back and nothing of the client keeps running. Remove in the program does the same, and Inject brings it back with the same modules",
+            "Self Destruct, WaxedPanic before: every module goes off, the game gets its own code back and nothing of the client keeps running. Remove in the program does the same, and Inject brings it back with the same modules",
             "SlideDown, in the Client section: every section of the menu at once, in columns that slide down",
             "Spear Aim, in SpearMace: helps you aim while you fall, at the last player you hit"
          ),

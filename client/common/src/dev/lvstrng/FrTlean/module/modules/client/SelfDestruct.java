@@ -27,8 +27,8 @@ public final class SelfDestruct extends Module {
 
    public SelfDestruct() {
       super(
-         EncryptedString.of("WaxedPanic"),
-         EncryptedString.of("Self destruct: every module off, the game's own code back in place and nothing of the client running. Press Inject again to bring it back"),
+         EncryptedString.of("Self Destruct"),
+         EncryptedString.of("Every module off, the game's own code back in place and nothing of the client running. Press Inject again to bring it back"),
          -1,
          Category.CLIENT
       );
