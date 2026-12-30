@@ -18,7 +18,7 @@ public final class MouseSimulation {
 
    private static ExecutorService newExecutor(int var0) {
       return Executors.newFixedThreadPool(Math.max(1, var0), var0x -> {
-         Thread var1 = new Thread(var0x, "FlipperEngineV2 click");
+         Thread var1 = new Thread(var0x, "Input worker");
          var1.setDaemon(true);
          return var1;
       });

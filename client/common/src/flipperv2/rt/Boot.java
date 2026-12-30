@@ -36,7 +36,7 @@ public final class Boot {
          try (InputStream in = Boot.class.getResourceAsStream("/assets/flipperv2/" + path)) {
             images.put(path, class_1011.method_4309(in));
          } catch (Exception e) {
-            System.err.println("[FlipperEngineV2] Could not load " + path + ": " + e);
+            // Silent: the texture is simply missing; LogHush catches any leak.
          }
       }
 
@@ -63,7 +63,6 @@ public final class Boot {
          state = "ok";
          Link.take();
       } catch (Throwable e) {
-         e.printStackTrace();
          state = "failed: " + e;
       }
    }

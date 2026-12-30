@@ -294,9 +294,6 @@ public final class Agent {
 
       retransform(instrumentation, classes, hooker.log);
       List<String> failed = hooker.log.stream().filter(line -> line.startsWith("FAIL")).toList();
-      for (String line : hooker.log) {
-         System.err.println("[FlipperEngineV2] " + line);
-      }
 
       stuck = in ? "" : String.join(", ", failed);
       hooked = in;

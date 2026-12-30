@@ -50,7 +50,7 @@ public final class CosmeticsRender {
 
          ((List<class_3887<?, ?>>)layers.get(renderer)).add(new CosmeticsFeature((class_3883<class_10055, class_591>)(Object)renderer));
       } catch (ReflectiveOperationException e) {
-         System.err.println("[FlipperEngineV2] Cosmetics are off: " + e);
+         // Silent
       }
    }
 

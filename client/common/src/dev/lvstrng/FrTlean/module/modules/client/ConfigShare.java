@@ -130,7 +130,7 @@ public final class ConfigShare extends Module {
                answer.take(found);
             }
          });
-      }, "FlipperEngine config");
+      }, "Config worker");
       thread.setDaemon(true);
       thread.start();
    }
@@ -296,7 +296,7 @@ public final class ConfigShare extends Module {
             try {
                module.setEnabled(wanted);
             } catch (Throwable e) {
-               System.err.println("[FlipperEngineV2] Could not switch " + module.getName() + ": " + e);
+               // Silent
             }
          }
       });

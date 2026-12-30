@@ -209,8 +209,7 @@ public final class Horizon {
          end();
          broken = true;
          wanted = false;
-         System.err.println("[FlipperEngineV2] Smart Distance switched off");
-         error.printStackTrace();
+         // Silent
       }
    }
 

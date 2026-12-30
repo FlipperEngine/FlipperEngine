@@ -58,7 +58,7 @@ final class Haze {
          spot();
          painter.accept(this);
       } catch (IOException e) {
-         System.err.println("[FlipperEngineV2] No haze in the sky: " + e);
+         // Silent
       }
 
       for (int y = 0; y < HIGH; y++) {

@@ -146,7 +146,7 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
          whiteCrystal = Draw.texture("white crystal", whitened(), false);
          FrTlean.mc.method_1531().method_4616(CRYSTAL, whiteCrystal);
       } catch (IOException | RuntimeException e) {
-         System.err.println("[FlipperEngineV2] White crystals are off: " + e);
+         // Silent
          whiteCrystal = FrTlean.mc.method_1531().method_4619(CRYSTAL);
       }
    }
@@ -245,7 +245,7 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
          try {
             FrTlean.mc.method_1531().method_4616(STAGE_CRYSTAL, Draw.texture("white crystal", whitened(), false));
          } catch (IOException | RuntimeException e) {
-            System.err.println("[FlipperEngineV2] No white crystal in the menu: " + e);
+            // Silent
          }
       }
 

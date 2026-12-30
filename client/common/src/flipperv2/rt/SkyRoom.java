@@ -48,6 +48,6 @@ final class SkyRoom {
    /** Once is enough: a sky that cannot be drawn must never cost the player his game. */
    static void failed(Throwable error) {
       broken = true;
-      error.printStackTrace();
+      // Silent: broken flag is set, no sky is drawn
    }
 }

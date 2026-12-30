@@ -39,8 +39,7 @@ public final class EventManager {
          } catch (Throwable e) {
             StackTraceElement at = e.getStackTrace().length == 0 ? null : e.getStackTrace()[0];
             if (REPORTED.add(e.getClass().getName() + at)) {
-               System.err.println("[FlipperEngineV2] Error in " + event.getListenerType().getSimpleName());
-               e.printStackTrace();
+               // Silent: the error is noted, not printed
             }
          }
       }

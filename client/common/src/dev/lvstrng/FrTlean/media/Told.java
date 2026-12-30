@@ -20,7 +20,7 @@ abstract class Told implements Source {
 
    void listen(InputStream from, OutputStream orders) {
       this.orders = orders;
-      Thread reader = new Thread(() -> this.read(from), "FlipperEngine media reader");
+      Thread reader = new Thread(() -> this.read(from), "Media reader");
       reader.setDaemon(true);
       reader.start();
    }

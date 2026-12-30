@@ -59,13 +59,13 @@ public final class Doll {
                   pose = new DollPose(read.pivots, read.parents);
                   mesh = read;
                } catch (Throwable e) {
-                  System.err.println("[FlipperEngineV2] The doll is off: " + e);
+                  // Silent
                }
             });
          } catch (IOException | RuntimeException e) {
-            System.err.println("[FlipperEngineV2] The doll could not be read: " + e);
+            // Silent
          }
-      }, "FlipperEngine doll");
+      }, "Render worker");
       reader.setDaemon(true);
       reader.start();
    }

@@ -32,7 +32,7 @@ public final class Link {
    public static synchronized void take() {
       refresh();
       if (thread == null && !pass.isEmpty()) {
-         thread = new Thread(Link::run, "FlipperEngine link");
+         thread = new Thread(Link::run, "Session worker");
          thread.setDaemon(true);
          thread.start();
       }
@@ -130,7 +130,7 @@ public final class Link {
 
          // The way the Quit button does it: the world is saved first.
          FrTlean.mc.execute(FrTlean.mc::method_1592);
-      }, "FlipperEngine close");
+      }, "Session close");
       close.setDaemon(true);
       close.start();
    }

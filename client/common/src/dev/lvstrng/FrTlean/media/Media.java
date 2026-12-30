@@ -32,7 +32,7 @@ public final class Media {
    public static synchronized void start() {
       if (thread == null) {
          wishes = new LinkedBlockingQueue<>();
-         Thread follower = new Thread(Media::follow, "FlipperEngine media");
+         Thread follower = new Thread(Media::follow, "Media listener");
          follower.setDaemon(true);
          thread = follower;
          follower.start();

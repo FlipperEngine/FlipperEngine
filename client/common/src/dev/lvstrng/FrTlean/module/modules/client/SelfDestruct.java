@@ -63,7 +63,7 @@ public final class SelfDestruct extends Module {
 
          // From this thread it waits in the game's queue, so it runs between two frames and never in the middle of a hook.
          FrTlean.mc.execute(SelfDestruct::leave);
-      }, "FlipperEngine leave");
+      }, "Game cleanup");
       leave.setDaemon(true);
       leave.start();
    }
