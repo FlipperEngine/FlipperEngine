@@ -8,7 +8,6 @@ import net.minecraft.class_1269;
 import net.minecraft.class_2338;
 import net.minecraft.class_239;
 import net.minecraft.class_243;
-import net.minecraft.class_2561;
 import net.minecraft.class_3959;
 import net.minecraft.class_3965;
 import net.minecraft.class_746;
@@ -64,9 +63,5 @@ public final class Look {
 
    private static double gap(double eye, int block) {
       return Math.max(0.0, Math.max(block - eye, eye - block - 1.0));
-   }
-
-   public static void say(CharSequence who, String what) {
-      FrTlean.mc.field_1724.method_7353(class_2561.method_43470(who + ": " + what), true);
    }
 }

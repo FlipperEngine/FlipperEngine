@@ -10,7 +10,6 @@ import dev.lvstrng.FrTlean.module.setting.KeybindSetting;
 import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
-import dev.lvstrng.FrTlean.utils.Look;
 import dev.lvstrng.FrTlean.utils.MouseSimulation;
 import dev.lvstrng.FrTlean.utils.Press;
 import dev.lvstrng.FrTlean.utils.SlotTrip;
@@ -111,7 +110,6 @@ public final class AxeKey extends Module implements TickListener, ButtonListener
 
          int slot = SlotTrip.find(stack -> stack.method_7909() instanceof class_1743);
          if (slot < 0) {
-            Look.say("Shield Macro", "no axe in your hotbar");
             return;
          }
 

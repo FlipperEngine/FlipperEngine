@@ -80,11 +80,6 @@ public final class PearlCatch extends Module implements TickListener, ButtonList
       this.wanted = false;
    }
 
-   private void stop(String why) {
-      this.stop();
-      Look.say("Pearl Catch", why);
-   }
-
    @Override
    public void onButtonPress(ButtonListener.ButtonEvent event) {
       if (!Press.synthetic && event.action == 1 && event.button >= 0 && event.button == this.activateKey.getKey() && this.mc.field_1755 == null
@@ -200,10 +195,8 @@ public final class PearlCatch extends Module implements TickListener, ButtonList
       boolean up = -me.method_36455() >= this.steep.getValue();
       int pearl = slotOf(class_1802.field_8634);
       int wind = slotOf(class_1802.field_49098);
-      if (wind < 0 || up && pearl < 0) {
-         this.stop(wind < 0 ? "no wind charge in your hotbar" : "no ender pearl in your hotbar");
-      } else if (Mc.onCooldown(me, class_1802.field_49098) || up && Mc.onCooldown(me, class_1802.field_8634)) {
-         this.stop(up ? "the pearl or the wind charge is not ready yet" : "the wind charge is not ready yet");
+      if (wind < 0 || up && pearl < 0 || Mc.onCooldown(me, class_1802.field_49098) || up && Mc.onCooldown(me, class_1802.field_8634)) {
+         this.stop();
       } else if (up) {
          this.trip.to(pearl);
          this.from = me.method_33571().method_1031(0.0, -0.1, 0.0);

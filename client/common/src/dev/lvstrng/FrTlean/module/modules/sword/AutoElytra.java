@@ -50,7 +50,6 @@ public final class AutoElytra extends Module implements TickListener {
    private int burns;
    private AutoElytra.Step step = AutoElytra.Step.IDLE;
    private int clock;
-   private boolean told;
 
    public AutoElytra() {
       super(
@@ -94,7 +93,6 @@ public final class AutoElytra extends Module implements TickListener {
       this.fired = false;
       this.seen = false;
       this.since = 0;
-      this.told = false;
    }
 
    private void goBack() {
@@ -224,11 +222,6 @@ public final class AutoElytra extends Module implements TickListener {
 
       int slot = strongest(me);
       if (slot < 0) {
-         if (!this.told) {
-            this.told = true;
-            Look.say("Auto Elytra", "no firework without an explosion in your hotbar");
-         }
-
          return;
       }
 

@@ -85,11 +85,6 @@ public final class BucketKey extends Module implements TickListener, ButtonListe
       this.poured = null;
    }
 
-   private void stop(String why) {
-      this.stop();
-      Look.say(this.kind.title, why);
-   }
-
    private void next(BucketKey.Step step, int ticks) {
       this.step = step;
       this.clock = ticks;
@@ -142,9 +137,9 @@ public final class BucketKey extends Module implements TickListener, ButtonListe
 
       int slot = SlotTrip.find(stack -> stack.method_31574(this.kind.bucket));
       if (slot < 0) {
-         this.stop("no " + this.kind.fluidName + " bucket in your hotbar");
+         this.stop();
       } else if (this.kind == BucketKey.Kind.WATER && this.mc.field_1687.method_27983() == class_1937.field_25180) {
-         this.stop("water dries up in the Nether");
+         this.stop();
       } else if (this.target() == null) {
          this.stop();
       } else {
@@ -196,7 +191,7 @@ public final class BucketKey extends Module implements TickListener, ButtonListe
       }
 
       if (this.kind == BucketKey.Kind.LAVA && new class_238(at).method_994(this.mc.field_1724.method_5829())) {
-         this.stop("that would burn you");
+         this.stop();
          return;
       }
 
@@ -228,7 +223,7 @@ public final class BucketKey extends Module implements TickListener, ButtonListe
          // More than one bucket in the slot, or creative mode: the empty one is somewhere else.
          int slot = SlotTrip.find(stack -> stack.method_31574(class_1802.field_8550));
          if (slot < 0) {
-            this.stop("no empty bucket to take it back");
+            this.stop();
             return;
          }
 
@@ -250,19 +245,17 @@ public final class BucketKey extends Module implements TickListener, ButtonListe
    }
 
    public enum Kind {
-      WATER("Water Key", "Press the Activate Key: it pours water exactly where you look, takes it back and returns to your slot", "water", class_1802.field_8705, class_3612.field_15910),
-      LAVA("Lava Key", "Press the Activate Key: it pours lava exactly where you look, takes it back and returns to your slot", "lava", class_1802.field_8187, class_3612.field_15908);
+      WATER("Water Key", "Press the Activate Key: it pours water exactly where you look, takes it back and returns to your slot", class_1802.field_8705, class_3612.field_15910),
+      LAVA("Lava Key", "Press the Activate Key: it pours lava exactly where you look, takes it back and returns to your slot", class_1802.field_8187, class_3612.field_15908);
 
       private final String title;
       private final String about;
-      private final String fluidName;
       private final class_1792 bucket;
       private final class_3611 fluid;
 
-      Kind(String title, String about, String fluidName, class_1792 bucket, class_3611 fluid) {
+      Kind(String title, String about, class_1792 bucket, class_3611 fluid) {
          this.title = title;
          this.about = about;
-         this.fluidName = fluidName;
          this.bucket = bucket;
          this.fluid = fluid;
       }

@@ -10,7 +10,6 @@ import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
 import dev.lvstrng.FrTlean.utils.Have;
 import dev.lvstrng.FrTlean.utils.InventoryUtils;
-import dev.lvstrng.FrTlean.utils.Look;
 import dev.lvstrng.FrTlean.utils.MouseSimulation;
 import dev.lvstrng.FrTlean.utils.Press;
 import dev.lvstrng.FrTlean.utils.SlotTrip;
@@ -127,11 +126,8 @@ public final class LungeSwap extends Module implements TickListener, ButtonListe
 
       this.waiting = 0;
       int slot = SlotTrip.find(stack -> Mc.lunge(stack) > 0);
-      if (slot < 0) {
-         Look.say("Lunge Swap", "no spear with Lunge in your hotbar");
-      } else if (me.method_7344().method_7586() <= 6 && !me.method_31549().field_7477) {
-         Look.say("Lunge Swap", "you are too hungry to lunge");
-      } else {
+      // A spear does not lunge for a hungry player.
+      if (slot >= 0 && (me.method_7344().method_7586() > 6 || me.method_31549().field_7477)) {
          this.trip.to(slot);
          MouseSimulation.mouseClick(0);
          Mc.jab(me);

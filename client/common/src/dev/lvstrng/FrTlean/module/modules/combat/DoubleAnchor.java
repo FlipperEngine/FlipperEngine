@@ -29,7 +29,6 @@ import net.minecraft.class_238;
 import net.minecraft.class_239;
 import net.minecraft.class_239.class_240;
 import net.minecraft.class_243;
-import net.minecraft.class_2561;
 import net.minecraft.class_3965;
 import org.lwjgl.glfw.GLFW;
 
@@ -125,11 +124,6 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
       this.place = null;
    }
 
-   private void stop(String why) {
-      this.stop();
-      this.mc.field_1724.method_7353(class_2561.method_43470("Double Anchor: " + why), true);
-   }
-
    @Override
    public void onButtonPress(ButtonListener.ButtonEvent event) {
       if (Press.synthetic || event.action != 1 || event.button != this.activateKey.getKey() || this.mc.field_1755 != null) {
@@ -213,13 +207,13 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
       }
 
       if (this.mc.field_1687.method_27983() == class_1937.field_25180) {
-         this.stop("anchors do not explode in the Nether");
+         this.stop();
       } else if (!(this.mc.field_1765 instanceof class_3965 hit) || hit.method_17783() != class_240.field_1332) {
          this.stop();
       } else if (slotOf(class_1802.field_8801) < 0) {
-         this.stop("no glowstone in your hotbar");
+         this.stop();
       } else if (this.mc.field_1724.method_31548().method_5438(this.explodeSlot.getValueInt() - 1).method_31574(class_1802.field_8801)) {
-         this.stop("the Explode Slot holds glowstone, choose another one");
+         this.stop();
       } else {
          class_2338 at = hit.method_17777();
          if (BlockUtils.isBlock(at, class_2246.field_23152)) {
@@ -268,7 +262,7 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
          }
          case CHARGE -> {
             if (!this.take(class_1802.field_8801)) {
-               this.stop("out of glowstone");
+               this.stop();
                return false;
             }
 
@@ -282,7 +276,7 @@ public final class DoubleAnchor extends Module implements TickListener, ButtonLi
             int slot = this.explodeSlot.getValueInt() - 1;
             if (this.noSuicide.getValue() && DamageUtils.killsMe(class_243.method_24953(this.place), true, slot)) {
                if (++this.waited > PATIENCE) {
-                  this.stop("it would kill you");
+                  this.stop();
                }
 
                return false;
