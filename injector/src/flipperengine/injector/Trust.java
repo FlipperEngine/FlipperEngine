@@ -15,19 +15,26 @@ import java.util.Base64;
  */
 final class Trust {
    private static final String RELEASE = "MCowBQYDK2VwAyEAz8FqqBWeZDzdcrDQi9IqmL44wZGmf94Na3tmcwj+5WQ=";
+   // The earlier release key, still trusted so clients and programs signed before the key was rotated keep opening.
+   // Its private half is gone, so nothing new can ever be signed with it again.
+   private static final String RELEASE_OLD = "MCowBQYDK2VwAyEA16V1NtiLivW0ygHTkK6ezTyYVA0Vbzd4iBeLVGnmE4M=";
 
    private Trust() {
    }
 
    static boolean program(String version, String sha256, long size, String signature) {
-      return opens(RELEASE, signature, "FlipperEngine program|" + version + "|" + sha256 + "|" + size);
+      return opens(signature, "FlipperEngine program|" + version + "|" + sha256 + "|" + size);
    }
 
    static boolean client(String version, String sha256, String signature) {
-      return opens(RELEASE, signature, "FlipperEngine client|" + version + "|" + sha256);
+      return opens(signature, "FlipperEngine client|" + version + "|" + sha256);
    }
 
-   private static boolean opens(String key, String signature, String text) {
+   private static boolean opens(String signature, String text) {
+      return opensWith(RELEASE, signature, text) || opensWith(RELEASE_OLD, signature, text);
+   }
+
+   private static boolean opensWith(String key, String signature, String text) {
       try {
          PublicKey open = KeyFactory.getInstance("Ed25519").generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(key)));
          Signature check = Signature.getInstance("Ed25519");
