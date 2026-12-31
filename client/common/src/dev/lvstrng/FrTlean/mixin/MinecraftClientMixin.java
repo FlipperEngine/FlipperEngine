@@ -1,7 +1,5 @@
 package dev.lvstrng.FrTlean.mixin;
 
-import dev.lvstrng.FrTlean.boost.Ground;
-import dev.lvstrng.FrTlean.module.modules.client.FpsBoost;
 import dev.lvstrng.FrTlean.FrTlean;
 import dev.lvstrng.FrTlean.event.EventManager;
 import dev.lvstrng.FrTlean.event.events.AttackListener;
@@ -42,9 +40,6 @@ public class MinecraftClientMixin {
       ClientKeyGuard.tick();
       CtrlHold.update();
       SlotGuard.tick();
-      if (b$0$field_1687(ci) == null) {
-         Ground.clear();
-      }
       if (b$0$field_1687(ci) != null) {
          TickListener.TickEvent var2 = new TickListener.TickEvent();
          EventManager.fire(var2);
@@ -96,10 +91,6 @@ public class MinecraftClientMixin {
          MouseSimulation.mouseButtons.put(0, false);
          var2.cancel();
       }
-   }
-
-   public static void onClose(class_310 ci, CallbackInfo var1) {
-      FpsBoost.onGameClose();
    }
 
    private static net.minecraft.class_638 b$0$field_1687(net.minecraft.class_310 a0) {

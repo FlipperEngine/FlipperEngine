@@ -85,6 +85,7 @@ final class KillModels {
 
    /** Lays plates over a shape: in every small cell the surface runs through there is one corner, and the corners of cells side by side make a plate. */
    private static void build(Mesh mesh, Shape shape, Paint paint, double size, double[] low, double[] high) {
+      mesh.solid = true;
       int nx = (int)Math.ceil((high[0] - low[0]) / size) + 1;
       int ny = (int)Math.ceil((high[1] - low[1]) / size) + 1;
       int nz = (int)Math.ceil((high[2] - low[2]) / size) + 1;
@@ -430,6 +431,7 @@ final class KillModels {
    static Mesh smoke() {
       return get("smoke", () -> {
          Mesh mesh = new Mesh();
+         mesh.solid = true;
          CosmeticModels.sphere(mesh, Mesh.v(0.0, 0.0, 0.0), 1.0, 0.9, 1.0, 7, 10, SMOKE);
          CosmeticModels.sphere(mesh, Mesh.v(0.7, -0.35, 0.2), 0.65, 0.6, 0.65, 5, 8, SMOKE);
          CosmeticModels.sphere(mesh, Mesh.v(-0.65, -0.25, -0.3), 0.6, 0.55, 0.6, 5, 8, SMOKE);

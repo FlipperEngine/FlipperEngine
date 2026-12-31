@@ -1,7 +1,5 @@
 package flipperv2.rt;
 
-import dev.lvstrng.FrTlean.boost.Horizon;
-
 /** Sky and haze, where each Minecraft version has them. This copy is for 1.21.1. */
 public final class Boosts {
    private Boosts() {
@@ -56,10 +54,5 @@ public final class Boosts {
       } catch (Throwable error) {
          SkyRoom.failed(error);
       }
-   }
-
-   /** Where the haze begins, right before the game hands it to the graphics card. */
-   public static void fogStart(float start) {
-      com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(Horizon.start(start));
    }
 }

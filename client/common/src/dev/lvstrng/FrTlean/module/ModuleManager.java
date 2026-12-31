@@ -4,7 +4,6 @@ import dev.lvstrng.FrTlean.module.modules.client.KitDetect;
 import dev.lvstrng.FrTlean.module.modules.client.AnimationPreview;
 import dev.lvstrng.FrTlean.module.modules.client.DiscordPresence;
 import dev.lvstrng.FrTlean.module.modules.client.EyeScreen;
-import dev.lvstrng.FrTlean.module.modules.client.FpsBoost;
 import dev.lvstrng.FrTlean.FrTlean;
 import dev.lvstrng.FrTlean.event.events.ButtonListener;
 import dev.lvstrng.FrTlean.event.events.PacketSendListener;
@@ -112,7 +111,8 @@ public final class ModuleManager implements ButtonListener {
       this.add(new SwordBot());
       this.add(new PanicKey());
       this.add(new EyeScreen());
-      this.add(new FpsBoost());
+      // FPS Boost was here.
+      this.gap(1);
       this.add(new DiscordPresence());
       this.add(new MenuPreview());
       this.add(new AnimationPreview());

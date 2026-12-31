@@ -22,6 +22,7 @@ import net.minecraft.class_1041;
 import net.minecraft.class_1043;
 import net.minecraft.class_1044;
 import net.minecraft.class_10789;
+import net.minecraft.class_10868;
 import net.minecraft.class_10799;
 import net.minecraft.class_11231;
 import net.minecraft.class_11244;
@@ -117,6 +118,7 @@ public final class Draw {
    private static final float NEAR = 0.05F;
    private static final class_4587 POSE = new class_4587();
    private static boolean active;
+   private static boolean frosting;
    private static float guiScale = 1.0F;
    private static class_8030 clip;
    private static Batch batch;
@@ -144,12 +146,29 @@ public final class Draw {
       }
    }
 
-   /** Blurs everything drawn so far, as strongly as the game's own menus do. */
+   /** Blurs everything drawn so far, about as strongly as the game's own menus do. */
    public static void blur(class_332 context, float tick) {
       class_310 client = class_310.method_1551();
       if (client.field_1690.method_57703() >= 1) {
          context.method_71278();
+         frosting = true;
       }
+   }
+
+   /** The game is about to blur what is drawn. @return whether that is done already, for the menu */
+   public static boolean frost() {
+      if (!frosting) {
+         return false;
+      }
+
+      frosting = false;
+      class_310 client = class_310.method_1551();
+      if (!(client.method_1522().method_30277() instanceof class_10868 screen)) {
+         return false;
+      }
+
+      Frost.texture(screen.method_68427(), screen.getWidth(0), screen.getHeight(0), client.field_1690.method_57703());
+      return true;
    }
 
    /** Switches the GUI to real window pixels until {@link #end}. */

@@ -10,6 +10,50 @@ public final class Mesh {
    public final List<Boolean> glow = new ArrayList<>();
    public final List<float[]> haloPos = new ArrayList<>();
    public final List<int[]> haloCol = new ArrayList<>();
+   /** Closed all around, so its far side is never seen. */
+   boolean solid;
+   private Packed packed;
+
+   /** The faces in one row, four corners to each. */
+   static final class Packed {
+      final int faces;
+      final float[] at;
+      final float[] facing;
+      final int[] tint;
+      final boolean[] lit;
+
+      Packed(Mesh mesh) {
+         this.faces = mesh.pos.size();
+         this.at = new float[this.faces * 12];
+         this.facing = new float[this.faces * 12];
+         this.tint = new int[this.faces * 4];
+         this.lit = new boolean[this.faces];
+
+         for (int f = 0; f < this.faces; f++) {
+            float[] pos = mesh.pos.get(f);
+            float[] nrm = mesh.nrm.get(f);
+            int[] color = mesh.col.get(f);
+            this.lit[f] = mesh.glow.get(f);
+
+            for (int i = 0; i < 4; i++) {
+               // Of a face with three corners the last one counts twice
+               int k = Math.min(i, color.length - 1);
+               this.tint[f * 4 + i] = color[k];
+               System.arraycopy(pos, k * 3, this.at, f * 12 + i * 3, 3);
+               System.arraycopy(nrm, k * 3, this.facing, f * 12 + i * 3, 3);
+            }
+         }
+      }
+   }
+
+   Packed packed() {
+      if (this.packed == null || this.packed.faces != this.pos.size()) {
+         this.packed = new Packed(this);
+      }
+
+      return this.packed;
+   }
+
    public static final Mesh.Material GOLD = new Mesh.Material(-9747194, -2712030, -4704, 22.0, 0.75, false);
    public static final Mesh.Material GLOSS_BLACK = new Mesh.Material(-16316663, -15066593, -7566182, 26.0, 0.65, false);
    public static final Mesh.Material SATIN_BLACK = new Mesh.Material(-16119284, -15132387, -11908524, 10.0, 0.25, false);

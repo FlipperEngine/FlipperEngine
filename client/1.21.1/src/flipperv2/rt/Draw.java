@@ -3,6 +3,7 @@ package flipperv2.rt;
 import com.mojang.blaze3d.platform.TextureUtil;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.awt.Color;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.class_1011;
@@ -11,6 +12,7 @@ import net.minecraft.class_1043;
 import net.minecraft.class_1044;
 import net.minecraft.class_1921;
 import net.minecraft.class_243;
+import net.minecraft.class_276;
 import net.minecraft.class_286;
 import net.minecraft.class_287;
 import net.minecraft.class_289;
@@ -33,21 +35,33 @@ public final class Draw {
    private static final Map<class_2960, class_1921> GLASS_LAYERS = new HashMap<>();
    private static final Map<class_2960, class_1921> GLOW_LAYERS = new HashMap<>();
    private static class_8251 sorting;
+   /** Pieces of one picture in one tint, held back until something else comes: every order to the graphics card costs time, however small. */
+   private static float[] held = new float[1280];
+   private static int count;
+   private static int picture;
+   private static int tint;
+   private static boolean open;
 
    private Draw() {
    }
 
-   /** Blurs everything drawn so far, as strongly as the game's own menus do. */
+   /** Blurs everything drawn so far, about as strongly as the game's own menus do. */
    public static void blur(class_332 context, float tick) {
+      context.method_51452();
       class_310 client = class_310.method_1551();
-      client.field_1773.method_57796(tick);
-      client.method_1522().method_1235(false);
+      int strength = client.field_1690.method_57703();
+      if (strength >= 1) {
+         class_276 screen = client.method_1522();
+         Frost.buffer(screen.field_1476, screen.field_1482, screen.field_1481, strength);
+      }
    }
 
    /** Switches the GUI to real window pixels until {@link #end}. */
    public static void begin(class_332 context) {
       context.method_51452();
       class_1041 window = class_310.method_1551().method_22683();
+      flush();
+      open = true;
       sorting = RenderSystem.getVertexSorting();
       RenderSystem.setProjectionMatrix(
          new Matrix4f().setOrtho(0.0F, window.method_4489(), window.method_4506(), 0.0F, 1000.0F, 21000.0F), class_8251.field_43361
@@ -55,6 +69,8 @@ public final class Draw {
    }
 
    public static void end(class_332 context) {
+      flush();
+      open = false;
       class_1041 window = class_310.method_1551().method_22683();
       RenderSystem.setProjectionMatrix(
          new Matrix4f()
@@ -72,6 +88,7 @@ public final class Draw {
 
    /** Lets what follows cover an open menu, whose words the game puts in front of everything else. */
    public static void above(boolean on) {
+      flush();
       if (on) {
          RenderSystem.disableDepthTest();
       } else {
@@ -85,11 +102,13 @@ public final class Draw {
 
    /** Window pixels, from the top left corner. */
    public static void scissor(int x, int y, int width, int height) {
+      flush();
       int bottom = class_310.method_1551().method_22683().method_4506() - y - height;
       RenderSystem.enableScissor(Math.max(0, x), Math.max(0, bottom), Math.max(0, width), Math.max(0, height));
    }
 
    public static void clearScissor() {
+      flush();
       RenderSystem.disableScissor();
    }
 
@@ -99,6 +118,53 @@ public final class Draw {
 
    public static void strip(Matrix4f matrix, float[] xy, int count, Color color) {
       shape(class_5596.field_27380, matrix, xy, count, color);
+   }
+
+   private static void hold(Matrix4f matrix, int texture, float[] xyuv, int quads, int argb) {
+      if (count > 0 && (picture != texture || tint != argb)) {
+         flush();
+      }
+
+      picture = texture;
+      tint = argb;
+      if (count + quads * 20 > held.length) {
+         held = Arrays.copyOf(held, Math.max(held.length * 2, count + quads * 20));
+      }
+
+      for (int i = 0; i < quads * 16; i += 4) {
+         float x = xyuv[i];
+         float y = xyuv[i + 1];
+         float px = matrix.m00() * x + matrix.m10() * y + matrix.m30();
+         float py = matrix.m01() * x + matrix.m11() * y + matrix.m31();
+         held[count++] = Warp.on ? Warp.x(px, py) : px;
+         held[count++] = Warp.on ? Warp.y(px, py) : py;
+         held[count++] = matrix.m02() * x + matrix.m12() * y + matrix.m32();
+         held[count++] = xyuv[i + 2];
+         held[count++] = xyuv[i + 3];
+      }
+   }
+
+   private static void flush() {
+      if (count == 0) {
+         return;
+      }
+
+      RenderSystem.enableBlend();
+      RenderSystem.defaultBlendFunc();
+      // The game's shader for coloured vertices drops everything that is more than 90% see-through, which eats soft edges. This one keeps it.
+      RenderSystem.setShader(class_757::method_34542);
+      RenderSystem.setShaderColor((tint >> 16 & 255) / 255.0F, (tint >> 8 & 255) / 255.0F, (tint & 255) / 255.0F, (tint >>> 24) / 255.0F);
+      RenderSystem.setShaderTexture(0, picture);
+      class_287 buffer = class_289.method_1348().method_60827(class_5596.field_27382, class_290.field_1585);
+
+      for (int i = 0; i < count; i += 5) {
+         buffer.method_22912(held[i], held[i + 1], held[i + 2]).method_22913(held[i + 3], held[i + 4]);
+      }
+
+      count = 0;
+      class_286.method_43433(buffer.method_60800());
+      RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+      RenderSystem.setShaderTexture(0, 0);
    }
 
    private static class_4588 point(class_287 buffer, Matrix4f matrix, float x, float y) {
@@ -112,6 +178,7 @@ public final class Draw {
    }
 
    private static void shape(class_5596 mode, Matrix4f matrix, float[] xy, int count, Color color) {
+      flush();
       RenderSystem.enableBlend();
       RenderSystem.defaultBlendFunc();
       RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
@@ -129,25 +196,15 @@ public final class Draw {
 
    /** Textured quads; each vertex is x, y, u, v. */
    public static void quads(class_332 context, Matrix4f matrix, class_1044 texture, float[] xyuv, int quads, int argb) {
-      RenderSystem.enableBlend();
-      RenderSystem.defaultBlendFunc();
-      // The game's shader for coloured vertices drops everything that is more than 90% see-through, which eats soft edges. This one keeps it.
-      RenderSystem.setShader(class_757::method_34542);
-      RenderSystem.setShaderColor((argb >> 16 & 255) / 255.0F, (argb >> 8 & 255) / 255.0F, (argb & 255) / 255.0F, (argb >>> 24) / 255.0F);
-      RenderSystem.setShaderTexture(0, texture.method_4624());
-      class_287 buffer = class_289.method_1348().method_60827(class_5596.field_27382, class_290.field_1585);
-
-      for (int i = 0; i < quads * 16; i += 4) {
-         point(buffer, matrix, xyuv[i], xyuv[i + 1]).method_22913(xyuv[i + 2], xyuv[i + 3]);
+      hold(matrix, texture.method_4624(), xyuv, quads, argb);
+      if (!open) {
+         flush();
       }
-
-      class_286.method_43433(buffer.method_60800());
-      RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-      RenderSystem.setShaderTexture(0, 0);
    }
 
    /** Textured quads with one colour each. */
    public static void quads(class_332 context, Matrix4f matrix, class_1044 texture, float[] xyuv, int[] argb) {
+      flush();
       RenderSystem.enableBlend();
       RenderSystem.defaultBlendFunc();
       RenderSystem.setShader(class_757::method_34543);
@@ -167,6 +224,8 @@ public final class Draw {
       if (corners == 0) {
          return;
       }
+
+      flush();
 
       RenderSystem.enableBlend();
       if (light) {

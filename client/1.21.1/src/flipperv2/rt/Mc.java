@@ -193,11 +193,6 @@ public final class Mc {
       }
    }
 
-   /** The plain look of leaves, water and weather. */
-   public static java.util.Map<net.minecraft.class_7172<?>, Object> plainWorld(net.minecraft.class_315 options) {
-      return java.util.Map.of(options.method_42534(), net.minecraft.class_5365.field_25427);
-   }
-
    /** How far the game is between two of its ticks. */
    public static float part() {
       return net.minecraft.class_310.method_1551().method_60646().method_60637(true);

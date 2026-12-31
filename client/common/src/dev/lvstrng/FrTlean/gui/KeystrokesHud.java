@@ -219,10 +219,19 @@ public final class KeystrokesHud {
          this.words(context, left, top + words * 0.42F, unit, now);
       }
 
-      for (Key key : keys) {
-         float x = left + key.x() * unit;
-         float y = top + words + key.y() * 1.1F * unit;
-         this.key(context, key.name(), x, y, key.width() * unit, unit, this.depth(key.code()), unit * (key.name().length() > 1 ? 0.52F : 0.64F));
+      float[] down = new float[keys.length];
+
+      for (int i = 0; i < keys.length; i++) {
+         down[i] = this.depth(keys[i].code());
+      }
+
+      for (Part part : Part.values()) {
+         for (int i = 0; i < keys.length; i++) {
+            Key key = keys[i];
+            float x = left + key.x() * unit;
+            float y = top + words + key.y() * 1.1F * unit;
+            this.key(context, part, key.name(), x, y, key.width() * unit, unit, down[i], unit * (key.name().length() > 1 ? 0.52F : 0.64F));
+         }
       }
    }
 
@@ -238,7 +247,10 @@ public final class KeystrokesHud {
       }
    }
 
-   private void key(class_332 context, String name, float x, float y, float width, float height, float down, float size) {
+   /** All keys get one of these before the next one's turn: every change of the picture is an order of its own to the graphics card. */
+   private enum Part { GLOW, CAP, NAME }
+
+   private void key(class_332 context, Part part, String name, float x, float y, float width, float height, float down, float size) {
       float shrink = 1.0F - 0.07F * down;
       class_4587 pose = Draw.pose(context);
       pose.method_22903();
@@ -246,11 +258,13 @@ public final class KeystrokesHud {
       pose.method_22905(shrink, shrink, 1.0F);
       float w = width / 2.0F;
       float h = height / 2.0F;
-      float light = Keystrokes.glow.getValueFloat() / 10.0F;
-      float reach = height * (0.30F + 0.26F * down);
-      slices(context, GLOW, -w - reach, -h - reach, width + reach * 2.0F, height + reach * 2.0F, height * 0.42F + reach, 0.5F, light * (0.30F + 0.70F * down));
-      slices(context, CAP, -w, -h, width, height, height * 0.32F, CORNER, 0.66F + 0.34F * down);
-      if (name != null) {
+      if (part == Part.GLOW) {
+         float light = Keystrokes.glow.getValueFloat() / 10.0F;
+         float reach = height * (0.30F + 0.26F * down);
+         slices(context, GLOW, -w - reach, -h - reach, width + reach * 2.0F, height + reach * 2.0F, height * 0.42F + reach, 0.5F, light * (0.30F + 0.70F * down));
+      } else if (part == Part.CAP) {
+         slices(context, CAP, -w, -h, width, height, height * 0.32F, CORNER, 0.66F + 0.34F * down);
+      } else if (name != null) {
          UiFont.HOST_BOLD.draw(context, name, -UiFont.HOST_BOLD.width(name, size) / 2.0F, 0.0F, size, down > 0.5F ? 0xFF000000 : 0xFF2A2A2A);
       }
 
@@ -284,9 +298,13 @@ public final class KeystrokesHud {
       float left = this.depth(0);
       float right = this.depth(1);
       float wheel = this.depth(2);
-      this.key(context, null, x, y, unit * 1.95F, unit * 2.35F, left, 0.0F);
-      this.key(context, null, x + unit * 2.05F, y, unit * 1.95F, unit * 2.35F, right, 0.0F);
-      this.key(context, null, x, y + unit * 2.45F, width, unit * 2.95F, 0.0F, 0.0F);
+
+      for (Part part : new Part[]{Part.GLOW, Part.CAP}) {
+         this.key(context, part, null, x, y, unit * 1.95F, unit * 2.35F, left, 0.0F);
+         this.key(context, part, null, x + unit * 2.05F, y, unit * 1.95F, unit * 2.35F, right, 0.0F);
+         this.key(context, part, null, x, y + unit * 2.45F, width, unit * 2.95F, 0.0F, 0.0F);
+      }
+
       // The wheel sits in the gap between both buttons.
       slices(context, CAP, x + unit * 1.72F, y + unit * 0.55F, unit * 0.56F, unit * 1.15F, unit * 0.26F, CORNER, 1.0F);
       HudBox.rect(context, x + unit * 1.86F, y + unit * (0.72F + 0.05F * wheel), unit * 0.28F, unit * 0.81F, wheel > 0.5F ? 0xFF000000 : 0xFF3A3A3A);

@@ -294,6 +294,21 @@ public final class KillEffects implements TickListener, GameRenderListener, Pack
       }
    }
 
+   /** Whether all corners of a face clearly look away from the eye. */
+   private static boolean away(float[] at, float[] facing, int from, Vector3f eye) {
+      for (int k = from; k < from + 12; k += 3) {
+         float x = at[k] - eye.x;
+         float y = at[k + 1] - eye.y;
+         float z = at[k + 2] - eye.z;
+         float off = x * facing[k] + y * facing[k + 1] + z * facing[k + 2];
+         if (off <= 0.0F || off * off < 0.02F * (x * x + y * y + z * z)) {
+            return false;
+         }
+      }
+
+      return true;
+   }
+
    static void mesh(class_4587 pose, class_4597 buffers, Mesh mesh, int light, float glow) {
       pose.method_22903();
       pose.method_22905(-0.0625F, -0.0625F, 0.0625F);
@@ -302,17 +317,32 @@ public final class KillEffects implements TickListener, GameRenderListener, Pack
       Matrix3f normals = facing(entry);
       class_4588 out = Draw.buffer(buffers, Draw.meshLayer(WHITE));
 
-      for (int f = 0; f < mesh.pos.size(); f++) {
-         corners(turn, mesh.pos.get(f));
-         float[] facing = mesh.nrm.get(f);
-         int[] color = mesh.col.get(f);
-         int lit = mesh.glow.get(f) ? FULL_BRIGHT : light;
+      Mesh.Packed all = mesh.packed();
+      float[] at = all.at;
+      float[] facing = all.facing;
+      Vector3f eye = mesh.solid ? new Matrix4f(turn).invert().transformPosition(new Vector3f()) : null;
 
-         for (int i = 0; i < 4; i++) {
-            int k = Math.min(i, color.length - 1);
-            normals.transform(CORNER.set(facing[k * 3], facing[k * 3 + 1], facing[k * 3 + 2])).normalize();
+      for (int f = 0; f < all.faces; f++) {
+         if (eye != null && away(at, facing, f * 12, eye)) {
+            continue;
+         }
+
+         int lit = all.lit[f] ? FULL_BRIGHT : light;
+
+         for (int k = f * 12; k < f * 12 + 12; k += 3) {
+            float x = at[k];
+            float y = at[k + 1];
+            float z = at[k + 2];
+            // Corners of a flat face share their direction
+            if (k == f * 12 || facing[k] != facing[k - 3] || facing[k + 1] != facing[k - 2] || facing[k + 2] != facing[k - 1]) {
+               normals.transform(CORNER.set(facing[k], facing[k + 1], facing[k + 2])).normalize();
+            }
+
             out.method_23919(
-               FACE[i * 3], FACE[i * 3 + 1], FACE[i * 3 + 2], color[k], 0.5F, 0.5F, class_4608.field_21444, lit, CORNER.x, CORNER.y, CORNER.z
+               turn.m00() * x + turn.m10() * y + turn.m20() * z + turn.m30(),
+               turn.m01() * x + turn.m11() * y + turn.m21() * z + turn.m31(),
+               turn.m02() * x + turn.m12() * y + turn.m22() * z + turn.m32(),
+               all.tint[k / 3], 0.5F, 0.5F, class_4608.field_21444, lit, CORNER.x, CORNER.y, CORNER.z
             );
          }
       }
