@@ -75,6 +75,14 @@ final class Picture {
       }
    }
 
+   /** Pieces of this picture with a colour for every corner; as light they are added to what is behind them. */
+   void corners(class_332 context, float[] xyuv, int[] argb, int corners, boolean light) {
+      class_1043 texture = this.texture();
+      if (texture != null) {
+         Draw.corners(context, Draw.pose(context).method_23760().method_23761(), texture, xyuv, argb, corners, light);
+      }
+   }
+
    private class_1043 texture() {
       if (this.texture == null && !this.fits) {
          if (this.image == null) {

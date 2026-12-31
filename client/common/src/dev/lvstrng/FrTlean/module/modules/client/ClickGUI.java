@@ -30,9 +30,14 @@ public final class ClickGUI extends Module implements PacketReceiveListener {
    public static final NumberSetting scrollSpeed = new NumberSetting(EncryptedString.of("Scroll Speed"), 1.0, 100.0, 20.0, 1.0)
       .setDescription(EncryptedString.of("Controls how fast the menu scrolls"));
 
+   public static final ModeSetting<ClickGUI.GuiStyle> guiStyle = new ModeSetting<>(
+         EncryptedString.of("GUI Style"), ClickGUI.GuiStyle.Eye_Bloob, ClickGUI.GuiStyle.class
+      )
+      .setDescription(EncryptedString.of("Eye Bloob: one large eye, settings open in its pupil. Normal: the ring and the cards. Slide Down: every section at once, in columns"));
+
    public ClickGUI() {
       super(EncryptedString.of("Menu"), EncryptedString.of("The FlipperEngineV2 menu. Right Shift opens it"), 344, Category.CLIENT);
-      this.addSettings(new Setting[]{showDescription, scrollSpeed, this.preventClose});
+      this.addSettings(new Setting[]{showDescription, scrollSpeed, this.preventClose, guiStyle});
    }
 
    @Override
@@ -70,6 +75,12 @@ public final class ClickGUI extends Module implements PacketReceiveListener {
       if (FrTlean.INSTANCE.guiInitialized && var1.packet instanceof class_3944 && this.preventClose.getValue()) {
          var1.cancel();
       }
+   }
+
+   public enum GuiStyle {
+      Slide_Down,
+      Normal,
+      Eye_Bloob
    }
 
    public static enum AnimationMode {

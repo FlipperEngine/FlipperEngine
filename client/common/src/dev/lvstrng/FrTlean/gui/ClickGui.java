@@ -7,7 +7,6 @@ import dev.lvstrng.FrTlean.module.Module;
 import dev.lvstrng.FrTlean.module.modules.client.AnimationPreview;
 import dev.lvstrng.FrTlean.module.modules.client.ClickGUI;
 import dev.lvstrng.FrTlean.module.modules.client.MenuPreview;
-import dev.lvstrng.FrTlean.module.modules.client.SlideDown;
 import dev.lvstrng.FrTlean.module.modules.client.Theme;
 import dev.lvstrng.FrTlean.module.modules.misc.PanicKey;
 import dev.lvstrng.FrTlean.module.modules.vfx.Light;
@@ -91,7 +90,7 @@ public final class ClickGui extends BaseScreen {
    private static final Picture SWITCH = new Picture("gui/switch.png");
    private static final Picture CHROME_SWITCH = new Picture("gui/switch-chrome.png");
    private static final Picture DOT = new Picture("gui/dot.png");
-   private static final Picture GLOW = new Picture("gui/halo.png");
+   static final Picture GLOW = new Picture("gui/halo.png");
    static final Picture LINE = new Picture("gui/line.png");
    private static final Picture ORB = new Picture("gui/orb.png");
    private static final Picture ORB_ON = new Picture("gui/orb-on.png");
@@ -478,7 +477,7 @@ public final class ClickGui extends BaseScreen {
 
    /** Whether the menu is the large eye right now. The updates and the theme page keep the row of sections above them. */
    private boolean iris() {
-      return IrisView.fits(this.style) && !SlideDown.active() && !this.news && !this.themed();
+      return ClickGUI.guiStyle.isMode(ClickGUI.GuiStyle.Eye_Bloob) && !this.news && !this.themed();
    }
 
    /** Back to the ring. */
@@ -648,7 +647,7 @@ public final class ClickGui extends BaseScreen {
          this.shown = null;
       }
 
-      if (SlideDown.active()) {
+      if (ClickGUI.guiStyle.isMode(ClickGUI.GuiStyle.Slide_Down)) {
          this.slideDown(context, alpha);
          return;
       }
@@ -732,7 +731,7 @@ public final class ClickGui extends BaseScreen {
       }
    }
 
-   /** The whole menu while SlideDown is on. */
+   /** The whole menu in the style Slide Down. */
    private void slideDown(class_332 context, float alpha) {
       class_4587 pose = Draw.pose(context);
       // Switched off, the ring opens at the section this module is in.
@@ -1827,7 +1826,7 @@ public final class ClickGui extends BaseScreen {
       }
    }
 
-   private void toggle(Module module) {
+   void toggle(Module module) {
       this.pressedAt.put(module, System.currentTimeMillis());
       module.toggle();
       if (module.isEnabled()) {
@@ -1965,7 +1964,7 @@ public final class ClickGui extends BaseScreen {
       }
 
       double by = down * ClickGUI.scrollSpeed.getValue() * 2.9;
-      if (SlideDown.active() && !this.news && !this.themed()) {
+      if (ClickGUI.guiStyle.isMode(ClickGUI.GuiStyle.Slide_Down) && !this.news && !this.themed()) {
          this.slide.wheel(by);
          return true;
       }
@@ -2025,7 +2024,7 @@ public final class ClickGui extends BaseScreen {
          }
       }
 
-      if (SlideDown.active()) {
+      if (ClickGUI.guiStyle.isMode(ClickGUI.GuiStyle.Slide_Down)) {
          if (key == 256 && this.news) {
             this.news = false;
          } else if (key == 256 && this.opened != null) {

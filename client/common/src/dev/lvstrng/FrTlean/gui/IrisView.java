@@ -9,11 +9,10 @@ import dev.lvstrng.FrTlean.cosmetics.Stage;
 import flipperv2.rt.Draw;
 import java.awt.Color;
 import java.util.List;
-import java.util.Random;
 import net.minecraft.class_332;
 
 /**
- * The menu as one large eye. The modules of a section stand along the edge of the iris, each with fibres of its own that light up and grow while it is on.
+ * The menu as one large eye. The modules of a section stand along the edge of the iris, each with a part of it that lights up while it is on.
  * The pupil tells what is under the mouse, and widens to hold the settings.
  */
 final class IrisView {
@@ -21,7 +20,7 @@ final class IrisView {
    private static final float Y = ClickGui.HEIGHT / 2.0F;
    private static final float RIM = 495.0F;
    private static final float SMALL = 168.0F;
-   private static final float LARGE = 334.0F;
+   private static final float LARGE = 344.0F;
    /** The angle between two modules, and how far the wheel goes for one. */
    private static final double STEP = Math.toRadians(9.2);
    private static final float TURN = 74.0F;
@@ -30,24 +29,17 @@ final class IrisView {
    private static final float EDGE = -100.0F;
    private static final float SECTION_TOP = 112.0F;
    private static final float SECTION_STEP = 68.0F;
-   private static final int FIBRES = 1500;
-   private static final int ROUND = 180;
-   /** Angle, where it starts and ends, how much it leans, how thick and how bright it is. */
-   private static final float[][] FIBRE = new float[FIBRES][];
-
-   static {
-      Random random = new Random(7L);
-
-      for (int i = 0; i < FIBRES; i++) {
-         FIBRE[i] = new float[]{
-            (float)((i + random.nextDouble()) / FIBRES * 2.0 * Math.PI), random.nextFloat(), random.nextFloat(), random.nextFloat() - 0.5F, random.nextFloat(), random.nextFloat()
-         };
-      }
-   }
+   private static final Picture IRIS = new Picture("gui/iris.png");
+   private static final Picture VEINS = new Picture("gui/veins.png");
+   /** Where the white of the eye has gone into the dark. */
+   private static final float WHITE = 900.0F;
+   private static final Color GOLD = new Color(0xD8C7A6);
+   private static final Color SILVER = new Color(0xB4C0D2);
+   private static final int ROUND = 360;
 
    private final ClickGui gui;
-   private final float[] quads = new float[FIBRES * 16];
-   private final int[] colors = new int[FIBRES];
+   private final float[] corners = new float[ROUND * 4 * 4 * 4];
+   private final int[] colors = new int[ROUND * 4 * 4];
    private final float[] on = new float[2 * REACH + 5];
    private final float[] near = new float[2 * REACH + 5];
    private float middle;
@@ -55,11 +47,6 @@ final class IrisView {
 
    IrisView(ClickGui gui) {
       this.gui = gui;
-   }
-
-   /** Only the looks with the chrome eye have an iris to stand around. */
-   static boolean fits(MenuStyle style) {
-      return style == MenuStyle.CHROME_EYE || style == MenuStyle.THEMED;
    }
 
    /** @return whether the wheel moves the settings here, and not the modules */
@@ -84,6 +71,7 @@ final class IrisView {
       float middle = limit > 0.0 ? REACH + (float)(gui.scroll / TURN) : (count - 1) / 2.0F;
       float wide = SMALL + (LARGE - SMALL) * Math.max(pane, 1.0F - opening);
 
+      boolean still = ClickGui.still();
       double dx = gui.mx - X;
       double dy = gui.my - Y;
       int first = Math.round(middle) - REACH - 1;
@@ -103,16 +91,26 @@ final class IrisView {
 
       float lookX = (float)gui.eye.lookX() * 7.0F * (1.0F - pane);
       float lookY = (float)gui.eye.lookY() * 7.0F * (1.0F - pane);
-      Color dark = style.dark() ? ClickGui.mix(style.paper, Color.BLACK, 0.55F) : style.paper;
-      this.disc(context, X, Y, RIM, ClickGui.fade(dark, 0.94F * alpha));
-      this.fibres(context, dark, first, middle, wide, lookX, lookY, opening, alpha);
+      if (!still) {
+         // A pupil is never quite at rest.
+         wide += (1.0F - pane) * (2.2F * (float)Math.sin(System.nanoTime() / 1.3E9) + 1.3F * (float)Math.sin(System.nanoTime() / 4.7E8));
+      }
+
       float inner = wide * (0.965F + 0.035F * gui.glide("iris pupil", focus != null ? 0.0F : 1.0F, 14.0F));
-      this.disc(context, X + lookX, Y + lookY, inner, ClickGui.fade(style.dark() ? dark : style.paper, alpha));
-      this.circle(context, X + lookX, Y + lookY, inner, 15.0F, ClickGui.fade(style.accent, 0.20F * alpha));
-      this.circle(context, X + lookX, Y + lookY, inner, 3.4F, ClickGui.fade(ClickGui.mix(style.accent, style.ink, 0.35F), alpha));
+      this.white(context, alpha);
+      this.disc(context, X, Y, RIM - 3.0F, ClickGui.fade(Color.BLACK, alpha));
+      this.iris(context, first, middle, inner - 3.0F, lookX, lookY, alpha);
+      this.disc(context, X + lookX, Y + lookY, inner, ClickGui.fade(Color.BLACK, alpha));
+      this.circle(context, X + lookX, Y + lookY, inner, 9.0F, ClickGui.fade(Color.BLACK, 0.75F * alpha));
+      if (pane > 0.0F) {
+         this.circle(context, X + lookX, Y + lookY, inner - 5.0F, 2.6F, ClickGui.fade(this.inside(style).accent, 0.85F * pane * alpha));
+      }
+
+      this.shine(context, inner, lookX, lookY, alpha * opening);
 
       this.names(context, modules, first, middle, turned, alpha);
       this.sections(context, alpha);
+      gui.style = this.inside(style);
       if (pane < 0.5F) {
          this.middle(context, modules, focus, X + lookX, Y + lookY, alpha * opening * (1.0F - pane * 2.0F));
       }
@@ -120,6 +118,8 @@ final class IrisView {
       if (shown != null && pane > 0.5F) {
          this.settings(context, shown, alpha * (pane * 2.0F - 1.0F));
       }
+
+      gui.style = style;
    }
 
    /** The module under the mouse: on its name or on its fibres. Asked again for every click, which can come before the next picture. */
@@ -148,6 +148,11 @@ final class IrisView {
       }
 
       return under >= 0 ? modules.get(under) : null;
+   }
+
+   /** The pupil is black in every look, so what is in it needs light words. */
+   private MenuStyle inside(MenuStyle style) {
+      return style.dark() ? style : MenuStyle.CHROME_EYE;
    }
 
    /** Left and right end of a module's name, how high it is, and its size. */
@@ -273,13 +278,16 @@ final class IrisView {
          }
       }
 
+      from += 8.0F;
+      this.power(context, module, from, alpha);
+      from += 50.0F;
       if (Stage.fits(module)) {
          gui.stage(context, module, from, alpha);
          from += ClickGui.STAGE + 10.0F;
       }
 
-      float bottom = Y + 254.0F;
-      float all = 0.0F;
+      float bottom = Y + 258.0F;
+      float all = 16.0F;
 
       for (Setting<?> setting : module.getSettings()) {
          all += setting.isShown() ? gui.tall(setting) : 0.0F;
@@ -288,24 +296,41 @@ final class IrisView {
       double limit = Math.max(0.0, all - (bottom - from));
       gui.paneScrollTarget = Math.max(0.0, Math.min(limit, gui.paneScrollTarget));
       gui.paneScroll = Math.max(0.0, Math.min(limit, gui.paneScroll));
-      gui.scissor(gui.px - 12.0F, from, ClickGui.PANE_WIDTH + 26.0F, bottom - from);
-      float y = from - (float)gui.paneScroll;
+      gui.scissor(gui.px - 18.0F, from, ClickGui.PANE_WIDTH + 36.0F, bottom - from);
+      float y = from + 8.0F - (float)gui.paneScroll;
+      boolean line = false;
 
       for (Setting<?> setting : module.getSettings()) {
          if (setting.isShown()) {
             float h = gui.tall(setting);
             if (y + h > from && y < bottom) {
+               boolean on = Math.abs(gui.mx - X) < ClickGui.PANE_WIDTH / 2.0F + 14.0F && gui.my >= Math.max(from, y) && gui.my < Math.min(bottom, y + h);
+               float lit = gui.glide(List.of("iris row", setting), on ? 1.0F : 0.0F, 24.0F);
+               if (line) {
+                  ClickGui.rect(context, ClickGui.fade(style.ink, 0.12F * alpha), gui.px, y - 0.5F, ClickGui.PANE_WIDTH, 1.0F, 0.0F);
+               }
+
+               ClickGui.rect(context, ClickGui.fade(style.ink, 0.11F * lit * alpha), gui.px - 14.0F, y + 1.0F, ClickGui.PANE_WIDTH + 28.0F, h - 2.0F, 12.0F);
                gui.setting(context, module, setting, y, h, from, bottom, alpha);
             }
 
+            line = true;
             y += h;
          }
       }
 
+      if (limit > 0.0) {
+         this.dusk(context, from, 26.0F * (float)Math.min(1.0, gui.paneScroll / 26.0), alpha);
+         this.dusk(context, bottom, -26.0F * (float)Math.min(1.0, (limit - gui.paneScroll) / 26.0), alpha);
+      }
+
       Draw.clearScissor();
       if (limit > 0.0) {
-         float bar = (bottom - from) * (bottom - from) / all;
-         ClickGui.rect(context, ClickGui.fade(style.quiet, 0.6F * alpha), gui.px + ClickGui.PANE_WIDTH + 14.0F, from + (float)(gui.paneScroll / limit) * (bottom - from - bar), 3.0F, bar, 1.5F);
+         // How far down it is, along the edge of the pupil
+         float part = (bottom - from) / all;
+         float at = (float)(gui.paneScroll / limit) * (1.0F - part);
+         this.arc(context, X, Y, LARGE - 22.0F, 3.0F, -0.62, 0.62, ClickGui.fade(style.quiet, 0.35F * alpha));
+         this.arc(context, X, Y, LARGE - 22.0F, 4.5F, -0.62 + 1.24 * at, -0.62 + 1.24 * (at + part), ClickGui.fade(style.accent, alpha));
       }
 
       boolean over = Math.abs(gui.mx - X) < 60.0 && Math.abs(gui.my - (Y + 288.0F)) < 20.0;
@@ -313,6 +338,37 @@ final class IrisView {
       gui.hits.add(new ClickGui.Hit(X - 60.0F, Y + 268.0F, 120.0F, 40.0F, ClickGui.Kind.CLOSE, null, 0));
       gui.explain(context, gui.px - 18.0F, gui.px - 18.0F, alpha);
       gui.px = before;
+   }
+
+   /** The switch of the module itself, so that it need not be looked for outside. */
+   private void power(class_332 context, Module module, float y, float alpha) {
+      ClickGui gui = this.gui;
+      MenuStyle style = gui.style;
+      float w = 116.0F;
+      float on = gui.glide(List.of("iris power", module), module.isEnabled() ? 1.0F : 0.0F, 18.0F);
+      boolean over = Math.abs(gui.mx - X) < w / 2.0F && gui.my >= y && gui.my < y + 38.0F;
+      float lit = gui.glide("iris power over", over ? 1.0F : 0.0F, 24.0F);
+      ClickGui.rect(context, ClickGui.fade(ClickGui.mix(style.quiet, style.accent, on), (0.45F + 0.55F * Math.max(on, lit)) * alpha), X - w / 2.0F, y, w, 38.0F, 19.0F);
+      ClickGui.rect(context, ClickGui.fade(Color.BLACK, (1.0F - on) * alpha), X - w / 2.0F + 1.5F, y + 1.5F, w - 3.0F, 35.0F, 17.5F);
+      Color ink = ClickGui.mix(style.ink, style.over(), on);
+      gui.eyeSwitch(context, X - 43.0F, y + 19.0F, 34.0F, on, ink, alpha);
+      ClickGui.text(context, style.names, module.isEnabled() ? "On" : "Off", X + 6.0F, y + 19.0F, 20.0F, ClickGui.fade(ink, alpha));
+      gui.hits.add(new ClickGui.Hit(X - w / 2.0F, y, w, 38.0F, ClickGui.Kind.RUN, (Runnable)() -> gui.toggle(module), 0));
+   }
+
+   /** What goes out of sight goes into the black: from this height so far down, or up. */
+   private void dusk(class_332 context, float y, float tall, float alpha) {
+      if (Math.abs(tall) > 1.0F) {
+         float left = this.gui.px - 18.0F;
+         float right = left + ClickGui.PANE_WIDTH + 36.0F;
+         int black = ClickGui.fade(Color.BLACK, alpha).getRGB();
+         float top = Math.min(y, y + tall);
+         float under = Math.max(y, y + tall);
+         int a = tall > 0.0F ? black : 0;
+         int b = tall > 0.0F ? 0 : black;
+         float[] quad = {left, under, 0.5F, 0.5F, right, under, 0.5F, 0.5F, right, top, 0.5F, 0.5F, left, top, 0.5F, 0.5F};
+         ClickGui.LINE.corners(context, quad, new int[]{b, b, a, a}, 4, false);
+      }
    }
 
    // Shapes
@@ -333,12 +389,17 @@ final class IrisView {
 
    /** A soft line around a middle. */
    private void circle(class_332 context, float x, float y, float radius, float thick, Color color) {
-      float[] quad = new float[ROUND * 16];
-      int[] tint = new int[ROUND];
+      this.arc(context, x, y, radius, thick, 0.0, 2.0 * Math.PI, color);
+   }
 
-      for (int i = 0; i < ROUND; i++) {
-         double a = 2.0 * Math.PI * i / ROUND;
-         double b = 2.0 * Math.PI * (i + 1) / ROUND;
+   private void arc(class_332 context, float x, float y, float radius, float thick, double from, double to, Color color) {
+      int parts = Math.max(2, (int)Math.ceil((to - from) / 2.0 / Math.PI * ROUND));
+      float[] quad = new float[parts * 16];
+      int[] tint = new int[parts];
+
+      for (int i = 0; i < parts; i++) {
+         double a = from + (to - from) * i / parts;
+         double b = from + (to - from) * (i + 1) / parts;
          corner(quad, i * 16, x, y, a, radius - thick, 0.48F, 1.0F);
          corner(quad, i * 16 + 4, x, y, b, radius - thick, 0.52F, 1.0F);
          corner(quad, i * 16 + 8, x, y, b, radius + thick, 0.52F, 0.0F);
@@ -356,65 +417,172 @@ final class IrisView {
       to[at + 3] = v;
    }
 
-   private void fibres(class_332 context, Color dark, int first, float middle, float wide, float lookX, float lookY, float opening, float alpha) {
+   /** One corner of what goes around the eye. */
+   private int put(int n, float x, float y, float u, float v, int color) {
+      this.corners[n * 4] = x;
+      this.corners[n * 4 + 1] = y;
+      this.corners[n * 4 + 2] = u;
+      this.corners[n * 4 + 3] = v;
+      this.colors[n] = color;
+      return n + 1;
+   }
+
+   private static int light(Color color, float strength) {
+      return 0xFF000000
+         | Math.round(Math.min(255.0F, color.getRed() * strength)) << 16
+         | Math.round(Math.min(255.0F, color.getGreen() * strength)) << 8
+         | Math.round(Math.min(255.0F, color.getBlue() * strength));
+   }
+
+   private static float smooth(float t) {
+      t = Math.max(0.0F, Math.min(1.0F, t));
+      return t * t * (3.0F - 2.0F * t);
+   }
+
+   /** The white of the eye. It is in the shade, so that names can be read on it. */
+   private void white(class_332 context, float alpha) {
       MenuStyle style = this.gui.style;
-      Color main = style.themed ? style.accent : Color.WHITE;
-      Color second = style.themed ? ClickGui.mix(Theme.other(), main, 0.35F) : new Color(0xC3CAD6);
-      Color dim = ClickGui.mix(style.quiet, style.ink, 0.35F);
-      float room = RIM - 14.0F - wide;
+      boolean dark = style.dark();
+      Color lit = dark ? ClickGui.mix(new Color(0x3C3E45), style.accent, style.themed ? 0.10F : 0.0F) : ClickGui.mix(Color.WHITE, style.paper, 0.4F);
+      float[] at = {RIM - 6.0F, RIM + (dark ? 30.0F : 15.0F), RIM + (dark ? 190.0F : 60.0F), WHITE};
+      int[] tint = {
+         ClickGui.fade(Color.BLACK, alpha).getRGB(), ClickGui.fade(ClickGui.mix(Color.BLACK, lit, dark ? 0.78F : 0.90F), 0.96F * alpha).getRGB(), ClickGui.fade(lit, 0.90F * alpha).getRGB(),
+         ClickGui.fade(dark ? ClickGui.mix(lit, Color.BLACK, 0.7F) : lit, 0.0F).getRGB()
+      };
+      int n = 0;
 
-      for (int i = 0; i < FIBRES; i++) {
-         float[] f = FIBRE[i];
-         // Counted from the left, downwards
-         float at = (float)((f[0] - Math.PI) / STEP);
-         float place = at + middle;
-         int index = Math.round(place);
-         int s = index - first;
-         float lit = 0.0F;
-         float near = 0.0F;
-         if (s >= 0 && s < this.on.length && Math.abs(place - index) < 0.43F) {
-            lit = this.on[s] * seen(at);
-            near = this.near[s] * seen(at);
+      for (int i = 0; i < ROUND; i += 2) {
+         double a = 2.0 * Math.PI * i / ROUND;
+         double b = 2.0 * Math.PI * (i + 2) / ROUND;
+
+         for (int band = 0; band < 3; band++) {
+            n = this.around(n, a, b, at[band], at[band + 1], 0.5F, 0.5F, 0.5F, 0.5F, tint[band], tint[band], tint[band + 1], tint[band + 1]);
          }
-
-         float start = wide + 2.0F + f[1] * 12.0F;
-         float reach = 0.34F + 0.50F * f[2];
-         float end = start + (room - 12.0F) * (reach + (0.70F + 0.28F * f[2] - reach) * Math.max(lit, near * 0.8F)) * (0.35F + 0.65F * opening);
-         float shine = 0.09F + 0.21F * f[5] + near * 0.20F;
-         shine += (0.30F + 0.65F * f[5] - shine) * lit;
-         // Faint ones are dark instead of see-through: 1.21.1 leaves out whatever is nearly invisible, which would tear them.
-         this.colors[i] = ClickGui.fade(ClickGui.mix(dark, ClickGui.mix(dim, f[4] > 0.6F ? second : main, Math.max(lit, near * 0.5F)), Math.min(1.0F, shine)), alpha).getRGB();
-         // On the screen the angle runs downwards.
-         double turn = f[0];
-         float ax = X + lookX + (float)Math.cos(turn) * start;
-         float ay = Y + lookY - (float)Math.sin(turn) * start;
-         turn += f[3] * 0.035;
-         float bx = X + (float)Math.cos(turn) * end;
-         float by = Y - (float)Math.sin(turn) * end;
-         float length = Math.max(1.0F, (float)Math.hypot(bx - ax, by - ay));
-         float half = 1.5F + 1.5F * f[4] + 0.5F * lit;
-         float nx = -(by - ay) / length * half;
-         float ny = (bx - ax) / length * half;
-         float[] q = this.quads;
-         int o = i * 16;
-         q[o] = ax + nx;
-         q[o + 1] = ay + ny;
-         q[o + 2] = 0.0F;
-         q[o + 3] = 1.0F;
-         q[o + 4] = bx + nx;
-         q[o + 5] = by + ny;
-         q[o + 6] = 1.0F;
-         q[o + 7] = 1.0F;
-         q[o + 8] = bx - nx;
-         q[o + 9] = by - ny;
-         q[o + 10] = 1.0F;
-         q[o + 11] = 0.0F;
-         q[o + 12] = ax - nx;
-         q[o + 13] = ay - ny;
-         q[o + 14] = 0.0F;
-         q[o + 15] = 0.0F;
       }
 
-      ClickGui.LINE.batch(context, this.quads, this.colors);
+      ClickGui.LINE.corners(context, this.corners, this.colors, n, false);
+      if (dark) {
+         n = 0;
+         int red = light(new Color(0x36131A), alpha);
+
+         for (int i = 0; i < ROUND; i += 2) {
+            float u = i % (ROUND / 2) / (ROUND / 2.0F);
+            float far = u + 4.0F / ROUND;
+            n = this.around(n, 2.0 * Math.PI * i / ROUND, 2.0 * Math.PI * (i + 2) / ROUND, RIM + 6.0F, RIM + 200.0F, u, far, 0.0F, 0.62F, 0xFF000000, 0xFF000000, red, red);
+            n = this.around(n, 2.0 * Math.PI * i / ROUND, 2.0 * Math.PI * (i + 2) / ROUND, RIM + 200.0F, WHITE - 60.0F, u, far, 0.62F, 1.0F, red, red, 0xFF000000, 0xFF000000);
+         }
+
+         VEINS.corners(context, this.corners, this.colors, n, true);
+      }
+   }
+
+   private int around(int n, double a, double b, float in, float out, float u, float far, float v, float under, int inA, int inB, int outA, int outB) {
+      float ca = (float)Math.cos(a);
+      float sa = (float)Math.sin(a);
+      float cb = (float)Math.cos(b);
+      float sb = (float)Math.sin(b);
+      n = this.put(n, X + ca * in, Y + sa * in, u, v, inA);
+      n = this.put(n, X + cb * in, Y + sb * in, far, v, inB);
+      n = this.put(n, X + cb * out, Y + sb * out, far, under, outB);
+      return this.put(n, X + ca * out, Y + sa * out, u, under, outA);
+   }
+
+   /** How much of its module's light a place of the iris has; at runs downwards from the left in steps of a module. */
+   private float glow(float at, int first, float middle) {
+      float place = at + middle;
+      int index = Math.round(place);
+      int s = index - first;
+      if (s < 0 || s >= this.on.length) {
+         return 0.0F;
+      }
+
+      float part = smooth((0.5F - Math.abs(place - index)) / 0.16F) * seen(at);
+      return Math.max(this.on[s], this.near[s] * 0.32F) * part;
+   }
+
+   /** The iris is one unrolled picture, stretched between the pupil and the white: it folds together by itself when the pupil widens. */
+   private void iris(class_332 context, int first, float middle, float wide, float lookX, float lookY, float alpha) {
+      MenuStyle style = this.gui.style;
+      Color main = style.themed ? style.accent : SILVER;
+      Color heart = style.themed ? ClickGui.mix(Theme.other(), GOLD, 0.25F) : GOLD;
+      Color lit = style.themed ? ClickGui.mix(style.accent, Color.WHITE, 0.12F) : Color.WHITE;
+      Color[] tint = {heart, ClickGui.mix(heart, main, 0.55F), main, main};
+      float[] v = {0.0F, 0.30F, 0.70F, 1.0F};
+
+      for (int pass = 0; pass < 2; pass++) {
+         int n = 0;
+
+         for (int i = 0; i < ROUND; i++) {
+            float[] shade = new float[2];
+            float[] glow = new float[2];
+
+            for (int side = 0; side < 2; side++) {
+               double angle = 2.0 * Math.PI * (i + side) / ROUND;
+               // The lid throws its shadow from above; the light falls in at the top right and gathers on the other side.
+               float up = Math.max(0.0F, (float)-Math.sin(angle));
+               shade[side] = (0.50F + 0.16F * (float)Math.cos(angle - 2.45)) * (1.0F - 0.42F * up * up);
+               glow[side] = this.glow((float)((Math.PI - angle) / STEP), first, middle);
+            }
+
+            if (pass == 1 && glow[0] <= 0.0F && glow[1] <= 0.0F) {
+               continue;
+            }
+
+            float u = i % (ROUND / 2) / (ROUND / 2.0F);
+            float far = u + 2.0F / ROUND;
+
+            for (int band = 0; band < 3; band++) {
+               int[] color = new int[4];
+
+               for (int c = 0; c < 4; c++) {
+                  int side = c == 0 || c == 3 ? 0 : 1;
+                  int ring = c < 2 ? band : band + 1;
+                  color[c] = pass == 0
+                     ? ClickGui.fade(new Color(light(tint[ring], shade[side] * (1.0F - 0.25F * glow[side]))), alpha).getRGB()
+                     : light(ring == 0 ? ClickGui.mix(lit, heart, 0.5F) : lit, glow[side] * 0.88F * alpha);
+               }
+
+               for (int c = 0; c < 4; c++) {
+                  double angle = 2.0 * Math.PI * (i + (c == 0 || c == 3 ? 0 : 1)) / ROUND;
+                  float down = v[c < 2 ? band : band + 1];
+                  float radius = wide + (RIM - wide) * down;
+                  n = this.put(
+                     n, X + lookX * (1.0F - down) + (float)Math.cos(angle) * radius, Y + lookY * (1.0F - down) + (float)Math.sin(angle) * radius, c == 0 || c == 3 ? u : far, down, color[c]
+                  );
+               }
+            }
+         }
+
+         IRIS.corners(context, this.corners, this.colors, n, pass == 1);
+      }
+   }
+
+   /** The window the light comes from, on the wet front of the eye. It moves against the look, as it lies nearer. */
+   private void shine(class_332 context, float wide, float lookX, float lookY, float alpha) {
+      float room = RIM - wide;
+      this.pane(context, wide + room * 0.30F, wide + room * 0.74F, -0.98, -0.80, -lookX, -lookY, 0.50F * alpha);
+      this.pane(context, wide + room * 0.30F, wide + room * 0.74F, -0.77, -0.52, -lookX, -lookY, 0.60F * alpha);
+      this.pane(context, RIM - 40.0F, RIM - 14.0F, 0.45, 1.15, -lookX, -lookY, 0.13F * alpha);
+   }
+
+   private void pane(class_332 context, float in, float out, double from, double to, float x, float y, float strength) {
+      int across = 10;
+      int down = 6;
+      int n = 0;
+
+      for (int i = 0; i < across; i++) {
+         for (int j = 0; j < down; j++) {
+            for (int c = 0; c < 4; c++) {
+               float s = (i + (c == 0 || c == 3 ? 0 : 1)) / (float)across;
+               float t = (j + (c < 2 ? 0 : 1)) / (float)down;
+               double angle = from + (to - from) * s;
+               float radius = in + (out - in) * t;
+               float soft = smooth(Math.min(s, 1.0F - s) * 7.0F) * smooth(Math.min(t, 1.0F - t) * 5.0F) * (0.55F + 0.45F * t);
+               n = this.put(n, X + x + (float)Math.cos(angle) * radius, Y + y + (float)Math.sin(angle) * radius, 0.5F, 0.5F, light(Color.WHITE, strength * soft));
+            }
+         }
+      }
+
+      ClickGui.LINE.corners(context, this.corners, this.colors, n, true);
    }
 }

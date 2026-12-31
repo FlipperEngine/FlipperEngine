@@ -59,6 +59,8 @@ public final class ConfigShare extends Module {
       return var0 instanceof ConfigShare || var0 instanceof SelfDestruct || var0 instanceof ClickGUI;
    }
 
+   private static final String MENU = "CLIENT/Menu";
+
    private static String id(Module var0) {
       return var0.getCategory().name() + "/" + var0.getName();
    }
@@ -139,6 +141,12 @@ public final class ConfigShare extends Module {
       boolean keys = this.includeKeys.getValue();
       StringBuilder text = new StringBuilder(keys ? WITH_KEYS : PLAIN).append('\n');
       int changed = 0;
+
+      // Of the menu itself only its shape goes along.
+      if (!ClickGUI.guiStyle.isMode(ClickGUI.GuiStyle.Eye_Bloob)) {
+         text.append("S\t").append(MENU).append('\t').append(ClickGUI.guiStyle.getName()).append('\t').append(value(ClickGUI.guiStyle, keys)).append('\n');
+         changed++;
+      }
 
       for (Module module : shared()) {
          String id = id(module);
@@ -240,6 +248,7 @@ public final class ConfigShare extends Module {
       boolean keys = lines[0].equals(WITH_KEYS);
       List<Module> all = shared();
       if (keys || lines[0].equals(PLAIN)) {
+         ClickGUI.guiStyle.setModeIndex(ClickGUI.GuiStyle.Eye_Bloob.ordinal());
          for (Module module : all) {
             for (Setting<?> setting : module.getSettings()) {
                String value = DEFAULTS.get(setting);
@@ -260,6 +269,11 @@ public final class ConfigShare extends Module {
 
       for (String line : lines) {
          String[] part = renew(Skies.renew(line.split("\t", -1)));
+         if (part.length >= 4 && part[0].equals("S") && part[1].equals(MENU) && ClickGUI.guiStyle.getName().toString().equals(part[2])) {
+            changed += apply(ClickGUI.guiStyle, part[3]) ? 1 : 0;
+            continue;
+         }
+
          Module module = part.length < 3 ? null : named.get(part[1]);
          if (module == null) {
             continue;
@@ -309,6 +323,10 @@ public final class ConfigShare extends Module {
          // It only aims in there: having had it on must not switch the slam on as well.
          String home = "SPEAR_MACE/Auto Stun Slam";
          return line[0].equals("M") ? new String[]{"S", home, "Spear Aim", line[2]} : line.length < 4 ? line : new String[]{line[0], home, "Aim " + line[2], line[3]};
+      }
+
+      if (line.length >= 3 && line[0].equals("M") && line[1].equals("CLIENT/SlideDown") && line[2].equals("1")) {
+         return new String[]{"S", MENU, "GUI Style", "Slide_Down"};
       }
 
       if (line.length >= 4 && line[1].equals("SWORD/AimAssist") && line[2].equals("Sticky Aim")) {

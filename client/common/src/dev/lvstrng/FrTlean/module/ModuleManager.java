@@ -12,7 +12,6 @@ import dev.lvstrng.FrTlean.module.modules.client.ConfigShare;
 import dev.lvstrng.FrTlean.module.modules.client.Friends;
 import dev.lvstrng.FrTlean.module.modules.client.MenuPreview;
 import dev.lvstrng.FrTlean.module.modules.client.SelfDestruct;
-import dev.lvstrng.FrTlean.module.modules.client.SlideDown;
 import dev.lvstrng.FrTlean.module.modules.client.Theme;
 import dev.lvstrng.FrTlean.module.modules.combat.AimAssist;
 import dev.lvstrng.FrTlean.module.modules.combat.AnchorMacro;
@@ -173,7 +172,8 @@ public final class ModuleManager implements ButtonListener {
       this.add(new Skies());
       // Spear Aim was here.
       this.gap(1);
-      this.add(new SlideDown());
+      // SlideDown was here.
+      this.gap(1);
    }
 
    public List<Module> getModules() {
