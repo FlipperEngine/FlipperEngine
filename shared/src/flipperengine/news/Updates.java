@@ -6,6 +6,14 @@ import java.util.List;
 public record Updates(String version, List<String> added, List<String> changed) {
    public static final List<Updates> ALL = List.of(
       new Updates(
+         "VFX 1.0.18+1",
+         List.of(),
+         List.of(
+            "FPS Boost is gone. Your own video settings from Minecraft count again",
+            "The menu, Keystrokes and the Space Shuttle take less time to draw"
+         )
+      ),
+      new Updates(
          "VFX 1.0.18",
          List.of(
             "Kit Detect, in Client: with a crystal kit the sword and SpearMace modules rest, with a sword kit the crystal and SpearMace ones, and with a mace or spear the other two. They come back with their kit",
