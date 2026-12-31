@@ -259,7 +259,7 @@ public final class ConfigShare extends Module {
       int changed = 0;
 
       for (String line : lines) {
-         String[] part = Skies.renew(line.split("\t", -1));
+         String[] part = renew(Skies.renew(line.split("\t", -1)));
          Module module = part.length < 3 ? null : named.get(part[1]);
          if (module == null) {
             continue;
@@ -301,6 +301,21 @@ public final class ConfigShare extends Module {
          }
       });
       this.result.setValue("Loaded " + many((int)on.values().stream().filter(wanted -> wanted).count(), "module") + ", " + many(changed, "change"));
+   }
+
+   /** What was called something else in the codes of older versions. */
+   private static String[] renew(String[] line) {
+      if (line.length >= 3 && line[1].equals("SPEAR_MACE/Spear Aim")) {
+         // It only aims in there: having had it on must not switch the slam on as well.
+         String home = "SPEAR_MACE/Auto Stun Slam";
+         return line[0].equals("M") ? new String[]{"S", home, "Spear Aim", line[2]} : line.length < 4 ? line : new String[]{line[0], home, "Aim " + line[2], line[3]};
+      }
+
+      if (line.length >= 4 && line[1].equals("SWORD/AimAssist") && line[2].equals("Sticky Aim")) {
+         return new String[]{line[0], line[1], "After My Hit", line[3]};
+      }
+
+      return line;
    }
 
    private static String value(Setting<?> var0, boolean var1) {

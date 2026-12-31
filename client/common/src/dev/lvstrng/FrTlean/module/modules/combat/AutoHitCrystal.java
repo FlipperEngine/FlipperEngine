@@ -66,7 +66,7 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
    private static final int REFUSED = 2;
 
    public AutoHitCrystal() {
-      super(EncryptedString.of("Hit Crystal"), EncryptedString.of("Hit-crystals for you: Legit and No Air Place are built in"), -1, Category.COMBAT);
+      super(EncryptedString.of("Hit Crystal"), EncryptedString.of("Hit-crystals for you: Legit and No Air Place are built in. It leaves bedrock alone"), -1, Category.COMBAT);
       this.addSettings(
          new Setting[]{
             this.activateKey,
@@ -116,6 +116,14 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
 
             // Where the crosshair is in this very tick: the last picture may still show the ground without the obsidian.
             this.mc.field_1773.method_3190(1.0F);
+            if (this.mc.field_1765 instanceof class_3965 on && on.method_17783() == class_240.field_1332 && BlockUtils.isBlock(on.method_17777(), class_2246.field_9987)) {
+               // Bedrock is left alone: no obsidian on it and no crystal.
+               this.aimed = null;
+               // Nor may the held button put the crystal of this round there.
+               this.used = this.active && !this.left;
+               return;
+            }
+
             if (this.mc.field_1765 instanceof class_3965 var2
                && this.mc.field_1765.method_17783() == class_240.field_1332
                && !this.active
@@ -142,7 +150,7 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
             class_239 var7 = this.mc.field_1765;
             if (var7 instanceof class_3965 var4 && !this.active && this.swordSwap.getValue() && this.mc.field_1765.method_17783() == class_240.field_1332) {
                class_2248 var5 = this.mc.field_1687.method_8320(var4.method_17777()).method_26204();
-               this.crystalling = var5 == class_2246.field_10540 || var5 == class_2246.field_9987;
+               this.crystalling = var5 == class_2246.field_10540;
             }
 
             if (!this.active) {

@@ -31,8 +31,8 @@ import net.minecraft.class_9779;
 import org.lwjgl.glfw.GLFW;
 
 public final class SwordAimAssist extends Module implements HudListener, MouseMoveListener {
-   private final BooleanSetting stickyAim = new BooleanSetting(EncryptedString.of("Sticky Aim"), true)
-      .setDescription(EncryptedString.of("Aims only at the player you hit last with your own mouse. Off: at the nearest one"));
+   private final BooleanSetting afterHit = new BooleanSetting(EncryptedString.of("After My Hit"), true)
+      .setDescription(EncryptedString.of("On: it only aims at the player you hit last with your own mouse. Off: at the nearest one"));
    private final BooleanSetting onlyWeapon = new BooleanSetting(EncryptedString.of("Only Weapon"), true);
    private final BooleanSetting onLeftClick = new BooleanSetting(EncryptedString.of("On Left Click"), false)
       .setDescription(EncryptedString.of("Only gets triggered if holding down left click"));
@@ -93,7 +93,7 @@ public final class SwordAimAssist extends Module implements HudListener, MouseMo
       super(EncryptedString.of("AimAssist"), EncryptedString.of("Hit somebody and it helps your crosshair stay with him. It gives way to every move of your mouse"), -1, Category.SWORD);
       this.addSettings(
          new Setting[]{
-            this.stickyAim,
+            this.afterHit,
             this.onlyWeapon,
             this.onLeftClick,
             this.aimAt,
@@ -166,7 +166,7 @@ public final class SwordAimAssist extends Module implements HudListener, MouseMo
                || this.mc.field_1724.method_6047().method_7909() instanceof class_1743
          )
          && (!this.onLeftClick.getValue() || GLFW.glfwGetMouseButton(this.mc.method_22683().method_4490(), 0) == 1)) {
-         class_1657 var3 = this.stickyAim.getValue()
+         class_1657 var3 = this.afterHit.getValue()
             ? this.rival()
             : WorldUtils.findNearestPlayer(this.mc.field_1724, this.radius.getValueFloat(), this.seeOnly.getValue(), true);
 

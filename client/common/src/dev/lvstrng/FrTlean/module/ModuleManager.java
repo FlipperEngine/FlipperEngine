@@ -34,7 +34,6 @@ import dev.lvstrng.FrTlean.module.modules.misc.Sprint;
 import dev.lvstrng.FrTlean.module.modules.render.PlayerESP;
 import dev.lvstrng.FrTlean.module.modules.spear.LungeSwap;
 import dev.lvstrng.FrTlean.module.modules.spear.PearlCatch;
-import dev.lvstrng.FrTlean.module.modules.spear.SpearAim;
 import dev.lvstrng.FrTlean.module.modules.spear.StunSlam;
 import dev.lvstrng.FrTlean.module.modules.sword.AutoElytra;
 import dev.lvstrng.FrTlean.module.modules.sword.AxeKey;
@@ -172,7 +171,8 @@ public final class ModuleManager implements ButtonListener {
       this.add(new Light(Light.Kind.BUBBLES));
       this.add(new Light(Light.Kind.TOTEM));
       this.add(new Skies());
-      this.add(new SpearAim());
+      // Spear Aim was here.
+      this.gap(1);
       this.add(new SlideDown());
    }
 

@@ -44,6 +44,8 @@ public final class SwordTriggerBot extends Module implements TickListener {
       .setDescription(EncryptedString.of("Also hits players who fly with an elytra, at any distance you can reach"));
    private final BooleanSetting skipShields = new BooleanSetting(EncryptedString.of("Skip Shields"), true)
       .setDescription(EncryptedString.of("Does not hit into a raised shield"));
+   private final BooleanSetting afterHit = new BooleanSetting(EncryptedString.of("After My Hit"), true)
+      .setDescription(EncryptedString.of("On: it only goes on with the player you hit yourself, and rests once you sneak and hit him. Off: it hits everybody under your crosshair"));
    private int wait;
    private boolean walking;
    private boolean sticky;
@@ -51,7 +53,7 @@ public final class SwordTriggerBot extends Module implements TickListener {
 
    public SwordTriggerBot() {
       super(EncryptedString.of("TriggerBot"), EncryptedString.of("Hit a player yourself and it goes on with him at the right moment. Sneak and hit him: it rests until your next hit"), -1, Category.SWORD);
-      this.addSettings(new Setting[]{this.cooldown, this.attackInAir, this.attackOnJump, this.hitRange, this.crits, this.elytra, this.skipShields});
+      this.addSettings(new Setting[]{this.cooldown, this.attackInAir, this.attackOnJump, this.hitRange, this.crits, this.elytra, this.skipShields, this.afterHit});
    }
 
    public static double reachTo(class_746 var0, class_1297 var1) {
@@ -111,7 +113,7 @@ public final class SwordTriggerBot extends Module implements TickListener {
    private boolean strike(class_746 me) {
       // Where the crosshair is in this very tick, not where the last picture showed it.
       this.mc.field_1773.method_3190(1.0F);
-      if (!(this.mc.field_1765 instanceof class_3966 hit) || !(hit.method_17782() instanceof class_1657 target) || !target.method_5805() || !Fight.goesOn(target)) {
+      if (!(this.mc.field_1765 instanceof class_3966 hit) || !(hit.method_17782() instanceof class_1657 target) || !target.method_5805() || this.afterHit.getValue() && !Fight.goesOn(target)) {
          return false;
       }
 

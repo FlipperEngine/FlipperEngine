@@ -113,6 +113,8 @@ public final class TriggerBot extends Module implements AttackListener {
             "Set by Crystal Macro's cpvp button. Sword hits the moment you take it out, then at full charge, and on a burning player waits for the gap between fire damage"
          )
       );
+   private final BooleanSetting afterHit = new BooleanSetting(EncryptedString.of("After My Hit"), true)
+      .setDescription(EncryptedString.of("On: it only goes on with the player you hit yourself, and rests once you sneak and hit him. Off: it hits everybody under your crosshair"));
    private final Runnable frame = this::onFrame;
    private long shieldAt;
    private class_1792 lastHeld;
@@ -174,7 +176,7 @@ public final class TriggerBot extends Module implements AttackListener {
       ModeSetting var1 = new ModeSetting<>(EncryptedString.of("Exclude Sword"), SwordExclude.NONE, SwordExclude.class);
       var1.setDescription(EncryptedString.of("Skip one sword type only. All other swords work normally. NONE = every sword works."));
       SwordGuard.triggerExclude = var1;
-      this.addSetting(SwordGuard.triggerExclude);
+      this.addSettings(SwordGuard.triggerExclude, this.afterHit);
    }
 
    @Override
@@ -327,7 +329,7 @@ public final class TriggerBot extends Module implements AttackListener {
             return;
          }
 
-         if (!(this.mc.field_1765 instanceof class_3966 aimed) || !Fight.goesOn(aimed.method_17782())) {
+         if (!(this.mc.field_1765 instanceof class_3966 aimed) || this.afterHit.getValue() && !Fight.goesOn(aimed.method_17782())) {
             return;
          }
 

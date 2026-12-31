@@ -1,6 +1,7 @@
 package dev.lvstrng.FrTlean.module.modules.spear;
 
 import dev.lvstrng.FrTlean.FrTlean;
+import dev.lvstrng.FrTlean.event.events.HudListener;
 import dev.lvstrng.FrTlean.event.events.TickListener;
 import dev.lvstrng.FrTlean.module.Category;
 import dev.lvstrng.FrTlean.module.Module;
@@ -24,9 +25,9 @@ import net.minecraft.class_746;
  * Falling onto a player: a raised shield is broken with the axe first, then the mace lands.
  *
  * <p>The blow of the axe is swallowed by the shield, so it does not protect him from the mace that follows. What the fall adds to the mace does not depend
- * on the attack bar, that is why it still hits hard right after the axe. The head is never turned: he has to be under the crosshair.
+ * on the attack bar, that is why it still hits hard right after the axe. He has to be under the crosshair; only Spear Aim helps with that.
  */
-public final class StunSlam extends Module implements TickListener {
+public final class StunSlam extends Module implements TickListener, HudListener {
    /** Ticks after a slam before the next one may begin. */
    private static final int REST = 10;
    /** Ticks the mace waits for him to come under the crosshair again. */
@@ -39,6 +40,15 @@ public final class StunSlam extends Module implements TickListener {
       .setDescription(EncryptedString.of("Uses the axe first when he holds his shield up"));
    private final BooleanSetting takeMace = new BooleanSetting(EncryptedString.of("Take Mace"), true)
       .setDescription(EncryptedString.of("Also when you hold something else: it takes the mace and goes back to your slot. Off: only with the mace in your hand"));
+   private final BooleanSetting aim = new BooleanSetting(EncryptedString.of("Spear Aim"), false)
+      .setDescription(EncryptedString.of("While you fall it helps your crosshair to the player you hit last. Only in the fall"));
+   private final NumberSetting aimSpeed = new NumberSetting(EncryptedString.of("Aim Speed"), 1.0, 10.0, 5.0, 0.1)
+      .setDescription(EncryptedString.of("Spear Aim: how fast it drifts to him. It starts softly and slows down before it is there"));
+   private final NumberSetting aimRange = new NumberSetting(EncryptedString.of("Aim Range"), 3.0, 40.0, 20.0, 1.0)
+      .setDescription(EncryptedString.of("Spear Aim: how far away he may be, in blocks"));
+   private final NumberSetting aimFov = new NumberSetting(EncryptedString.of("Aim FOV"), 5.0, 180.0, 90.0, 1.0)
+      .setDescription(EncryptedString.of("Spear Aim: only helps while he is this near to your crosshair, in degrees"));
+   private final SpearAim spear = new SpearAim();
    private final SlotTrip trip = new SlotTrip();
    private boolean slam;
    private int clock;
@@ -52,20 +62,23 @@ public final class StunSlam extends Module implements TickListener {
          -1,
          Category.SPEAR_MACE
       );
-      this.addSettings(new Setting[]{this.minFall, this.delay, this.breakShield, this.takeMace});
+      this.addSettings(new Setting[]{this.minFall, this.delay, this.breakShield, this.takeMace, this.aim, this.aimSpeed, this.aimRange, this.aimFov});
    }
 
    @Override
    public void onEnable() {
       this.stop();
       this.rest = 0;
+      this.spear.fresh();
       this.eventManager.add(TickListener.class, this);
+      this.eventManager.add(HudListener.class, this);
       super.onEnable();
    }
 
    @Override
    public void onDisable() {
       this.eventManager.remove(TickListener.class, this);
+      this.eventManager.remove(HudListener.class, this);
       this.stop();
       super.onDisable();
    }
@@ -73,6 +86,16 @@ public final class StunSlam extends Module implements TickListener {
    @Override
    public void onHold() {
       this.stop();
+      this.spear.rest();
+   }
+
+   @Override
+   public void onRenderHud(HudListener.HudEvent event) {
+      if (this.aim.getValue()) {
+         this.spear.aim(event.delta, this.aimSpeed.getValueFloat(), this.aimRange.getValue(), this.aimFov.getValue());
+      } else {
+         this.spear.rest();
+      }
    }
 
    private void stop() {

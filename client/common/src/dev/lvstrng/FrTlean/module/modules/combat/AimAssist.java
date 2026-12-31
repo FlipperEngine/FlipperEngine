@@ -11,6 +11,7 @@ import dev.lvstrng.FrTlean.module.setting.ModeSetting;
 import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
+import dev.lvstrng.FrTlean.utils.Fight;
 import dev.lvstrng.FrTlean.utils.Hand;
 import dev.lvstrng.FrTlean.utils.Have;
 import dev.lvstrng.FrTlean.utils.Human;
@@ -59,6 +60,8 @@ public final class AimAssist extends Module implements HudListener, MouseMoveLis
       );
    private final BooleanSetting stopOnRightClick = new BooleanSetting(EncryptedString.of("Stop On Right Click"), true)
       .setDescription(EncryptedString.of("Stops aiming the moment you hold right click (shield, eating, placing) and starts again when you let go"));
+   private final BooleanSetting afterHit = new BooleanSetting(EncryptedString.of("After My Hit"), false)
+      .setDescription(EncryptedString.of("On: it only aims at the player you hit last with your own mouse. Off: at the nearest one"));
    private final NumberSetting stick = new NumberSetting(EncryptedString.of("Stick"), 0.0, 100.0, 80.0, 1.0)
       .setDescription(EncryptedString.of("How well the crosshair goes along with the player once it is on him. A hard pull of your mouse always gets away"));
    private final NumberSetting mistakes = new NumberSetting(EncryptedString.of("Mistakes"), 0.0, 40.0, 14.0, 1.0)
@@ -128,7 +131,7 @@ public final class AimAssist extends Module implements HudListener, MouseMoveLis
       var1.setDescription(EncryptedString.of("Skip one sword type only. All other swords work normally. NONE = every sword works."));
       SwordGuard.aimExclude = var1;
       this.addSetting(SwordGuard.aimExclude);
-      this.addSettings(this.stick, this.mistakes);
+      this.addSettings(this.stick, this.mistakes, this.afterHit);
    }
 
    @Override
@@ -223,6 +226,15 @@ public final class AimAssist extends Module implements HudListener, MouseMoveLis
 
    /** Stays with the same player while he is around the crosshair, so two players side by side do not pull it to and fro. */
    private class_1657 choose() {
+      if (this.afterHit.getValue()) {
+         class_1657 rival = Fight.rival();
+         return rival != null
+               && rival.method_5739(this.mc.field_1724) <= this.radius.getValue()
+               && rival.method_6057(this.mc.field_1724) == this.seeOnly.getValue()
+            ? rival
+            : null;
+      }
+
       class_1657 nearest = WorldUtils.findNearestPlayer(this.mc.field_1724, this.radius.getValueFloat(), this.seeOnly.getValue(), true);
       if (this.stickyAim.getValue()
          && this.mc.field_1724.method_6052() instanceof class_1657 attacked
