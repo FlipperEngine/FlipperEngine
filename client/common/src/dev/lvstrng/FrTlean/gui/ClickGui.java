@@ -1520,7 +1520,7 @@ public final class ClickGui extends BaseScreen {
          float press = 1.0F - 0.03F * (1.0F - since(value.pressedAt, 160.0));
          float w = PANE_WIDTH * press;
          float tall = 42.0F * press;
-         rect(context, over && !done ? fade(mix(this.style.accent, this.style.quiet, 0.35F), alpha) : accent, this.px + (PANE_WIDTH - w) / 2.0F, middle - tall / 2.0F, w, tall, this.style == MenuStyle.ANIME_FLOWERS ? 21.0F : 12.0F);
+         rect(context, over && !done ? fade(mix(this.style.accent, this.style.quiet, 0.35F), alpha) : accent, this.px + (PANE_WIDTH - w) / 2.0F, middle - tall / 2.0F, w, tall, this.style == MenuStyle.ANIME_FLOWERS || this.style == MenuStyle.ROSE ? 21.0F : 12.0F);
          String now = fit(font, done ? "Done" : setting.getName(), 21.0F, w - 24.0F);
          text(context, font, now, this.px + (PANE_WIDTH - font.width(now, 21.0F)) / 2.0F, middle, 21.0F, fade(this.style.over(), alpha));
       } else if (setting instanceof ColorSetting value) {
@@ -1724,7 +1724,7 @@ public final class ClickGui extends BaseScreen {
    // Mouse and keyboard
 
    private PictureRoom room() {
-      return this.rooms.get(this.style);
+      return this.rooms.get(this.style == MenuStyle.ROSE ? MenuStyle.ANIME_FLOWERS : this.style);
    }
 
    private final java.util.Map<ColorSetting, float[]> strips = new java.util.IdentityHashMap<>();

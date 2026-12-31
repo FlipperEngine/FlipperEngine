@@ -12,6 +12,8 @@ enum MenuStyle {
    WHITE_LILY("", new Color(0xFFFFFF), new Color(0x101012), new Color(0x4A4B50), new Color(0x101012), UiFont.HOST_BOLD, UiFont.WIDE, UiFont.HOST),
    BEHIND_GLASS("", new Color(0xFFFFFF), new Color(0x0D0D0F), new Color(0x4C4C52), new Color(0x0D0D0F), UiFont.HOST_BOLD, UiFont.WIDE, UiFont.HOST),
    LATE_NIGHT("chrome-", new Color(0x090B13), new Color(0xF3F5FF), new Color(0xA9AFCB), new Color(0xD6DEFF), UiFont.HOST_BOLD, UiFont.WIDE, UiFont.HOST),
+   /** The flowers on black: what the pupil of the pink eye shows. */
+   ROSE("", new Color(0x14060D), new Color(0xFFF0F6), new Color(0xD3A0B7), new Color(0xFF8FBB), UiFont.MARU, UiFont.MARU, UiFont.MARU),
    /** The chrome look in the colours of the Theme module, which are mixed anew for every frame. */
    THEMED("chrome-", new Color(0x050506), new Color(0xF6F6F7), new Color(0xA2A3A8), new Color(0xFFFFFF), UiFont.HOST_BOLD, UiFont.WIDE, UiFont.HOST);
 
@@ -44,7 +46,7 @@ enum MenuStyle {
    }
 
    boolean dark() {
-      return this == CHROME_EYE || this == LATE_NIGHT || this == THEMED && bright(this.paper) < 0.45F;
+      return this == CHROME_EYE || this == LATE_NIGHT || this == ROSE || this == THEMED && bright(this.paper) < 0.45F;
    }
 
    private static float bright(Color color) {
@@ -100,7 +102,7 @@ enum MenuStyle {
 
    /** A picture with flowers falling through it takes the place of the eye. */
    boolean flowers() {
-      return this == ANIME_FLOWERS || this == WHITE_LILY;
+      return this == ANIME_FLOWERS || this == WHITE_LILY || this == ROSE;
    }
 
    /** Only a picture behind the menu, with ordinary switches. */
@@ -120,11 +122,21 @@ enum MenuStyle {
 
    static MenuStyle current() {
       if (!MenuPreview.active()) {
-         return Theme.active() ? THEMED.dressed() : CHROME_EYE;
+         return Theme.active() ? THEMED.dressed() : CHROME_EYE.plainly();
       }
 
       MenuStyle look = of(MenuPreview.style.getMode());
       return Theme.active() ? look.colored() : look.plainly();
+   }
+
+   /** The look inside the pupil of the large eye. It is black there, so a light look needs a dark one that goes with it. */
+   MenuStyle pupil() {
+      if (this.dark()) {
+         return this;
+      }
+
+      MenuStyle look = this == ANIME_FLOWERS ? ROSE : CHROME_EYE;
+      return this.themed ? look.colored() : look.plainly();
    }
 
    static MenuStyle of(MenuPreview.Style style) {

@@ -35,6 +35,8 @@ final class IrisView {
    private static final float WHITE = 900.0F;
    private static final Color GOLD = new Color(0xD8C7A6);
    private static final Color SILVER = new Color(0xB4C0D2);
+   /** The pink eye that goes with the flowers: the iris, around the pupil, what lights up, its shade, what is between the fibres, and their glow. */
+   private static final Color[] PINK = {new Color(0xF08DB6), new Color(0xFFD3C4), new Color(0xFFC4DC), new Color(0x2C0A1B), new Color(0x7A2C50), new Color(0xFF6FA8)};
    private static final int ROUND = 360;
 
    private final ClickGui gui;
@@ -98,19 +100,19 @@ final class IrisView {
 
       float inner = wide * (0.965F + 0.035F * gui.glide("iris pupil", focus != null ? 0.0F : 1.0F, 14.0F));
       this.white(context, alpha);
-      this.disc(context, X, Y, RIM - 3.0F, ClickGui.fade(Color.BLACK, alpha));
+      this.disc(context, X, Y, RIM - 3.0F, ClickGui.fade(pink(style) ? PINK[3] : Color.BLACK, alpha));
       this.iris(context, first, middle, inner - 3.0F, lookX, lookY, alpha);
       this.disc(context, X + lookX, Y + lookY, inner, ClickGui.fade(Color.BLACK, alpha));
       this.circle(context, X + lookX, Y + lookY, inner, 9.0F, ClickGui.fade(Color.BLACK, 0.75F * alpha));
       if (pane > 0.0F) {
-         this.circle(context, X + lookX, Y + lookY, inner - 5.0F, 2.6F, ClickGui.fade(this.inside(style).accent, 0.85F * pane * alpha));
+         this.circle(context, X + lookX, Y + lookY, inner - 5.0F, 2.6F, ClickGui.fade(style.pupil().accent, 0.85F * pane * alpha));
       }
 
       this.shine(context, inner, lookX, lookY, alpha * opening);
 
       this.names(context, modules, first, middle, turned, alpha);
       this.sections(context, alpha);
-      gui.style = this.inside(style);
+      gui.style = style.pupil();
       if (pane < 0.5F) {
          this.middle(context, modules, focus, X + lookX, Y + lookY, alpha * opening * (1.0F - pane * 2.0F));
       }
@@ -148,11 +150,6 @@ final class IrisView {
       }
 
       return under >= 0 ? modules.get(under) : null;
-   }
-
-   /** The pupil is black in every look, so what is in it needs light words. */
-   private MenuStyle inside(MenuStyle style) {
-      return style.dark() ? style : MenuStyle.CHROME_EYE;
    }
 
    /** Left and right end of a module's name, how high it is, and its size. */
@@ -444,9 +441,10 @@ final class IrisView {
       MenuStyle style = this.gui.style;
       boolean dark = style.dark();
       Color lit = dark ? ClickGui.mix(new Color(0x3C3E45), style.accent, style.themed ? 0.10F : 0.0F) : ClickGui.mix(Color.WHITE, style.paper, 0.4F);
+      Color shade = pink(style) ? PINK[3] : Color.BLACK;
       float[] at = {RIM - 6.0F, RIM + (dark ? 30.0F : 15.0F), RIM + (dark ? 190.0F : 60.0F), WHITE};
       int[] tint = {
-         ClickGui.fade(Color.BLACK, alpha).getRGB(), ClickGui.fade(ClickGui.mix(Color.BLACK, lit, dark ? 0.78F : 0.90F), 0.96F * alpha).getRGB(), ClickGui.fade(lit, 0.90F * alpha).getRGB(),
+         ClickGui.fade(shade, alpha).getRGB(), ClickGui.fade(ClickGui.mix(shade, lit, dark ? 0.78F : 0.90F), 0.96F * alpha).getRGB(), ClickGui.fade(lit, 0.90F * alpha).getRGB(),
          ClickGui.fade(dark ? ClickGui.mix(lit, Color.BLACK, 0.7F) : lit, 0.0F).getRGB()
       };
       int n = 0;
@@ -487,6 +485,10 @@ final class IrisView {
       return this.put(n, X + ca * out, Y + sa * out, u, under, outA);
    }
 
+   private static boolean pink(MenuStyle style) {
+      return style == MenuStyle.ANIME_FLOWERS && !style.themed;
+   }
+
    /** How much of its module's light a place of the iris has; at runs downwards from the left in steps of a module. */
    private float glow(float at, int first, float middle) {
       float place = at + middle;
@@ -503,13 +505,16 @@ final class IrisView {
    /** The iris is one unrolled picture, stretched between the pupil and the white: it folds together by itself when the pupil widens. */
    private void iris(class_332 context, int first, float middle, float wide, float lookX, float lookY, float alpha) {
       MenuStyle style = this.gui.style;
-      Color main = style.themed ? style.accent : SILVER;
-      Color heart = style.themed ? ClickGui.mix(Theme.other(), GOLD, 0.25F) : GOLD;
-      Color lit = style.themed ? ClickGui.mix(style.accent, Color.WHITE, 0.12F) : Color.WHITE;
+      Color main = style.themed ? style.accent : pink(style) ? PINK[0] : SILVER;
+      Color heart = style.themed ? ClickGui.mix(Theme.other(), GOLD, 0.25F) : pink(style) ? PINK[1] : GOLD;
+      Color lit = style.themed ? ClickGui.mix(style.accent, Color.WHITE, 0.12F) : pink(style) ? PINK[2] : Color.WHITE;
       Color[] tint = {heart, ClickGui.mix(heart, main, 0.55F), main, main};
       float[] v = {0.0F, 0.30F, 0.70F, 1.0F};
 
-      for (int pass = 0; pass < 2; pass++) {
+      // The pink eye is a light one: all of it glows a little, and what is between its fibres is pink too.
+      boolean pink = pink(style);
+
+      for (int pass = 0; pass < (pink ? 3 : 2); pass++) {
          int n = 0;
 
          for (int i = 0; i < ROUND; i++) {
@@ -524,7 +529,7 @@ final class IrisView {
                glow[side] = this.glow((float)((Math.PI - angle) / STEP), first, middle);
             }
 
-            if (pass == 1 && glow[0] <= 0.0F && glow[1] <= 0.0F) {
+            if (pass == 1 && !pink && glow[0] <= 0.0F && glow[1] <= 0.0F) {
                continue;
             }
 
@@ -539,6 +544,8 @@ final class IrisView {
                   int ring = c < 2 ? band : band + 1;
                   color[c] = pass == 0
                      ? ClickGui.fade(new Color(light(tint[ring], shade[side] * (1.0F - 0.25F * glow[side]))), alpha).getRGB()
+                     : pass == 2 ? light(PINK[4], shade[side] * (ring == 3 ? 0.35F : 1.0F) * alpha)
+                     : pink ? light(ClickGui.mix(ring == 0 ? PINK[1] : PINK[5], lit, glow[side]), Math.max(shade[side] * 0.95F, glow[side]) * alpha)
                      : light(ring == 0 ? ClickGui.mix(lit, heart, 0.5F) : lit, glow[side] * 0.88F * alpha);
                }
 
@@ -547,13 +554,13 @@ final class IrisView {
                   float down = v[c < 2 ? band : band + 1];
                   float radius = wide + (RIM - wide) * down;
                   n = this.put(
-                     n, X + lookX * (1.0F - down) + (float)Math.cos(angle) * radius, Y + lookY * (1.0F - down) + (float)Math.sin(angle) * radius, c == 0 || c == 3 ? u : far, down, color[c]
+                     n, X + lookX * (1.0F - down) + (float)Math.cos(angle) * radius, Y + lookY * (1.0F - down) + (float)Math.sin(angle) * radius, pass == 2 ? 0.5F : c == 0 || c == 3 ? u : far, pass == 2 ? 0.5F : down, color[c]
                   );
                }
             }
          }
 
-         IRIS.corners(context, this.corners, this.colors, n, pass == 1);
+         (pass == 2 ? ClickGui.LINE : IRIS).corners(context, this.corners, this.colors, n, pass > 0);
       }
    }
 
