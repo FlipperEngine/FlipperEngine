@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import net.minecraft.class_1011;
 import net.minecraft.class_1268;
+import net.minecraft.class_1297;
 import net.minecraft.class_1306;
 import net.minecraft.class_1309;
 import net.minecraft.class_243;
@@ -16,6 +17,7 @@ import net.minecraft.class_2960;
 import net.minecraft.class_4050;
 import net.minecraft.class_4587;
 import net.minecraft.class_4588;
+import net.minecraft.class_4597;
 import net.minecraft.class_4608;
 import net.minecraft.class_591;
 import net.minecraft.class_630;
@@ -70,7 +72,7 @@ public final class Doll {
       reader.start();
    }
 
-   private static class_1011[] levels(class_1011 image) {
+   static class_1011[] levels(class_1011 image) {
       class_1011[] all = new class_1011[LEVELS];
       all[0] = image;
 
@@ -105,6 +107,11 @@ public final class Doll {
    /** Whether this one is drawn as the doll. */
    public static boolean is(Object player) {
       return player != null && mesh != null && !broken && (player == FrTlean.mc.field_1724 ? Cosmetic.on() : Looks.doll(player));
+   }
+
+   /** Asked by the game before it draws flames around somebody: porcelain does not burn. */
+   public static boolean burns(boolean own, class_1297 who) {
+      return own && !is(who);
    }
 
    private static DollPose pose(class_742 player) {
@@ -157,6 +164,22 @@ public final class Doll {
       // In the inventory she is many times larger than in the world, and seen straight on
       boolean level = m.m00() * m.m00() + m.m01() * m.m01() + m.m02() * m.m02() > 16.0F;
       mesh.draw(bones, view, level, blink, only, (x, y, z, color, u, v, nx, ny, nz) -> pen.method_23919(x, y, z, color, u, v, overlay, light, nx, ny, nz));
+   }
+
+   /** A doll of her own, with nobody inside, and only once she has been read. */
+   static DollPose another() {
+      return mesh == null ? null : new DollPose(mesh.pivots, mesh.parents);
+   }
+
+   /** Draws that one, her feet on the origin and her front to -z. */
+   static void stand(class_4587 at, class_4597 buffers, int light, DollPose own, DollPose.In in) {
+      float[] bones = new float[DollPose.BONES * 12];
+      own.pose(in, bones);
+      at.method_22903();
+      at.method_22905(-0.9375F, -0.9375F, 0.9375F);
+      at.method_22904(0.0, -1.501, 0.0);
+      paint(at.method_23760(), Draw.buffer(buffers, Draw.meshLayer(TEXTURE)), bones, null, blinks(), 0, light, class_4608.field_21444);
+      at.method_22909();
    }
 
    /** The bare arm in front of the eyes: her sleeve, arm and hand, ending where the game's arm would. */

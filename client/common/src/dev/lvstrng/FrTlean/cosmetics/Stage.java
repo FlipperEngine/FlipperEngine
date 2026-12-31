@@ -9,6 +9,7 @@ import dev.lvstrng.FrTlean.gui.UiFont;
 import dev.lvstrng.FrTlean.module.Category;
 import dev.lvstrng.FrTlean.module.Module;
 import dev.lvstrng.FrTlean.module.modules.cosmetics.Cosmetic;
+import dev.lvstrng.FrTlean.module.modules.render.SwingAnimation;
 import dev.lvstrng.FrTlean.module.modules.sword.SwordBot;
 import dev.lvstrng.FrTlean.module.modules.vfx.Cape;
 import dev.lvstrng.FrTlean.module.modules.vfx.Effect;
@@ -21,6 +22,7 @@ import flipperv2.rt.Draw;
 import flipperv2.rt.Mc;
 import java.awt.Color;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
 import net.minecraft.class_243;
@@ -44,7 +46,7 @@ public final class Stage {
    private static final int RIGHT_LEG = 4;
    private static final int LEFT_LEG = 5;
    /** Where the picture of each part and of what is worn over it starts on a skin. */
-   private static final int[][] SKIN = {{0, 0, 32, 0}, {16, 16, 16, 32}, {40, 16, 40, 32}, {32, 48, 48, 48}, {0, 16, 0, 32}, {16, 48, 0, 48}};
+   static final int[][] SKIN = {{0, 0, 32, 0}, {16, 16, 16, 32}, {40, 16, 40, 32}, {32, 48, 48, 48}, {0, 16, 0, 32}, {16, 48, 0, 48}};
    private static final float DISTANCE = 6.0F;
    private static final class_2960[] OBSIDIAN = block("obsidian", "obsidian", "obsidian");
    private static final class_2960[] ANCHOR = block("respawn_anchor_top_off", "respawn_anchor_side0", "respawn_anchor_bottom");
@@ -86,7 +88,7 @@ public final class Stage {
 
    /** Whether this one can be shown here. */
    public static boolean fits(Module module) {
-      return module.getCategory() == Category.VFX || doll(module) || module instanceof SwordBot;
+      return module.getCategory() == Category.VFX || doll(module) || module instanceof SwordBot || module instanceof SwingAnimation;
    }
 
    private static class_2960[] block(String top, String side, String bottom) {
@@ -151,6 +153,11 @@ public final class Stage {
 
       if (wanted instanceof SwordBot bot) {
          this.duel(context, bot, x, y, width, height, delta, alpha);
+         return;
+      }
+
+      if (wanted instanceof SwingAnimation swings) {
+         this.hands(context, swings, x, y, width, height, scale, delta, alpha);
          return;
       }
 
@@ -502,6 +509,135 @@ public final class Stage {
 
       String style = bot.style().replace('_', ' ');
       ClickGui.text(context, UiFont.HOST_BOLD, style, x + 14.0F, y + height - 17.0F, 16.0F, new Color(255, 255, 255, Math.round(170.0F * alpha)));
+   }
+
+   // The hand on the stage of the swing animation
+
+   private static final class_2960 CRYSTAL = class_2960.method_60655("minecraft", "textures/item/end_crystal.png");
+   private static final class_2960 PICKAXE = class_2960.method_60655("minecraft", "textures/item/diamond_pickaxe.png");
+   private static final class_2960[] MINED = block("stone", "stone", "stone");
+   /** The three things a swing is seen at, and how long each of them takes. */
+   private static final String[] SHOWN = {"Fighting", "Crystals", "Mining"};
+   private static final double LONG = 3.6;
+
+   /** Out of the player's own eyes: a rival, then crystals, then a block, each hit with the style and the speed that are set right now. */
+   private void hands(class_332 context, SwingAnimation swings, float x, float y, float width, float height, float scale, double delta, float alpha) {
+      this.round = (this.round + delta) % (LONG * SHOWN.length);
+      int what = (int)(this.round / LONG);
+      double t = this.round - what * LONG;
+      double lasts = swings.lasts();
+      // While mining the hand never stops; otherwise there is a pause between the hits
+      double every = what == 2 ? lasts : Math.max(what == 0 ? 0.85 : 0.45, lasts + 0.12);
+      double since = t - 0.35;
+      int hits = since < 0.0 ? 0 : (int)(since / every);
+      double past = since < 0.0 ? 9.0 : since - hits * every;
+      float swing = past < lasts ? (float)(past / lasts) : 0.0F;
+      float shown = alpha * (float)Math.max(0.0, Math.min(1.0, Math.min(t / 0.18, (LONG - t) / 0.18)));
+      class_243 eye = new class_243(0.0, 1.62, 0.0);
+      double down = Math.toRadians(what == 0 ? 6.0 : what == 1 ? 11.0 : 24.0);
+      Matrix4f camera = new Matrix4f().rotateX((float)down);
+      if (this.turned != 0.0) {
+         camera.rotateY((float)Math.toRadians(Math.max(-25.0, Math.min(25.0, this.turned))));
+      }
+
+      Function<class_243, Vector3f> view = at -> camera.transformDirection(at.method_1020(eye).method_46409());
+      float zoom = height * 0.80F;
+      float middleX = x + width / 2.0F;
+      float middleY = y + height * 0.5F;
+      if (what == 0) {
+         // He is hit at the start of a swing, as in the game: red, and thrown back a little
+         double struck = since < 0.0 ? 9.0 : past;
+         double back = 0.55 * (1.0 - Math.exp(-struck * 9.0)) * Math.exp(-Math.max(0.0, struck - 0.18) * 5.0);
+         double air = struck / 0.32;
+         class_243 him = new class_243(0.0, air < 1.0 ? 0.24 * 4.0 * air * (1.0 - air) : 0.0, -2.55 - back);
+         this.yaw = 0.0;
+         this.hurt = Math.max(0.0, 1.0 - struck / 0.42);
+         this.steps += delta * 6.0;
+         this.pace = 0.30;
+         Matrix4f[] parts = this.pose(camera, eye, him, 0.0, air < 1.0, false);
+         Vfx.Box[] boxes = Vfx.boxes(false);
+         float[] depths = new float[6];
+
+         for (int i = 0; i < 6; i++) {
+            depths[i] = middle(parts[i], boxes[i]).z;
+         }
+
+         this.sheet.begin(middleX, middleY, zoom, depths);
+         this.sheet.around(Sheet.FLOOR);
+         this.disc(camera, eye, new class_243(0.0, 0.0, -2.55), 1.9F, Vfx.GLOW, true, Vfx.light(0.16F));
+         this.disc(camera, eye, new class_243(0.0, 0.0, him.field_1350), 0.62F, Vfx.SOFT, false, 0x90000000);
+         this.sheet.around(null);
+         int tint = red(this.hurt > 0.0);
+
+         for (int i = 0; i < 6; i++) {
+            this.box(i, RIVAL, parts[i], boxes[i], SKIN[i][0], SKIN[i][1], 0.0F, tint);
+            this.box(i, RIVAL, parts[i], boxes[i], SKIN[i][2], SKIN[i][3], i == HEAD ? 0.5F : 0.25F, tint);
+         }
+      } else {
+         float[] none = new float[6];
+         Arrays.fill(none, -1000.0F);
+         this.sheet.begin(middleX, middleY, zoom, none);
+         class_243 at = new class_243(-0.15, 0.0, what == 1 ? -2.75 : -2.35);
+         this.sheet.around(Sheet.FLOOR);
+         this.disc(camera, eye, at, 2.0F, Vfx.GLOW, true, Vfx.light(0.16F));
+         this.sheet.around(null);
+         if (what == 2) {
+            this.cube(1, view, at.field_1352, 0.0, at.field_1350, MINED, null);
+         } else {
+            this.cube(1, view, at.field_1352, 0.0, at.field_1350, OBSIDIAN, null);
+            // One swing puts a crystal down, the next one blows it up
+            boolean stands = since >= 0.0 && hits % 2 == 0;
+            if (stands) {
+               this.standing(camera, view, at.method_1031(0.0, 1.0, 0.0), 0.85F);
+            } else if (since >= 0.0 && past < 0.30) {
+               float gone = (float)(past / 0.30);
+               this.sheet.at(12);
+               Vfx.billboard(this.sheet.pen(Vfx.GLOW, true), view.apply(at.method_1031(0.0, 1.55, 0.0)), 0.7F + 1.5F * gone, 0.0F, Vfx.light(0.85F * (1.0F - gone)));
+               this.sheet.around(null);
+            }
+         }
+      }
+
+      this.sheet.draw(context, Draw.pose(context).method_23760().method_23761(), shown);
+      this.held(context, swings, what == 0 ? SWORD : what == 1 ? CRYSTAL : PICKAXE, swing, middleX - width * 0.07F, middleY, height * 0.714F, shown);
+      ClickGui.text(context, UiFont.HOST_BOLD, SHOWN[what], x + 14.0F, y + height - 17.0F, 16.0F, new Color(255, 255, 255, Math.round(170.0F * shown)));
+   }
+
+   /** The game's own crystal, two frames and a core that turn in each other. */
+   private void standing(Matrix4f camera, Function<class_243, Vector3f> view, class_243 at, float size) {
+      Vector3f from = view.apply(at.method_1031(0.0, 0.62 + 0.08 * Math.sin(this.time * 4.0), 0.0));
+      class_4587 pose = new class_4587();
+      pose.method_34425(new Matrix4f().translation(from).mul(new Matrix4f().set3x3(camera)).scale(size));
+      Vfx.plainCrystal(this.sheet, pose, (float)(this.time * 20.0));
+   }
+
+   /** The item in the hand: its picture, a pixel thick, moved by the very same code as in the game. */
+   private void held(class_332 context, SwingAnimation swings, class_2960 texture, float swing, float x, float y, float zoom, float alpha) {
+      class_4587 pose = new class_4587();
+      swings.hold(pose, swing);
+      Matrix4f at = pose.method_23760().method_23761();
+      float[] none = new float[6];
+      this.sheet.begin(x, y, zoom, none);
+      int slices = 14;
+      // The slices one behind the other look like one solid thing; the farthest comes first
+      Vector3f centre = at.transformPosition(new Vector3f());
+      boolean front = at.transformDirection(new Vector3f(0.0F, 0.0F, 1.0F)).dot(centre) < 0.0F;
+
+      for (int i = 0; i < slices; i++) {
+         float z = ((float)i / (slices - 1) - 0.5F) / 16.0F * (front ? 1.0F : -1.0F);
+         boolean last = i == slices - 1;
+         int grey = last ? 255 : 150;
+
+         for (int k = 0; k < 4; k++) {
+            int c = front ? k : (4 - k) % 4;
+            float u = c == 0 || c == 3 ? 0.0F : 1.0F;
+            float v = c < 2 ? 1.0F : 0.0F;
+            Vector3f p = at.transformPosition(new Vector3f(u - 0.5F, 0.5F - v, z));
+            this.sheet.over(texture, p.x, p.y, p.z, u, v, 0xFF000000 | grey << 16 | grey << 8 | grey);
+         }
+      }
+
+      this.sheet.draw(context, Draw.pose(context).method_23760().method_23761(), alpha);
    }
 
    /** The sword that this arm holds, the blade pointing ahead. */

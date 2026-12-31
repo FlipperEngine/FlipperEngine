@@ -16,7 +16,6 @@ public final class Mesh {
    public static final Mesh.Material RED_CRYSTAL = new Mesh.Material(-9830394, -1896418, -25958, 14.0, 0.55, true);
    public static final Mesh.Material RED_GEM = new Mesh.Material(-10878968, -3141604, -34176, 30.0, 0.9, true);
    public static final Mesh.Material BONE = new Mesh.Material(-16248812, -15257030, -10575958, 12.0, 0.35, false);
-   public static final Mesh.Material CHROME_DARK = new Mesh.Material(-15329252, -10591124, -2038550, 40.0, 0.9, false);
    public static final Mesh.Material TEAL = new Mesh.Material(-15836574, -13646641, -4785153, 16.0, 0.6, true);
 
    public void tri(double[] var1, double[] var2, double[] var3, double[] var4, double[] var5, double[] var6, Mesh.Material var7) {

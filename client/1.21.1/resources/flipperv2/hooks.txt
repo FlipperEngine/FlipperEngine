@@ -57,3 +57,5 @@ REDIRECT_INVOKE	net/minecraft/class_761	method_3269(Lnet/minecraft/class_4184;)V
 ARG	net/minecraft/class_758	method_3211	-	2	dev/lvstrng/FrTlean/boost/Horizon	reach	(Ljava/lang/Object;Ljava/lang/Object;FZF)F	0	0
 REDIRECT_INVOKE	net/minecraft/class_758	method_3211	Lcom/mojang/blaze3d/systems/RenderSystem;setShaderFogStart(F)V	-1	flipperv2/rt/Boosts	fogStart	(F)V	0	0
 SKIP	net/minecraft/class_824	method_3555(Lnet/minecraft/class_2586;FLnet/minecraft/class_4587;Lnet/minecraft/class_4597;)V	-	-1	dev/lvstrng/FrTlean/boost/Things	hides	(Lnet/minecraft/class_2586;)Z	0	0
+RETURNS	net/minecraft/class_1297	method_5862()Z	-	-1	dev/lvstrng/FrTlean/cosmetics/Doll	burns	(ZLnet/minecraft/class_1297;)Z	0	1
+ARG	net/minecraft/class_759	method_3228(Lnet/minecraft/class_742;FFLnet/minecraft/class_1268;FLnet/minecraft/class_1799;FLnet/minecraft/class_4587;Lnet/minecraft/class_4597;I)V	-	6	dev/lvstrng/FrTlean/module/modules/render/SwingAnimation	low	(Lnet/minecraft/class_742;FFLnet/minecraft/class_1268;FLnet/minecraft/class_1799;F)F	0	0

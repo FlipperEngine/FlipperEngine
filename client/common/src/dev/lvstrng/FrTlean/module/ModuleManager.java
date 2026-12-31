@@ -1,5 +1,6 @@
 package dev.lvstrng.FrTlean.module;
 
+import dev.lvstrng.FrTlean.module.modules.client.KitDetect;
 import dev.lvstrng.FrTlean.module.modules.client.AnimationPreview;
 import dev.lvstrng.FrTlean.module.modules.client.DiscordPresence;
 import dev.lvstrng.FrTlean.module.modules.client.EyeScreen;
@@ -103,17 +104,8 @@ public final class ModuleManager implements ButtonListener {
       this.add(new SwordAutoWTap());
       this.add(new SwordAutoJumpReset());
       this.gap(7);
-      this.add(new KillEffect(KillEffect.Kind.WASHING_MACHINE, "Washing Machine", "A washing machine pops up, sucks him in, washes him and vanishes"));
-      this.add(new KillEffect(KillEffect.Kind.LIMB_BURST, "Limb Burst", "His head, arms and legs pop off and bounce around, cartoon style"));
-      this.add(new KillEffect(KillEffect.Kind.LIGHTNING, "Lightning Strike", "A storm cloud strikes him three times; he burns black and crumbles to ash"));
-      this.add(
-         new KillEffect(KillEffect.Kind.ROCKET, "Rocket Launch", "A rocket rises under him, rumbles, launches him into the sky and bursts into fireworks")
-      );
-      this.add(new KillEffect(KillEffect.Kind.BLACK_HOLE, "Black Hole", "A black hole opens above him and pulls him in, stretching, then closes with a flash"));
-      this.add(new KillEffect(KillEffect.Kind.ICE_SHATTER, "Ice Shatter", "He freezes inside a block of ice that cracks and shatters into shards"));
-      this.add(new KillEffect(KillEffect.Kind.BALLOONS, "Balloon Escape", "Balloons carry him up into the sky, then pop one by one into confetti"));
-      this.add(new KillEffect(KillEffect.Kind.GRAVE, "Grave Rise", "A tombstone rises, he sinks into his grave and his little ghost floats away"));
-      this.add(new KillEffect(KillEffect.Kind.ANVIL, "Anvil Drop", "A giant anvil falls and squashes him flat, cartoon style, dizzy stars included"));
+      // The first nine kill effects were here.
+      this.gap(9);
       this.gap(2);
       // PlayerShare was here.
       this.gap(1);
@@ -174,6 +166,10 @@ public final class ModuleManager implements ButtonListener {
       this.gap(1);
       // SlideDown was here.
       this.gap(1);
+      this.add(new KillEffect(KillEffect.Kind.SHUTTLE, "Space Shuttle", "A space shuttle full of muscles glides in, takes him with both arms, pulls him up twice and flies off with him"));
+      this.add(new KillEffect(KillEffect.Kind.GOLD, "Golden Statue", "He freezes into solid gold, tips over, hits the ground hard and crumbles away"));
+      this.add(new KillEffect(KillEffect.Kind.EYES, "Doll And Eyes", "The Doll floats down, and the two chrome eyes around her go to his left and right and carry him away"));
+      this.add(new KitDetect());
    }
 
    public List<Module> getModules() {

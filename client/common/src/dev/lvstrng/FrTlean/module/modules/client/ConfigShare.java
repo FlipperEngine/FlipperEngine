@@ -314,6 +314,7 @@ public final class ConfigShare extends Module {
             }
          }
       });
+      FrTlean.INSTANCE.getModuleManager().getModule(KitDetect.class).again();
       this.result.setValue("Loaded " + many((int)on.values().stream().filter(wanted -> wanted).count(), "module") + ", " + many(changed, "change"));
    }
 

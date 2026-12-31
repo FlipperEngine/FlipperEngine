@@ -3,6 +3,7 @@ package dev.lvstrng.FrTlean;
 import dev.lvstrng.FrTlean.module.modules.client.ConfigShare;
 import dev.lvstrng.FrTlean.module.modules.client.EyeScreen;
 import dev.lvstrng.FrTlean.module.modules.client.FpsBoost;
+import dev.lvstrng.FrTlean.module.modules.client.KitDetect;
 import dev.lvstrng.FrTlean.event.EventManager;
 import dev.lvstrng.FrTlean.gui.ClickGui;
 import dev.lvstrng.FrTlean.managers.FriendManager;
@@ -38,6 +39,7 @@ public final class FrTlean {
       ConfigShare.snapshotDefaults();
       this.moduleManager.getModule(EyeScreen.class).setEnabled(true);
       this.moduleManager.getModule(FpsBoost.class).setEnabled(true);
+      this.moduleManager.getModule(KitDetect.class).setEnabled(true);
    }
 
    public ModuleManager getModuleManager() {

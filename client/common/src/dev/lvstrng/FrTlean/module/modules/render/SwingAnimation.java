@@ -7,14 +7,20 @@ import dev.lvstrng.FrTlean.module.setting.ModeSetting;
 import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
+import net.minecraft.class_1268;
 import net.minecraft.class_1306;
 import net.minecraft.class_1309;
+import net.minecraft.class_1792;
+import net.minecraft.class_1799;
 import net.minecraft.class_4587;
+import net.minecraft.class_742;
 import net.minecraft.class_7833;
 
 /** How the item in the hand moves with a hit. Only the picture: when a hit counts and how fast the next one is ready stays the game's. */
 public final class SwingAnimation extends Module {
    private static SwingAnimation instance;
+   private final class_1792[] shown = new class_1792[2];
+   private final long[] since = new long[2];
    private final ModeSetting<SwingAnimation.Style> style = new ModeSetting<>(EncryptedString.of("Style"), SwingAnimation.Style.Smooth, SwingAnimation.Style.class);
    private final NumberSetting speed = (NumberSetting)new NumberSetting(EncryptedString.of("Speed"), 0.2, 3.0, 1.0, 0.1)
       .setDescription(EncryptedString.of("How fast one swing is. 1 is the game's own speed, less is slower"));
@@ -24,7 +30,7 @@ public final class SwingAnimation extends Module {
    public SwingAnimation() {
       super(
          EncryptedString.of("Swing Animation"),
-         EncryptedString.of("Changes how the item in your hand moves when you hit. Only you see it, and your hits stay the same"),
+         EncryptedString.of("Changes how the item in your hand moves when you hit a player, a crystal or a block. Only you see it, and your hits stay the same"),
          -1,
          Category.RENDER
       );
@@ -52,6 +58,50 @@ public final class SwingAnimation extends Module {
 
       me.move(pose, arm == class_1306.field_6183 ? 1.0F : -1.0F, t);
       return true;
+   }
+
+   /**
+    * The game is about to draw a hand. After a hit, and after something was placed, it keeps the hand below the screen for a moment, and the swing with it:
+    * that way a swing was only ever seen while mining. With this on the hand stays up, and only goes down for another item.
+    *
+    * @param low how far down the hand is, from 0 to 1
+    */
+   public static float low(class_742 who, float part, float pitch, class_1268 hand, float swing, class_1799 shown, float low) {
+      SwingAnimation me = instance;
+      if (me == null || !me.isEnabled()) {
+         return low;
+      }
+
+      int side = hand.ordinal();
+      class_1792 item = shown.method_7909();
+      long now = System.nanoTime();
+      if (item != me.shown[side]) {
+         me.shown[side] = item;
+         me.since[side] = now;
+      }
+
+      if (item != who.method_5998(hand).method_7909()) {
+         return low;
+      }
+
+      double up = Math.min(1.0, (now - me.since[side]) / 0.16E9);
+      return Math.min(low, (float)((1.0 - up) * (1.0 - up)));
+   }
+
+   /** For the small stage of the menu: puts the item where the hand holds it, this far into a swing. */
+   public void hold(class_4587 pose, float t) {
+      double root = Math.sqrt(t);
+      pose.method_46416(-0.4F * sin(root) + 0.56F, 0.2F * sin(root * 2.0) - 0.52F, -0.2F * sin(t) - 0.72F);
+      this.move(pose, 1.0F, t);
+      pose.method_46416(1.13F / 16.0F, 3.2F / 16.0F, 1.13F / 16.0F);
+      turn(pose, class_7833.field_40716, -90.0);
+      turn(pose, class_7833.field_40718, 25.0);
+      pose.method_22905(0.68F, 0.68F, 0.68F);
+   }
+
+   /** How many seconds one swing lasts. */
+   public double lasts() {
+      return 0.3 / this.speed.getValue();
    }
 
    private static float sin(double turns) {

@@ -37,6 +37,7 @@ public final class KillEffect extends Module {
    public void onEnable() {
       ON[this.kind.ordinal()] = true;
       KillEffects.ensure();
+      KillEffects.prepare(this.kind);
       super.onEnable();
    }
 
@@ -47,14 +48,8 @@ public final class KillEffect extends Module {
    }
 
    public static enum Kind {
-      WASHING_MACHINE,
-      LIMB_BURST,
-      LIGHTNING,
-      ROCKET,
-      BLACK_HOLE,
-      ICE_SHATTER,
-      BALLOONS,
-      GRAVE,
-      ANVIL;
+      SHUTTLE,
+      GOLD,
+      EYES;
    }
 }

@@ -274,6 +274,22 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
       sheet.around(null);
    }
 
+   /** A crystal on the menu's stage as the game itself draws it. It takes the layers from 2 on. */
+   static void plainCrystal(Sheet sheet, class_4587 pose, float age) {
+      class_4665[][] shells = shells(pose, age);
+
+      for (int side = -1; side <= 1; side += 2) {
+         for (int i = 0; i < 2; i++) {
+            sheet.at(side < 0 ? 2 + i : 6 - i);
+            cube(sheet.pen(CRYSTAL, false), shells[1][i], -1, side, FRAME, true);
+         }
+      }
+
+      sheet.at(4);
+      cube(sheet.pen(CRYSTAL, false), shells[2][0], -1, 1, CORE, true);
+      sheet.around(null);
+   }
+
    /** How high the middle of a crystal is over the ground. */
    private static double floats(float age) {
       float wave = (float)Math.sin(age * 0.2F) / 2.0F + 0.5F;
