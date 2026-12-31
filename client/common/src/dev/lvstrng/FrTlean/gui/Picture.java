@@ -67,6 +67,14 @@ final class Picture {
       return this.texture != null && this.draw(context, x, y, width, height, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, tint);
    }
 
+   /** Many pieces of this picture at once, with one colour each; every corner is x, y, u, v. */
+   void batch(class_332 context, float[] xyuv, int[] argb) {
+      class_1043 texture = this.texture();
+      if (texture != null) {
+         Draw.quads(context, Draw.pose(context).method_23760().method_23761(), texture, xyuv, argb);
+      }
+   }
+
    private class_1043 texture() {
       if (this.texture == null && !this.fits) {
          if (this.image == null) {
