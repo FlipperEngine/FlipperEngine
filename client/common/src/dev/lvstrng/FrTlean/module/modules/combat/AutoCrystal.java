@@ -2,6 +2,7 @@ package dev.lvstrng.FrTlean.module.modules.combat;
 
 import flipperv2.rt.Mc;
 import dev.lvstrng.FrTlean.FrTlean;
+import dev.lvstrng.FrTlean.boost.QuickCrystals;
 import dev.lvstrng.FrTlean.event.events.ItemUseListener;
 import dev.lvstrng.FrTlean.event.events.PacketSendListener;
 import dev.lvstrng.FrTlean.event.events.TickListener;
@@ -25,8 +26,6 @@ import dev.lvstrng.FrTlean.utils.MouseSimulation;
 import dev.lvstrng.FrTlean.utils.TickDelay;
 import dev.lvstrng.FrTlean.utils.WorldUtils;
 import net.minecraft.class_1268;
-import net.minecraft.class_1293;
-import net.minecraft.class_1294;
 import net.minecraft.class_1297;
 import net.minecraft.class_1511;
 import net.minecraft.class_1621;
@@ -363,7 +362,7 @@ public final class AutoCrystal extends Module implements TickListener, ItemUseLi
 
    /** The crystal is as good as gone, so the place is free before the server says so. */
    private void vanish(class_1297 crystal) {
-      if (!this.cantBreakCrystal()) {
+      if (!crystal.method_31481() && !this.cantBreakCrystal()) {
          Mc.kill(crystal);
          crystal.method_31745(class_5529.field_26998);
          crystal.method_36209();
@@ -371,9 +370,7 @@ public final class AutoCrystal extends Module implements TickListener, ItemUseLi
    }
 
    private boolean cantBreakCrystal() {
-      class_1293 var1 = this.mc.field_1724.method_6112(class_1294.field_5911);
-      class_1293 var2 = this.mc.field_1724.method_6112(class_1294.field_5910);
-      return var1 != null && (var2 == null || var2.method_5578() <= var1.method_5578()) && !WorldUtils.isTool(this.mc.field_1724.method_6047());
+      return QuickCrystals.tooWeak(this.mc.field_1724);
    }
 
    private boolean damageTickCheck() {

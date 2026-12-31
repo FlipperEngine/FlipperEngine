@@ -48,15 +48,15 @@ public final class AutoInventoryTotem extends Module implements TickListener, Mo
    private final NumberSetting fastSwitchSlot = new NumberSetting(EncryptedString.of("Fast Switch Slot"), 1.0, 9.0, 1.0, 1.0)
       .setDescription(EncryptedString.of("The hotbar slot Fast Switch fills"));
    private final BooleanSetting mouseTotem = new BooleanSetting(EncryptedString.of("Mouse Totem"), false)
-      .setDescription(EncryptedString.of("In the inventory your mouse moves to the nearest totem and puts it in the off hand, and with Fast Switch another one in that slot. Then the mouse is yours, until both of them popped"));
+      .setDescription(EncryptedString.of("In the inventory your mouse moves to the nearest totem and puts it in the off hand, again for every totem that pops"));
    private final BooleanSetting noBl = new BooleanSetting(EncryptedString.of("No BL"), false)
-      .setDescription(EncryptedString.of("The best settings: turns Mouse Totem on and sets its time, mistakes, resistance and shake itself. Both totems are in after about a tenth of a second"));
-   private final NumberSetting mouseTime = new NumberSetting(EncryptedString.of("Mouse Time"), 30.0, 1000.0, 65.0, 1.0)
-      .setDescription(EncryptedString.of("Milliseconds until a totem is in, the second one takes half of it. Lower is faster"));
+      .setDescription(EncryptedString.of("The best settings: turns Mouse Totem on and sets its time, mistakes, resistance and shake itself, done in about a tenth of a second"));
+   private final NumberSetting mouseTime = new NumberSetting(EncryptedString.of("Mouse Time"), 30.0, 1000.0, 110.0, 1.0)
+      .setDescription(EncryptedString.of("Milliseconds the mouse needs for an average way to a totem. Lower is faster, short ways take less"));
    private final NumberSetting mouseMistakes = new NumberSetting(EncryptedString.of("Mouse Mistakes"), 0.0, 100.0, 5.0, 1.0)
       .setDescription(EncryptedString.of("How often, in percent, it lands on a slot beside the totem first and then corrects itself. Never while a pop or low health makes it urgent"));
-   private final NumberSetting mouseResistance = new NumberSetting(EncryptedString.of("Mouse Resistance"), 0.0, 100.0, 10.0, 1.0)
-      .setDescription(EncryptedString.of("How far you have to move your mouse to take it back on the way; the totems go in all the same. 0 is at once, 100 is locked"));
+   private final NumberSetting mouseResistance = new NumberSetting(EncryptedString.of("Mouse Resistance"), 0.0, 100.0, 50.0, 1.0)
+      .setDescription(EncryptedString.of("How much it holds back your own mouse on the way. 0 is free, 100 is locked"));
    private final NumberSetting mouseShake = new NumberSetting(EncryptedString.of("Mouse Shake"), 0.0, 10.0, 1.5, 0.1)
       .setDescription(EncryptedString.of("How much the mouse trembles while it moves"));
    private final BooleanSetting smart = new BooleanSetting(EncryptedString.of("Smart"), true)
@@ -72,16 +72,14 @@ public final class AutoInventoryTotem extends Module implements TickListener, Mo
    private final CursorPull pull = new CursorPull();
    private final Runnable frame = this::onFrame;
    private class_1735 target;
+   private long arrived;
+   private long placed;
    private boolean inside;
    private int slotBefore = -1;
    private int swapWait;
    private int swapBack = -1;
    private int slotChanges;
    private double pace;
-   /** When the totem goes in, wherever the mouse is by then. */
-   private long due;
-   /** He moved the mouse himself: it is not taken again until the inventory opens anew or a totem pops. */
-   private boolean his;
    /** When the player's last totem popped; set by the network thread. */
    private volatile long popped;
    private long seenPop;
@@ -93,8 +91,6 @@ public final class AutoInventoryTotem extends Module implements TickListener, Mo
    private boolean tookOut;
    private boolean hadTotem;
    private boolean opened;
-   /** Everything is filled. From here on the mouse is his, until the last totem he holds has popped. */
-   private boolean done;
    /** A totem popped, and none has come into the off hand since. */
    private boolean owed;
    private long openedAt;
@@ -149,7 +145,6 @@ public final class AutoInventoryTotem extends Module implements TickListener, Mo
       this.tookOut = false;
       this.hadTotem = false;
       this.owed = false;
-      this.done = false;
       this.leaving = false;
       this.held = false;
       this.closeAt = 0L;
@@ -242,17 +237,8 @@ public final class AutoInventoryTotem extends Module implements TickListener, Mo
       boolean totem = this.offHandHasTotem();
       boolean pop = this.popped != this.seenPop;
       this.seenPop = this.popped;
-      boolean second = this.fastSwitch.getValue() && (this.holdsTotem() || this.isTotem(this.fastSlot()));
-      boolean last = this.done && !totem && !second;
-      if (last) {
-         this.done = false;
-      } else if (totem && (second || !this.fastSwitch.getValue())) {
-         this.done = true;
-      }
-
       if (open && !this.opened) {
          this.sorting = false;
-         this.his = false;
          this.tookOut = false;
          this.fighting = this.clicking();
          this.openedAt = System.currentTimeMillis();
@@ -273,7 +259,6 @@ public final class AutoInventoryTotem extends Module implements TickListener, Mo
 
       if (pop) {
          this.sorting = false;
-         this.his = false;
       }
 
       if (totem && this.owed) {
@@ -282,7 +267,7 @@ public final class AutoInventoryTotem extends Module implements TickListener, Mo
             // A hand needs a moment to go from the mouse to the key.
             this.closeAt = System.currentTimeMillis() + Math.round(Human.gauss(42.0, 8.0, 28.0, 62.0));
          }
-      } else if (!totem && !this.done && (this.hadTotem || last) && this.poppedLately()) {
+      } else if (!totem && this.hadTotem && this.poppedLately()) {
          this.owed = true;
       } else if (this.owed && !this.mc.field_1724.method_6079().method_7960()) {
          // The player put something else there.
@@ -388,10 +373,6 @@ public final class AutoInventoryTotem extends Module implements TickListener, Mo
 
    /** Whether the player would want a totem now. */
    private boolean wanted() {
-      if (this.done) {
-         return false;
-      }
-
       if (this.owed && this.stays()) {
          return true;
       }
@@ -446,6 +427,7 @@ public final class AutoInventoryTotem extends Module implements TickListener, Mo
       boolean fresh = false;
       if (this.target == null || !this.isTotem(this.target) || !this.needsOffHand() && !this.needsHotbar()) {
          this.target = this.nearest(screen);
+         this.arrived = 0L;
          if (this.target == null) {
             this.letGo();
             return;
@@ -459,18 +441,24 @@ public final class AutoInventoryTotem extends Module implements TickListener, Mo
          double y = (TOP.getInt(screen) + this.target.field_7872 + 8) * HumanCursor.guiToWindowY();
          boolean best = this.noBl.getValue();
          if (fresh) {
-            this.pace = (best ? Human.gauss(58.0, 6.0, 46.0, 72.0) : this.mouseTime.getValue()) * (first ? 1.0 : 0.5);
+            this.pace = best ? Human.gauss(96.0, 9.0, 78.0, 118.0) : this.mouseTime.getValue();
             boolean wrong = !this.urgent() && Human.chance(best ? 0.04 : this.mouseMistakes.getValue() / 100.0);
-            // The second one counts on from the first, so that slow frames do not add up.
-            this.due = (first || now - this.due > 250L ? now : this.due) + Math.round(this.pace * (wrong ? 2.2 : 1.1));
-            if (!this.his) {
-               this.pull.aim(x, y, this.pace, 0.0, wrong ? this.wrongSlot(screen) : null);
-            }
+            this.pull.aim(x, y, this.pace, first ? 0.0 : 0.12, wrong ? this.wrongSlot(screen) : null);
          }
 
-         double away = this.his ? Double.MAX_VALUE : this.pull.step(x, y, best ? 0.1 : this.mouseResistance.getValue() / 100.0, (best ? 1.0 : this.mouseShake.getValue()) * 0.35);
-         this.his |= !this.pull.running();
-         if (away <= 7.0 || now >= this.due) {
+         double away = this.pull.step(x, y, best ? 0.7 : this.mouseResistance.getValue() / 100.0, (best ? 1.0 : this.mouseShake.getValue()) * 0.35);
+         if (away > 7.0) {
+            this.arrived = 0L;
+            return;
+         }
+
+         if (this.arrived == 0L) {
+            this.arrived = now;
+         }
+
+         // The hand rests a moment before it presses; a slow frame is that moment already.
+         if (Math.max(now - this.arrived, this.pull.frameTime() - 12.0) >= this.pace * 0.10 && now - this.placed >= 60L) {
+            this.placed = now;
             this.place(this.target);
             this.target = null;
          }

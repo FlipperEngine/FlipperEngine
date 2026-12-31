@@ -6,6 +6,16 @@ import java.util.List;
 public record Updates(String version, List<String> added, List<String> changed) {
    public static final List<Updates> ALL = List.of(
       new Updates(
+         "VFX 1.1.4",
+         List.of(
+            "Quick crystals, always on: a crystal you hit is gone at once, so the next one can go down whatever your ping is"
+         ),
+         List.of(
+            "Hit Crystal is back to how it was in 1.0.18, Stay On Obsidian is gone",
+            "Mouse Totem is back to how it was in 1.0.18"
+         )
+      ),
+      new Updates(
          "VFX 1.1.3",
          List.of(
             "Every GUI Style has colors of its own: change the book and the phone stays as it is",

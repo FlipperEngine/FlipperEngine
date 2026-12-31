@@ -1,5 +1,6 @@
 package dev.lvstrng.FrTlean;
 
+import dev.lvstrng.FrTlean.boost.QuickCrystals;
 import dev.lvstrng.FrTlean.module.modules.client.ConfigShare;
 import dev.lvstrng.FrTlean.module.modules.client.EyeScreen;
 import dev.lvstrng.FrTlean.module.modules.client.KitDetect;
@@ -34,6 +35,7 @@ public final class FrTlean {
       this.friendManager = new FriendManager();
       this.guiInitialized = false;
       mc = class_310.method_1551();
+      new QuickCrystals();
       // Nothing is kept between games: every start uses these defaults.
       ConfigShare.snapshotDefaults();
       this.moduleManager.getModule(EyeScreen.class).setEnabled(true);

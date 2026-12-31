@@ -10,7 +10,7 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * Moves the mouse cursor to a point the way a hand does: a short reaction, one main stroke with a bell shaped speed that lands a little off,
- * then small corrections. Now and then the main stroke lands on a wrong spot first. As soon as the player really moves the mouse, it is his.
+ * then small corrections. Now and then the main stroke lands on a wrong spot first. The player can still push against it.
  */
 public final class CursorPull {
    /** An average way in the inventory (80 pixels to a 16 pixel slot) in bits, see Fitts' law. */
@@ -29,11 +29,9 @@ public final class CursorPull {
    // Where the hand is, in window coordinates.
    private double x;
    private double y;
-   // What the player's own mouse added to the way.
+   // What the player's own mouse added to the way; it fades.
    private double pushX;
    private double pushY;
-   /** How far his hand has gone since the start, in inventory pixels. */
-   private double hand;
    private double[] lastReal;
    private double sentX;
    private double sentY;
@@ -97,6 +95,11 @@ public final class CursorPull {
       return this.running;
    }
 
+   /** How long the last frame took, in milliseconds. */
+   public double frameTime() {
+      return this.frameTime * 1000.0;
+   }
+
    /**
     * Starts the way to a new target. Call once per target.
     *
@@ -107,9 +110,6 @@ public final class CursorPull {
    public void aim(double targetX, double targetY, double average, double reaction, double[] wrong) {
       if (!this.running) {
          this.running = true;
-         this.hand = 0.0;
-         this.pushX = 0.0;
-         this.pushY = 0.0;
          this.x = HumanCursor.mouseX();
          this.y = HumanCursor.mouseY();
          this.lastReal = HumanCursor.real();
@@ -174,7 +174,7 @@ public final class CursorPull {
    /**
     * One frame of movement.
     *
-    * @param resistance how far the player has to move his hand to get the mouse back: 0 at the slightest move, 1 never
+    * @param resistance 0 leaves the player's hand alone, 1 ignores it
     * @param shake in inventory pixels
     * @return how far the cursor is from the target once the hand has settled there, in inventory pixels; while it is on its way, a lot
     */
@@ -197,21 +197,9 @@ public final class CursorPull {
          }
       }
 
-      double handX = real[0] - (moved ? this.sentX : this.lastReal[0]);
-      double handY = real[1] - (moved ? this.sentY : this.lastReal[1]);
-      this.hand += Math.hypot(handX, handY) / unit;
-      if (resistance < 0.995 && this.hand > 2.0 + 60.0 * resistance) {
-         // He wants to go somewhere: the mouse goes on from here with his hand alone.
-         if (!moved) {
-            HumanCursor.set(this.sentX + handX, this.sentY + handY);
-         }
-
-         this.stop();
-         return Double.MAX_VALUE;
-      }
-
-      this.pushX += handX * (1.0 - resistance);
-      this.pushY += handY * (1.0 - resistance);
+      double fade = Math.exp(-delta * 7.0);
+      this.pushX = (this.pushX + (real[0] - (moved ? this.sentX : this.lastReal[0])) * (1.0 - resistance)) * fade;
+      this.pushY = (this.pushY + (real[1] - (moved ? this.sentY : this.lastReal[1])) * (1.0 - resistance)) * fade;
       this.lastReal = real;
       this.took += delta;
       if (!this.started && this.took >= this.wait) {
