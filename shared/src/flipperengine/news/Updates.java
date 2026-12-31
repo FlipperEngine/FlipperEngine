@@ -6,6 +6,19 @@ import java.util.List;
 public record Updates(String version, List<String> added, List<String> changed) {
    public static final List<Updates> ALL = List.of(
       new Updates(
+         "VFX 1.0.15",
+         List.of(
+            "The menu is one large eye now: the modules stand along the iris and light up while they are on, and the pupil opens for their settings",
+            "GUI Style, in the settings of Menu: Eye Bloob, Normal for the menu as it was, or Slide Down. Config codes carry it too",
+            "After My Hit, in every Aim Assist and Trigger Bot: on, they go on with the player you hit yourself, off, they do not wait for your hit"
+         ),
+         List.of(
+            "Hit Crystal leaves bedrock alone",
+            "Spear Aim is part of Auto Stun Slam now, in its settings. Old config codes still work",
+            "SlideDown is no module anymore, it is one of the choices of GUI Style. Old config codes still work"
+         )
+      ),
+      new Updates(
          "VFX 1.0.14",
          List.of(
             "You see what other Flipper players wear, and they see yours: the doll, the cape, wings, halo, hat, aura, trail, jump circles, Jump Eye and Glowy, each in the style and colors its player chose. It works by itself, there is nothing to switch on",
