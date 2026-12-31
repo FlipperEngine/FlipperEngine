@@ -84,7 +84,7 @@ public final class Window extends JPanel {
    private static final int ASIDE = 33;
    private static final int FORGOTTEN = 100;
    private static final int CREDITS_X = 24;
-   private static final String[][] CREDITS = {{"TrueEdgyy", "@fbyg5_"}};
+   private static final String[][] CREDITS = {{"TrueEdgyy", "@fby5_"}};
    private static final String INVITE = "https://discord.gg/TmxWjUxgwX";
    private static final Rectangle JOIN = new Rectangle(CREDITS_X - 4, 96, 146, 28);
    private static final Rectangle ALWAYS = new Rectangle(CREDITS_X - 4, 132, 146, 26);

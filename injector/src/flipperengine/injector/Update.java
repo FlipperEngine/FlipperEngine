@@ -1,6 +1,5 @@
 package flipperengine.injector;
 
-import flipperengine.news.Updates;
 import java.awt.Window;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -24,6 +23,9 @@ final class Update {
    static final String BASE = "flipperv2.base";
    private static final long LARGEST = 40L * 1024L * 1024L;
 
+   /** Goes up with every program that is published. Programs compare only this, so the name people see may also end in +1. */
+   private static final String NUMBER = "1.0.19";
+
    private Update() {
    }
 
@@ -35,17 +37,13 @@ final class Update {
       return folder().resolve("FlipperEngine-" + version + ".jar");
    }
 
-   static String version() {
-      return Updates.ALL.get(0).version().replaceAll("\\+.*|[^0-9.]", "");
-   }
-
    static boolean isNewer(String version) {
       if (!version.matches("\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}")) {
          return false;
       }
 
       String[] there = version.split("\\.");
-      String[] here = version().split("\\.");
+      String[] here = NUMBER.split("\\.");
 
       for (int i = 0; i < 3; i++) {
          int by = Integer.parseInt(there[i]) - (i < here.length ? Integer.parseInt(here[i]) : 0);
