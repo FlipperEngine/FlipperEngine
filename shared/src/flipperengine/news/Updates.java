@@ -6,6 +6,15 @@ import java.util.List;
 public record Updates(String version, List<String> added, List<String> changed) {
    public static final List<Updates> ALL = List.of(
       new Updates(
+         "VFX 1.0.17",
+         List.of(
+            "D-Tap Guard, in Hit Crystal: a stray right click with the sword in the middle of a double tap puts down no new obsidian. On obsidian that is there it still places the crystal, and after a sword hit of yours it works at once"
+         ),
+         List.of(
+            "Target Marker: Souls are smaller and softer, and fade when they come close to your eyes"
+         )
+      ),
+      new Updates(
          "VFX 1.0.16",
          List.of(
             "Eye Bloob goes with the Anime Flowers look: a pink iris, and flowers for switches in its pupil"
