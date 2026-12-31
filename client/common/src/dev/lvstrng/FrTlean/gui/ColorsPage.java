@@ -41,7 +41,11 @@ final class ColorsPage {
       new Look("Neon Alley", 0xFF3DB5, 0x35E0FF, 0x6A1B8F, 0x08060F),
       new Look("Moss Stone", 0x9FB8A0, 0x6F8A78, 0x33443A, 0x0A0C0B),
       new Look("Cotton Sky", 0x3B82F6, 0xF472B6, 0x9CC9FF, 0xF7FAFF),
-      new Look("Peach Paper", 0xE8613C, 0xF2A65A, 0xFFC9A8, 0xFFF9F4)
+      new Look("Peach Paper", 0xE8613C, 0xF2A65A, 0xFFC9A8, 0xFFF9F4),
+      new Look("Blood Ink", 0xC4161F, 0xFF5240, 0x5E0A10, 0x080405),
+      new Look("Crypt", 0x7FBF5A, 0xD6E26A, 0x24401F, 0x050705),
+      new Look("Bone Ash", 0xE6DCC3, 0x9C8F78, 0x4A4234, 0x0A0908),
+      new Look("Nightshade", 0x8E3BFF, 0xE23B6F, 0x34105E, 0x07040B)
    };
    private static final String[] TABS = {"All", "Presets", "Look", "Light", "Motion"};
    private static final String[] NAMES = {"Main", "Second", "Glow", "Back"};
@@ -181,7 +185,7 @@ final class ColorsPage {
          ClickGui.rect(context, ClickGui.fade(style.quiet, 0.6F * alpha), LEFT + 7.0F, top + (float)(this.gui.scroll / limit) * (bottom - top - bar), 3.0F, bar, 1.5F);
       }
 
-      ClickGui.text(context, style.text, "Pick a set, or make your own four on the right      Esc: back", 2.0F, ClickGui.HEIGHT - 18.0F, 16.0F, ClickGui.fade(style.quiet, alpha));
+      ClickGui.text(context, style.text, "Only " + ClickGUI.guiStyle.getMode().name().replace('_', ' ') + " wears these colors. The other menus have their own      Esc: back", 2.0F, ClickGui.HEIGHT - 18.0F, 16.0F, ClickGui.fade(style.quiet, alpha));
       this.picker(context, alpha, slide);
    }
 
@@ -343,7 +347,8 @@ final class ColorsPage {
       Draw.pose(context).method_46416(slide, 0.0F, 0.0F);
       ClickGui.rect(context, ClickGui.fade(style.accent, 0.20F * alpha), x - 19.0F, top - 1.0F, w + 40.0F, ClickGui.HEIGHT - top + 2.0F, 19.0F);
       ClickGui.rect(context, ClickGui.fade(ClickGui.mix(style.paper, style.ink, 0.045F), 0.95F * alpha), x - 18.0F, top, w + 38.0F, ClickGui.HEIGHT - top, 18.0F);
-      ClickGui.text(context, style.display, "Four Colors", x, top + 34.0F, 25.0F, ClickGui.fade(style.ink, alpha));
+      String theme = ClickGUI.guiStyle.getMode().name().replace('_', ' ') + " Theme";
+      ClickGui.text(context, style.display, theme, x, top + 34.0F, Math.min(25.0F, 25.0F * 236.0F / style.display.width(theme, 25.0F)), ClickGui.fade(style.ink, alpha));
       this.word(context, "Close", x + w, top + 35.0F, alpha, () -> this.gui.openSettings(FrTlean.INSTANCE.getModuleManager().getModule(Colors.class)));
       float each = (w - 3 * 10.0F) / 4.0F;
       float y = top + 64.0F;
@@ -510,7 +515,7 @@ final class ColorsPage {
          }
       }
 
-      Colors.colors.reset();
+      Colors.colors.set(Colors.four());
       this.pick(Colors.colors, 0);
    }
 }

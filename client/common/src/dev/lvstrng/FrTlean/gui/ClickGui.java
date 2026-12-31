@@ -373,9 +373,14 @@ public final class ClickGui extends BaseScreen {
          return;
       }
 
+      peek(context, x, y, w, open, fade(ink, alpha));
+   }
+
+   /** The small painted eye, open as far as it is told. */
+   static void peek(class_332 context, float x, float y, float w, float open, Color color) {
       float at = Math.max(0.0F, Math.min(1.0F, open)) * (SWITCH_FRAMES - 1);
       int frame = Math.round(at);
-      SWITCH.draw(context, x, y - w / 2.0F, w, w, (float)frame / SWITCH_FRAMES, 0.0F, (frame + 1.0F) / SWITCH_FRAMES, 1.0F, 0.0F, fade(ink, alpha).getRGB());
+      SWITCH.draw(context, x, y - w / 2.0F, w, w, (float)frame / SWITCH_FRAMES, 0.0F, (frame + 1.0F) / SWITCH_FRAMES, 1.0F, 0.0F, color.getRGB());
    }
 
    public static void text(class_332 context, UiFont font, CharSequence text, float x, float y, float size, Color color) {
@@ -643,6 +648,7 @@ public final class ClickGui extends BaseScreen {
       this.toDesign(mouseX, mouseY);
       this.scroll += (this.scrollTarget - this.scroll) * (1.0 - Math.exp(-20.0F * this.delta));
       this.paneScroll += (this.paneScrollTarget - this.paneScroll) * (1.0 - Math.exp(-20.0F * this.delta));
+      Colors.follow();
       this.style = MenuStyle.current();
       this.hits.clear();
       if (ClickGUI.background.getValue()) {

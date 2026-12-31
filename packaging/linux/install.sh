@@ -93,7 +93,7 @@ case "$pinned" in
    *"[]") gsettings set org.gnome.shell favorite-apps "['flipperengine.desktop']" ;;
    *) gsettings set org.gnome.shell favorite-apps "${pinned%]}, 'flipperengine.desktop']" ;;
 esac
-echo "Done. VFX 1.1.2 is installed, FlipperEngine is on your desktop."
+echo "Done. VFX 1.1.3 is installed, FlipperEngine is on your desktop."
 if [ -n "$always" ]; then
    setsid "$home/start.sh" always > /dev/null 2>&1 < /dev/null &
    echo "Always inject was running, so it is open again."

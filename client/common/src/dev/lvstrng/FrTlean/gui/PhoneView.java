@@ -2,6 +2,7 @@ package dev.lvstrng.FrTlean.gui;
 
 import dev.lvstrng.FrTlean.FrTlean;
 import dev.lvstrng.FrTlean.module.Module;
+import dev.lvstrng.FrTlean.module.modules.client.Colors;
 import dev.lvstrng.FrTlean.module.modules.client.Community;
 import flipperv2.rt.Draw;
 import java.awt.Color;
@@ -35,6 +36,7 @@ final class PhoneView implements View {
 
    private final ClickGui gui;
    private final Lids lids;
+   private final Embers sparks = new Embers();
    /** How far an app and the settings are open, and where their pupils started. */
    private final Lids.Move app = new Lids.Move(460.0);
    private final Lids.Move settings = new Lids.Move(460.0);
@@ -61,6 +63,7 @@ final class PhoneView implements View {
       this.settings.place(0.0F);
       this.last = null;
       this.saidAt = 0L;
+      this.sparks.clear();
       this.lids.reset();
    }
 
@@ -129,6 +132,14 @@ final class PhoneView implements View {
       this.said = module.getName() + (module.isEnabled() ? " on" : " off");
       this.saidOn = module.isEnabled();
       this.saidAt = System.currentTimeMillis();
+      if (!this.gui.keyboard) {
+         this.sparks.burst((float)this.gui.mx, (float)this.gui.my, 60.0F, 16.0F, this.saidOn ? 14 : 8, 105.0F, !this.saidOn);
+      }
+   }
+
+   /** From 1 to 0 after something was switched. */
+   private float flash() {
+      return ClickGui.still() ? 0.0F : (float)Math.max(0.0, 1.0 - (System.currentTimeMillis() - this.saidAt) * ClickGui.pace() / 1100.0);
    }
 
    @Override
@@ -221,9 +232,6 @@ final class PhoneView implements View {
             }
          }
 
-         if (in <= 0.0F) {
-               }
-
          if (deep > 0.0F && this.last != null) {
             this.lids.lens(context, this.fromX, this.fromY, this.reach(this.fromX, this.fromY) * deep, LEFT, LEFT + W, PhoneView::top, PhoneView::bottom, alpha);
             float seen = Math.max(0.0F, deep * 2.4F - 1.4F);
@@ -242,6 +250,8 @@ final class PhoneView implements View {
          this.lids.shut(context, LEFT, TOP, W, H, open, new Color(0x08080A), style.accent, alpha);
       }
 
+      this.glass(context, alpha * open);
+      this.sparks.draw(context, this.lids, style.themed ? ClickGui.mix(style.accent, Colors.other(), 0.4F) : new Color(0xE4EBF5), new Color(0x8C8C90), gui.delta, alpha);
       this.frame(context, alpha);
       this.camera(context, Math.max(in, deep), alpha);
       this.bar(context, live, alpha * open);
@@ -256,11 +266,87 @@ final class PhoneView implements View {
    // The thing itself
 
    private void body(class_332 context, float alpha) {
+      MenuStyle style = this.gui.style;
+      // It stands before the dark, and throws light on it when something is switched.
+      ClickGui.GLOW.draw(context, X - 420.0F, Y - 520.0F, 840.0F, 1080.0F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, ClickGui.fade(Color.BLACK, 0.62F * alpha).getRGB());
+      ClickGui.GLOW.draw(context, X - 400.0F, Y - 540.0F, 800.0F, 1080.0F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, ClickGui.fade(style.accent, ((style.themed ? 0.16F : 0.07F) + 0.34F * this.flash()) * alpha).getRGB());
       for (int i = 3; i > 0; i--) {
          ClickGui.rect(context, ClickGui.fade(Color.BLACK, 0.22F * alpha), LEFT - FRAME - 7.0F * i, TOP - FRAME - 7.0F * i, W + 2.0F * (FRAME + 7.0F * i), H + 2.0F * (FRAME + 7.0F * i), CORNER + FRAME + 7.0F * i);
       }
 
       ClickGui.rect(context, ClickGui.fade(new Color(0x08080A), alpha), LEFT - 3.0F, TOP - 3.0F, W + 6.0F, H + 6.0F, CORNER + 3.0F);
+   }
+
+   /** The edges of the screen at a height. */
+   private static float left(float y) {
+      return LEFT + inset(y, TOP, H, CORNER);
+   }
+
+   /** Two reflections on the glass, which slide against the mouse. */
+   private void glass(class_332 context, float alpha) {
+      float slide = (float)this.gui.eye.lookX() * -70.0F + (float)this.gui.eye.lookY() * 30.0F;
+      int rows = 48;
+
+      for (int band = 0; band < 2; band++) {
+         float wide = band == 0 ? 120.0F : 26.0F;
+         float at = LEFT + (band == 0 ? 270.0F : 424.0F) + slide * (band == 0 ? 1.0F : 1.25F);
+
+         for (int i = 0; i < rows; i++) {
+            float y = TOP + H * i / rows;
+            float y2 = TOP + H * (i + 1) / rows;
+            int up = ClickGui.fade(Color.WHITE, 0.060F * (1.0F - i / (float)rows) * alpha).getRGB();
+            int down = ClickGui.fade(Color.WHITE, 0.060F * (1.0F - (i + 1.0F) / rows) * alpha).getRGB();
+            float x = at - (y - TOP) * 0.42F;
+            float x2 = at - (y2 - TOP) * 0.42F;
+            float a = Math.max(left(y), Math.min(2.0F * X - left(y), x));
+            float b = Math.max(left(y), Math.min(2.0F * X - left(y), x + wide));
+            float a2 = Math.max(left(y2), Math.min(2.0F * X - left(y2), x2));
+            float b2 = Math.max(left(y2), Math.min(2.0F * X - left(y2), x2 + wide));
+            if (b > a || b2 > a2) {
+               this.lids.put(a2, y2, 0.5F, 0.5F, down);
+               this.lids.put(b2, y2, 0.5F, 0.5F, down);
+               this.lids.put(b, y, 0.5F, 0.5F, up);
+               this.lids.put(a, y, 0.5F, 0.5F, up);
+            }
+         }
+      }
+
+      this.lids.columns(context);
+   }
+
+   /** Liquid metal that flows across the screen behind everything. It rises when something is switched. */
+   private void flow(class_332 context, float alpha) {
+      MenuStyle style = this.gui.style;
+      double t = ClickGui.still() ? 2.0 : System.nanoTime() / 1.0E9;
+      int parts = 36;
+
+      for (int wave = 0; wave < 4; wave++) {
+         float[] line = new float[(parts + 1) * 2];
+         Color color = style.themed ? wave % 2 == 0 ? style.accent : Colors.other() : new Color(0xC9D1DE);
+         float strong = (0.15F + 0.10F * wave / 3.0F + 0.22F * this.flash()) * alpha;
+         int full = ClickGui.fade(color, strong).getRGB();
+         int none = ClickGui.fade(color, 0.0F).getRGB();
+
+         for (int i = 0; i <= parts; i++) {
+            float x = LEFT + W * i / parts;
+            double s = i / (double)parts;
+            double y = TOP + 96.0 + wave * 62.0 + (30.0 + 8.0 * wave) * Math.sin(s * (3.2 + wave * 0.7) + t * (0.34 + 0.09 * wave) + wave * 1.9) + 13.0 * Math.sin(s * 8.0 - t * 0.6 + wave);
+            y += this.gui.eye.lookY() * 6.0 * (wave + 1) + Math.sin(s * 5.0 + this.gui.eye.lookX() * 1.4) * 7.0;
+            line[i * 2] = x;
+            line[i * 2 + 1] = Math.max(top(x), (float)y);
+         }
+
+         for (int i = 0; i < parts; i++) {
+            float deep = 78.0F + 14.0F * wave;
+            this.lids.put(line[i * 2], line[i * 2 + 1] + deep, 0.5F, 0.5F, none);
+            this.lids.put(line[i * 2 + 2], line[i * 2 + 3] + deep, 0.5F, 0.5F, none);
+            this.lids.put(line[i * 2 + 2], line[i * 2 + 3], 0.5F, 0.5F, full);
+            this.lids.put(line[i * 2], line[i * 2 + 1], 0.5F, 0.5F, full);
+         }
+
+         this.lids.columns(context);
+         this.lids.line(context, line, parts + 1, 1.7F, ClickGui.fade(ClickGui.mix(color, Color.WHITE, 0.45F), Math.min(1.0F, strong * 2.1F)));
+      }
    }
 
    /** The chrome around the screen. The light on it wanders with the mouse. */
@@ -326,6 +412,13 @@ final class PhoneView implements View {
                angle = Math.atan2((piece[1] + piece[3]) / 2.0F - Y, (piece[0] + piece[2]) / 2.0F - X);
                shine = (float)Math.pow(0.5 + 0.5 * Math.sin(angle * 3.0 + turn * 2.0), 3.0);
                color = ClickGui.mix(ClickGui.mix(dark, bright, light * 0.45F), bright, Math.min(1.0F, shine * light * 1.4F));
+            }
+
+            // What was switched runs around the frame, from the camera down both sides.
+            float flash = this.flash();
+            if (flash > 0.0F) {
+               float down = ((piece[1] + piece[3]) / 2.0F - TOP) / H - 1.35F * (1.0F - flash);
+               color = ClickGui.mix(color, bright, (float)Math.exp(-down * down / 0.022F) * (this.saidOn ? 0.95F : 0.45F));
             }
 
             this.lids.solid(piece, thick, ClickGui.fade(color, alpha).getRGB());
@@ -406,7 +499,15 @@ final class PhoneView implements View {
       ClickGui gui = this.gui;
       MenuStyle style = gui.style;
       ClickGui.GLOW.draw(context, LEFT, TOP + 20.0F, W, 340.0F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, ClickGui.fade(style.accent, (style.themed ? 0.30F : 0.14F) * alpha).getRGB());
-      String clock = LocalTime.now().format(CLOCK);
+      this.flow(context, alpha);
+      LocalTime now = LocalTime.now();
+      String clock = now.format(CLOCK);
+      ClickGui.text(context, style.display, clock, X - style.display.width(clock, 92.0F) / 2.0F + 2.0F, TOP + 174.0F, 92.0F, ClickGui.fade(Color.BLACK, 0.55F * alpha));
+      // The minute fills up below the clock.
+      float minute = (now.getSecond() + now.getNano() / 1.0E9F) / 60.0F;
+      ClickGui.rect(context, ClickGui.fade(style.ink, 0.16F * alpha), X - 90.0F, TOP + 262.0F, 180.0F, 3.0F, 1.5F);
+      ClickGui.rect(context, ClickGui.fade(style.accent, 0.95F * alpha), X - 90.0F, TOP + 262.0F, 180.0F * minute, 3.0F, 1.5F);
+      ClickGui.GLOW.draw(context, X - 104.0F + 180.0F * minute, TOP + 249.5F, 28.0F, 28.0F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, ClickGui.fade(style.accent, 0.8F * alpha).getRGB());
       ClickGui.text(context, style.display, clock, X - style.display.width(clock, 92.0F) / 2.0F, TOP + 170.0F, 92.0F, ClickGui.fade(style.ink, alpha));
       long on = this.on();
       String many = on + (on == 1L ? " module on" : " modules on");

@@ -6,6 +6,18 @@ import java.util.List;
 public record Updates(String version, List<String> added, List<String> changed) {
    public static final List<Updates> ALL = List.of(
       new Updates(
+         "VFX 1.1.3",
+         List.of(
+            "Every GUI Style has colors of its own: change the book and the phone stays as it is",
+            "Blood Ink, Crypt, Bone Ash and Nightshade, four dark sets in Colors"
+         ),
+         List.of(
+            "Eye Book is haunted now: claws hold it, an eye looks through its torn page, others watch from the dark",
+            "Eye Book opens and turns its pages with bending leaves and real shadows",
+            "Eye Phone has liquid metal behind the clock, reflections on its glass and light around its frame"
+         )
+      ),
+      new Updates(
          "VFX 1.1.2",
          List.of(
             "Eye Phone, a new GUI Style in Menu: a phone beside the chrome eye, every section is an app",

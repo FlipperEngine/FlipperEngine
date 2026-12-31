@@ -109,7 +109,7 @@ final class Lids {
 
    // Shapes
 
-   private void put(float x, float y, float u, float v, int color) {
+   void put(float x, float y, float u, float v, int color) {
       if (this.n == this.tint.length) {
          this.tint = Arrays.copyOf(this.tint, this.n * 2);
          this.xyuv = Arrays.copyOf(this.xyuv, this.n * 8);
@@ -122,7 +122,7 @@ final class Lids {
       this.tint[this.n++] = color;
    }
 
-   private void flush(class_332 context, Picture picture, boolean light) {
+   void flush(class_332 context, Picture picture, boolean light) {
       if (this.n > 0) {
          picture.corners(context, this.xyuv, this.tint, this.n, light);
       }
@@ -143,6 +143,56 @@ final class Lids {
          this.put(x2, top2, 0.5F, 0.5F, color2);
          this.put(x, top, 0.5F, 0.5F, color);
       }
+   }
+
+   /** A piece of a picture between two upright edges that may lean; it can be seen from both sides. */
+   void piece(float x, float top, float xb, float bottom, float x2, float top2, float xb2, float bottom2, float u, float u2, int color, int color2) {
+      if ((x2 - x) * (bottom - top) - (top2 - top) * (xb - x) >= 0.0F) {
+         this.put(xb, bottom, u, 1.0F, color);
+         this.put(xb2, bottom2, u2, 1.0F, color2);
+         this.put(x2, top2, u2, 0.0F, color2);
+         this.put(x, top, u, 0.0F, color);
+      } else {
+         this.put(xb2, bottom2, u2, 1.0F, color2);
+         this.put(xb, bottom, u, 1.0F, color);
+         this.put(x, top, u, 0.0F, color);
+         this.put(x2, top2, u2, 0.0F, color2);
+      }
+   }
+
+   /** Three corners, whichever way round. */
+   void corner(float ax, float ay, int a, float bx, float by, int b, float cx, float cy, int c) {
+      if ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax) > 0.0F) {
+         this.corner(ax, ay, a, cx, cy, c, bx, by, b);
+         return;
+      }
+
+      this.put(ax, ay, 0.5F, 0.5F, a);
+      this.put(bx, by, 0.5F, 0.5F, b);
+      this.put(cx, cy, 0.5F, 0.5F, c);
+      this.put(cx, cy, 0.5F, 0.5F, c);
+   }
+
+   /** Two rings with something between them. */
+   void ring(float x, float y, float in, float out, int near, int far) {
+      for (int i = 0; i < ROUND; i += 2) {
+         this.put(x + COS[i] * in, y + SIN[i] * in, 0.5F, 0.5F, near);
+         this.put(x + COS[i + 2] * in, y + SIN[i + 2] * in, 0.5F, 0.5F, near);
+         this.put(x + COS[i + 2] * out, y + SIN[i + 2] * out, 0.5F, 0.5F, far);
+         this.put(x + COS[i] * out, y + SIN[i] * out, 0.5F, 0.5F, far);
+      }
+   }
+
+   /** A soft round light, drawn with all others by sparks. */
+   void spark(float x, float y, float r, int color) {
+      this.put(x - r, y + r, 0.0F, 1.0F, color);
+      this.put(x + r, y + r, 1.0F, 1.0F, color);
+      this.put(x + r, y - r, 1.0F, 0.0F, color);
+      this.put(x - r, y - r, 0.0F, 0.0F, color);
+   }
+
+   void sparks(class_332 context) {
+      this.flush(context, ClickGui.GLOW, false);
    }
 
    void columns(class_332 context) {
@@ -172,6 +222,19 @@ final class Lids {
       }
 
       this.flush(context, ClickGui.LINE, false);
+   }
+
+   /** A straight piece with soft edges, drawn together with others by columns. */
+   void soft(float[] xy, float half, int argb) {
+      float dx = xy[2] - xy[0];
+      float dy = xy[3] - xy[1];
+      float length = Math.max(1.0E-3F, (float)Math.hypot(dx, dy));
+      float ox = -dy / length * half;
+      float oy = dx / length * half;
+      this.put(xy[0] + ox, xy[1] + oy, 0.48F, 1.0F, argb);
+      this.put(xy[2] + ox, xy[3] + oy, 0.52F, 1.0F, argb);
+      this.put(xy[2] - ox, xy[3] - oy, 0.52F, 0.0F, argb);
+      this.put(xy[0] - ox, xy[1] - oy, 0.48F, 0.0F, argb);
    }
 
    /** A straight piece with hard edges, drawn together with the columns. */
@@ -446,6 +509,11 @@ final class Lids {
    private void plate(class_332 context, float x, float y, float w, float h, float open, float near, float alpha) {
       MenuStyle style = this.gui.style;
       float radius = Math.min(16.0F, h / 2.0F);
+
+      for (int i = 0; i < 2; i++) {
+         ClickGui.rect(context, ClickGui.fade(Color.BLACK, (0.16F + 0.08F * near) * alpha), x - 2.0F + i, y + 1.0F - i, w + 4.0F - 2.0F * i, h + 6.0F - i, radius + 3.0F);
+      }
+
       ClickGui.rect(context, ClickGui.fade(style.ink, (0.13F + 0.30F * near) * (1.0F - 0.7F * open) * alpha), x - 1.0F, y - 1.0F, w + 2.0F, h + 2.0F, radius + 1.0F);
       ClickGui.rect(context, ClickGui.fade(ClickGui.mix(style.dark() ? ClickGui.mix(HOLE, style.paper, 0.6F) : style.paper, style.ink, 0.07F + 0.06F * near), alpha), x, y, w, h, radius);
       if (open <= 0.004F) {
@@ -537,7 +605,11 @@ final class Lids {
       }
    }
 
-   /** A list of modules that scrolls between two heights. @return where each one that can be seen is: how high, and how far it is lit */
+   /**
+    * A list of modules that scrolls between two heights.
+    *
+    * @param back what lies behind it, or null when that has a pattern: then the rows themselves fade at its ends
+    * @return where each one that can be seen is: how high, and how far it is lit */
    List<float[]> rows(class_332 context, List<Module> modules, float x, float w, float h, float from, float to, long since, boolean live, Color back, float alpha) {
       ClickGui gui = this.gui;
       List<float[]> places = new ArrayList<>();
@@ -549,7 +621,7 @@ final class Lids {
       }
 
       if (modules.isEmpty()) {
-         ClickGui.text(context, gui.style.text, "No module is called that", x + 4.0F, from + 24.0F, 18.0F, ClickGui.fade(gui.style.quiet, alpha));
+         ClickGui.text(context, gui.style.text, "No module is called that", x + 4.0F, from + 24.0F, 18.0F, ClickGui.fade(back == null && !gui.style.dark() ? Color.WHITE : gui.style.quiet, alpha));
       }
 
       gui.scissor(x - 8.0F, from, w + 16.0F, to - from);
@@ -560,15 +632,18 @@ final class Lids {
             int seen = i - (int)(gui.scroll / step);
             float come = ClickGui.since(since + seen * 34L, 380.0);
             Module module = modules.get(i);
-            this.row(context, module, x, y + (1.0F - come) * 34.0F, w, h, from, to, live && come > 0.6F, alpha * come);
             float edge = Math.max(0.0F, Math.min(1.0F, Math.min(y + h - from, to - y) / h));
+            this.row(context, module, x, y + (1.0F - come) * 34.0F, w, h, from, to, live && come > 0.6F, alpha * come * (back == null ? smooth(edge * 1.25F) : 1.0F));
             float on = gui.glide(List.of("beam", module), module.isEnabled() ? 1.0F : 0.0F, 7.0F);
             places.add(new float[]{y + h / 2.0F, Math.max(on, module == gui.hovered ? 0.35F : 0.0F) * edge * come * alpha});
          }
       }
 
-      this.dusk(context, x - 8.0F, w + 16.0F, from, 24.0F * (float)Math.min(1.0, gui.scroll / 24.0), back, alpha);
-      this.dusk(context, x - 8.0F, w + 16.0F, to, -30.0F * (float)Math.min(1.0, (limit - gui.scroll) / 30.0), back, alpha);
+      if (back != null) {
+         this.dusk(context, x - 8.0F, w + 16.0F, from, 24.0F * (float)Math.min(1.0, gui.scroll / 24.0), back, alpha);
+         this.dusk(context, x - 8.0F, w + 16.0F, to, -30.0F * (float)Math.min(1.0, (limit - gui.scroll) / 30.0), back, alpha);
+      }
+
       Draw.clearScissor();
       if (limit > 0.0) {
          float bar = (to - from) * (to - from) / (modules.size() * step);
@@ -584,7 +659,7 @@ final class Lids {
    }
 
    /** What leaves the sight goes into the dark. */
-   private void dusk(class_332 context, float x, float w, float y, float tall, Color back, float alpha) {
+   void dusk(class_332 context, float x, float w, float y, float tall, Color back, float alpha) {
       if (Math.abs(tall) > 1.0F) {
          int full = ClickGui.fade(back, alpha).getRGB();
          int none = ClickGui.fade(back, 0.0F).getRGB();

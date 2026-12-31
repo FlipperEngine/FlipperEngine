@@ -162,6 +162,11 @@ public final class ConfigShare extends Module {
          changed++;
       }
 
+      for (Map.Entry<String, String> line : Colors.others().entrySet()) {
+         text.append("S\t").append(MENU).append('\t').append(line.getKey()).append('\t').append(line.getValue()).append('\n');
+         changed++;
+      }
+
       for (Module module : shared()) {
          String id = id(module);
          text.append("M\t").append(id).append('\t').append(module.isEnabled() ? '1' : '0').append(keys ? "\t" + module.getKey() : "").append('\n');
@@ -267,6 +272,7 @@ public final class ConfigShare extends Module {
       List<Module> all = shared();
       if (keys || lines[0].equals(PLAIN)) {
          ClickGUI.guiStyle.setModeIndex(ClickGUI.GuiStyle.Eye_Bloob.ordinal());
+         Colors.forget();
          for (Module module : all) {
             for (Setting<?> setting : module.getSettings()) {
                String value = DEFAULTS.get(setting);
@@ -289,6 +295,12 @@ public final class ConfigShare extends Module {
          String[] part = renew(Skies.renew(line.split("\t", -1)));
          if (part.length >= 4 && part[0].equals("S") && part[1].equals(MENU) && ClickGUI.guiStyle.getName().toString().equals(part[2])) {
             changed += apply(ClickGUI.guiStyle, part[3]) ? 1 : 0;
+            Colors.settle();
+            continue;
+         }
+
+         if (part.length >= 4 && part[0].equals("S") && part[1].equals(MENU) && Colors.other(part[2], part[3])) {
+            changed++;
             continue;
          }
 
@@ -365,7 +377,7 @@ public final class ConfigShare extends Module {
       return line;
    }
 
-   private static String value(Setting<?> var0, boolean var1) {
+   static String value(Setting<?> var0, boolean var1) {
       if (var0 instanceof BooleanSetting var7) {
          return var7.getValue() ? "1" : "0";
       } else if (var0 instanceof NumberSetting var6) {
@@ -385,7 +397,7 @@ public final class ConfigShare extends Module {
       }
    }
 
-   private static boolean apply(Setting<?> var0, String var1) {
+   static boolean apply(Setting<?> var0, String var1) {
       try {
          if (var0 instanceof BooleanSetting var3) {
             var3.setValue(var1.equals("1"));

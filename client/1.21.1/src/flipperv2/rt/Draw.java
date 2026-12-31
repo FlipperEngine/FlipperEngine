@@ -5,7 +5,9 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import java.awt.Color;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.class_1011;
 import net.minecraft.class_1041;
 import net.minecraft.class_1043;
@@ -34,6 +36,7 @@ import org.lwjgl.opengl.GL11;
 public final class Draw {
    private static final Map<class_2960, class_1921> GLASS_LAYERS = new HashMap<>();
    private static final Map<class_2960, class_1921> GLOW_LAYERS = new HashMap<>();
+   private static final Set<class_1044> WHITE = new HashSet<>();
    private static class_8251 sorting;
    /** Pieces of one picture in one tint, held back until something else comes: every order to the graphics card costs time, however small. */
    private static float[] held = new float[1280];
@@ -219,13 +222,26 @@ public final class Draw {
       RenderSystem.setShaderTexture(0, 0);
    }
 
-   /** Textured quads with a colour for every corner. As light they are added to what is behind them. */
+   /**
+    * Textured quads with a colour for every corner. As light they are added to what is behind them. The game's shader throws away what is thinner than a
+    * tenth: plain white goes through the one without a texture, and anything else is drawn thicker and thinned out behind that check.
+    */
    public static void corners(class_332 context, Matrix4f matrix, class_1044 texture, float[] xyuv, int[] argb, int corners, boolean light) {
       if (corners == 0) {
          return;
       }
 
       flush();
+      boolean plain = WHITE.contains(texture);
+      int most = 0;
+
+      for (int i = 0; i < corners; i++) {
+         most = Math.max(most, argb[i] >>> 24);
+      }
+
+      if (most == 0) {
+         return;
+      }
 
       RenderSystem.enableBlend();
       if (light) {
@@ -235,15 +251,22 @@ public final class Draw {
       }
 
       RenderSystem.disableCull();
-      RenderSystem.setShader(class_757::method_34543);
+      RenderSystem.setShader(plain ? class_757::method_34540 : class_757::method_34543);
+      RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, plain ? 1.0F : most / 255.0F);
       RenderSystem.setShaderTexture(0, texture.method_4624());
-      class_287 buffer = class_289.method_1348().method_60827(class_5596.field_27382, class_290.field_1575);
+      class_287 buffer = class_289.method_1348().method_60827(class_5596.field_27382, plain ? class_290.field_1576 : class_290.field_1575);
 
       for (int i = 0; i < corners; i++) {
-         point(buffer, matrix, xyuv[i * 4], xyuv[i * 4 + 1]).method_22913(xyuv[i * 4 + 2], xyuv[i * 4 + 3]).method_39415(argb[i]);
+         class_4588 point = point(buffer, matrix, xyuv[i * 4], xyuv[i * 4 + 1]);
+         if (plain) {
+            point.method_39415(argb[i]);
+         } else {
+            point.method_22913(xyuv[i * 4 + 2], xyuv[i * 4 + 3]).method_39415((argb[i] >>> 24) * 255 / most << 24 | argb[i] & 0xFFFFFF);
+         }
       }
 
       class_286.method_43433(buffer.method_60800());
+      RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
       RenderSystem.setShaderTexture(0, 0);
       RenderSystem.enableCull();
       RenderSystem.defaultBlendFunc();
@@ -251,6 +274,10 @@ public final class Draw {
 
    public static class_1043 texture(String name, class_1011 image, boolean smooth) {
       class_1043 texture = new Texture(image);
+      if (name.equals("cosmetics/white.png")) {
+         WHITE.add(texture);
+      }
+
       if (smooth) {
          texture.method_4527(true, false);
       }

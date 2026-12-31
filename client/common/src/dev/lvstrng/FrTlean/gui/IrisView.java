@@ -30,7 +30,7 @@ final class IrisView implements View {
    private static final float SECTION_TOP = 112.0F;
    private static final float SECTION_STEP = 68.0F;
    static final Picture IRIS = new Picture("gui/iris.png");
-   private static final Picture VEINS = new Picture("gui/veins.png");
+   static final Picture VEINS = new Picture("gui/veins.png");
    /** Where the white of the eye has gone into the dark. */
    private static final float WHITE = 900.0F;
    private static final Color GOLD = new Color(0xD8C7A6);
