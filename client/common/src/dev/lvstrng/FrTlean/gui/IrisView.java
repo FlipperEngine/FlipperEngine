@@ -15,7 +15,7 @@ import net.minecraft.class_332;
  * The menu as one large eye. The modules of a section stand along the edge of the iris, each with a part of it that lights up while it is on.
  * The pupil tells what is under the mouse, and widens to hold the settings.
  */
-final class IrisView {
+final class IrisView implements View {
    private static final float X = 816.0F;
    private static final float Y = ClickGui.HEIGHT / 2.0F;
    private static final float RIM = 495.0F;
@@ -29,7 +29,7 @@ final class IrisView {
    private static final float EDGE = -100.0F;
    private static final float SECTION_TOP = 112.0F;
    private static final float SECTION_STEP = 68.0F;
-   private static final Picture IRIS = new Picture("gui/iris.png");
+   static final Picture IRIS = new Picture("gui/iris.png");
    private static final Picture VEINS = new Picture("gui/veins.png");
    /** Where the white of the eye has gone into the dark. */
    private static final float WHITE = 900.0F;
@@ -50,17 +50,20 @@ final class IrisView {
    }
 
    /** @return whether the wheel moves the settings here, and not the modules */
-   boolean overSettings() {
+   @Override
+   public boolean overSettings() {
       return this.gui.opened != null && Math.hypot(this.gui.mx - X, this.gui.my - Y) < LARGE;
    }
 
    /** Brings a module the keyboard went to into sight. */
-   void reveal(int at) {
+   @Override
+   public void reveal(int at) {
       double first = at - 2 * REACH;
       this.gui.scrollTarget = Math.max(first * TURN, Math.min(at * TURN, this.gui.scrollTarget));
    }
 
-   void draw(class_332 context, List<Module> modules, Module shown, float pane, float opening, float turned, float alpha) {
+   @Override
+   public void draw(class_332 context, List<Module> modules, Module shown, float pane, float opening, float turned, float alpha) {
       ClickGui gui = this.gui;
       MenuStyle style = gui.style;
       int count = modules.size();
@@ -123,7 +126,8 @@ final class IrisView {
    }
 
    /** The module under the mouse: on its name or on its fibres. Asked again for every click, which can come before the next picture. */
-   Module under(List<Module> modules) {
+   @Override
+   public Module under(List<Module> modules) {
       ClickGui gui = this.gui;
       float middle = this.middle;
       int count = modules.size();

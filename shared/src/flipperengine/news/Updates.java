@@ -6,6 +6,14 @@ import java.util.List;
 public record Updates(String version, List<String> added, List<String> changed) {
    public static final List<Updates> ALL = List.of(
       new Updates(
+         "VFX 1.1.2",
+         List.of(
+            "Eye Phone, a new GUI Style in Menu: a phone beside the chrome eye, every section is an app",
+            "Eye Book, a new GUI Style in Menu: a book that turns its pages, settings open in its pupil"
+         ),
+         List.of()
+      ),
+      new Updates(
          "VFX 1.1.1",
          List.of(
             "Colors is back in Client: your four colors, 16 ready sets, light and motion",

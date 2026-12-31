@@ -19,6 +19,11 @@ final class Picture {
       this.name = name;
    }
 
+   /** Reads it ahead of time. */
+   void prepare() {
+      this.texture();
+   }
+
    /** Many pieces of this picture at once, with one colour each; every corner is x, y, u, v. */
    void batch(class_332 context, float[] xyuv, int[] argb) {
       class_1043 texture = this.texture();

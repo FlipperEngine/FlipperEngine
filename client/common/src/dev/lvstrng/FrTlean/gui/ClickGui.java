@@ -95,15 +95,15 @@ public final class ClickGui extends BaseScreen {
    private static final Picture DOT = new Picture("gui/dot.png");
    static final Picture GLOW = new Picture("gui/halo.png");
    static final Picture LINE = new Picture("gui/line.png");
-   private static final Picture ORB = new Picture("gui/orb.png");
-   private static final Picture ORB_ON = new Picture("gui/orb-on.png");
-   private static final Picture CARD_ON = new Picture("gui/card-on.png");
+   static final Picture ORB = new Picture("gui/orb.png");
+   static final Picture ORB_ON = new Picture("gui/orb-on.png");
+   static final Picture CARD_ON = new Picture("gui/card-on.png");
    private static final String TURN_HINT = "Scroll or drag to turn      Enter to open      Type to search";
    private static final Picture ICONS = new Picture("gui/sections.png");
    private static final int ICON_COUNT = 13;
-   private static final int SEARCH_ICON = 9;
-   private static final int NEWS_ICON = 10;
-   private static final int COMMUNITY_ICON = 11;
+   static final int SEARCH_ICON = 9;
+   static final int NEWS_ICON = 10;
+   static final int COMMUNITY_ICON = 11;
    private static final int CLEAR_ICON = 12;
    public static int logoIndex = 0;
 
@@ -162,21 +162,22 @@ public final class ClickGui extends BaseScreen {
    private double grabbedAt;
    private double grabbedFacing;
    private final Map<Object, Float> anim = new HashMap<>();
+   private final Map<Object, float[]> springs = new HashMap<>();
    final List<Hit> hits = new ArrayList<>();
    int section;
-   private long switchedAt;
+   long switchedAt;
    /** The module the keyboard is on. */
    Module selected;
    /** The module whose settings are open, and the one still shown while they close. */
    Module opened;
    private Module shown;
    Module hovered;
-      private float[] tipAt;
+      float[] tipAt;
    private List<String> tipLines;
    private String titled;
    private long titledAt;
    String search = "";
-   private boolean searching;
+   boolean searching;
    double scroll;
    double scrollTarget;
    double paneScroll;
@@ -189,11 +190,13 @@ public final class ClickGui extends BaseScreen {
    private Module listeningOwner;
    private StringSetting editing;
    boolean keyboard;
-   private long openedAt;
+   long openedAt;
    private final ColorsPage colors = new ColorsPage(this);
    private final CommunityPage community = new CommunityPage(this);
    private final SlideView slide = new SlideView(this);
    private final IrisView iris = new IrisView(this);
+   private final PhoneView phone = new PhoneView(this);
+   private final BookView book = new BookView(this);
    /** What is drawn inside of this is cut off at its edges, whatever cuts it makes itself. */
    float[] within;
    /** Where the settings that are being drawn start; the page of the colours has two columns of them. */
@@ -262,6 +265,32 @@ public final class ClickGui extends BaseScreen {
       at = still() || Math.abs(target - at) < 0.003F ? target : at + (target - at) * (1.0F - (float)Math.exp(-speed * pace() * this.delta));
       this.anim.put(key, at);
       return at;
+   }
+
+   /** Like glide, but at the same speed all the way: so many whole steps a second. */
+   float steady(Object key, float target, float speed) {
+      float at = this.anim.getOrDefault(key, target);
+      float step = speed * pace() * this.delta;
+      at = still() || Math.abs(target - at) <= step ? target : at + Math.signum(target - at) * step;
+      this.anim.put(key, at);
+      return at;
+   }
+
+   /** Like glide, but it swings a little past its target. */
+   float spring(Object key, float target) {
+      float[] at = this.springs.computeIfAbsent(key, any -> new float[]{target, 0.0F});
+      if (still()) {
+         at[0] = target;
+         at[1] = 0.0F;
+      }
+
+      for (int i = 0; i < 4; i++) {
+         float step = this.delta * pace() / 4.0F;
+         at[1] += ((target - at[0]) * 260.0F - at[1] * 21.0F) * step;
+         at[0] += at[1] * step;
+      }
+
+      return at[0];
    }
 
    // Shapes
@@ -473,9 +502,18 @@ public final class ClickGui extends BaseScreen {
       }
    }
 
-   /** Whether the menu is the large eye right now. The updates and the pages keep the row of sections above them. */
-   private boolean iris() {
-      return ClickGUI.guiStyle.isMode(ClickGUI.GuiStyle.Eye_Bloob) && !this.news && !this.paged();
+   /** The large eye, the phone or the book, if the menu is one of them right now. The updates and the pages keep the row of sections above them. */
+   private View view() {
+      return this.news || this.paged() ? null : this.shape();
+   }
+
+   private View shape() {
+      return switch (ClickGUI.guiStyle.getMode()) {
+         case Eye_Bloob -> this.iris;
+         case Eye_Phone -> this.phone;
+         case Eye_Book -> this.book;
+         default -> null;
+      };
    }
 
    /** Back to the ring. */
@@ -491,7 +529,7 @@ public final class ClickGui extends BaseScreen {
       }
    }
 
-   private void openNews() {
+   void openNews() {
       this.inside = true;
       this.news = true;
       this.switchedAt = System.currentTimeMillis();
@@ -520,17 +558,23 @@ public final class ClickGui extends BaseScreen {
       return module instanceof Community || module instanceof Colors;
    }
 
-   private void openColors() {
+   void openColors() {
       this.show(CLIENT_SECTION);
       if (!(this.opened instanceof Colors)) {
          this.openSettings(FrTlean.INSTANCE.getModuleManager().getModule(Colors.class));
       }
    }
 
-   private void openCommunity() {
+   void openCommunity() {
       this.show(CLIENT_SECTION);
       if (!(this.opened instanceof Community)) {
          this.openSettings(FrTlean.INSTANCE.getModuleManager().getModule(Community.class));
+      }
+   }
+
+   private void enter() {
+      if (this.view() != null) {
+         this.view().enter();
       }
    }
 
@@ -658,7 +702,8 @@ public final class ClickGui extends BaseScreen {
       }
 
       this.slide.leave();
-      if (this.iris()) {
+      View view = this.view();
+      if (view != null) {
          // There is no ring to come from: a section is always open.
          this.inside = true;
          this.passing = false;
@@ -668,7 +713,7 @@ public final class ClickGui extends BaseScreen {
          Warp.on = true;
          pose.method_22903();
          pose.method_46416(this.left, this.top, 0.0F);
-         this.iris.draw(context, this.modules(), paged(this.shown) ? null : this.shown, paged(this.shown) ? 0.0F : pane, since(this.openedAt, 620.0), since(this.switchedAt, 300.0), alpha);
+         view.draw(context, this.modules(), paged(this.shown) ? null : this.shown, paged(this.shown) ? 0.0F : pane, since(this.openedAt, 620.0), since(this.switchedAt, 300.0), alpha);
          this.hang(context, alpha);
          this.showTip(context);
          pose.method_22909();
@@ -776,7 +821,7 @@ public final class ClickGui extends BaseScreen {
    }
 
    /** What stands above the columns: the name, the eye, the search, the colours and the news. */
-   void top(class_332 context, float start, float total, float alpha) {
+   void top(class_332 context, float start, float total, float alpha, String help) {
       MenuStyle style = this.style;
       this.eye(context, MIDDLE, EYE_Y, 88.0F, alpha, 1.0F);
       text(context, style.display, "FlipperEngine", start + 4.0F, 34.0F, 27.0F, fade(style.ink, alpha));
@@ -787,7 +832,7 @@ public final class ClickGui extends BaseScreen {
       this.palette(context, right - SEARCH - 12.0F - PALETTE, 24.0F, alpha, true);
       this.newsButton(context, start + 28.0F + style.display.width("FlipperEngine", 27.0F), 24.0F, alpha, true);
       this.communityButton(context, start + 40.0F + NEWS + style.display.width("FlipperEngine", 27.0F), 24.0F, alpha, true);
-      center(context, style.text, "Left click: on or off      Right click: settings      Click a title: roll it up", this.lowest() + 14.0F, 15.0F, fade(style.quiet, 0.8F * alpha));
+      center(context, style.text, help, this.lowest() + 14.0F, 15.0F, fade(style.quiet, 0.8F * alpha));
    }
 
    /** How far down the columns may reach. */
@@ -948,7 +993,7 @@ public final class ClickGui extends BaseScreen {
       }
    }
 
-   private void eye(class_332 context, float x, float y, float tall, float alpha, float in) {
+   void eye(class_332 context, float x, float y, float tall, float alpha, float in) {
       float size = tall * 2.5F;
       GLOW.draw(context, x - size / 2.0F, y - size * 0.32F, size, size * 0.64F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(this.style.themed ? this.style.accent : Color.WHITE, (this.style.themed ? 0.34F : 0.13F) * alpha).getRGB());
       EyeView.draw(context, this.eye, x, y, tall, 1.0F, alpha, this.style.iris());
@@ -1835,6 +1880,7 @@ public final class ClickGui extends BaseScreen {
          this.pulling.run();
       } else if ((hit = this.hitAt(Kind.SECTION)) != null) {
          this.show(hit.index());
+         this.enter();
       } else if (this.hitAt(Kind.HOME) != null) {
          this.home();
       } else if (this.hitAt(Kind.NEWS) != null) {
@@ -1846,8 +1892,8 @@ public final class ClickGui extends BaseScreen {
          this.stagedAt = this.mx;
       } else if (this.hitAt(Kind.CLOSE) != null) {
          this.openSettings(this.opened);
-      } else if ((hit = this.hitAt(Kind.MODULE)) != null || this.iris() && this.iris.under(this.modules()) != null) {
-         Module module = this.iris() ? this.iris.under(this.modules()) : (Module)hit.target();
+      } else if ((hit = this.hitAt(Kind.MODULE)) != null || this.view() != null && this.view().under(this.modules()) != null) {
+         Module module = hit != null ? (Module)hit.target() : this.view().under(this.modules());
          this.selected = module;
          if (button == 0) {
             this.toggle(module);
@@ -1884,7 +1930,7 @@ public final class ClickGui extends BaseScreen {
    }
 
    /** Opens the list for a search; one begun on the ring ends there again. */
-   private void seek() {
+   void seek() {
       this.searching = true;
       if (this.news) {
          // From here on the list shows modules again; the way back is the ring.
@@ -1914,6 +1960,10 @@ public final class ClickGui extends BaseScreen {
       module.toggle();
       if (module.isEnabled()) {
          FrTlean.INSTANCE.getModuleManager().resolveClash(module);
+      }
+
+      if (this.view() != null) {
+         this.view().toggled(module);
       }
    }
 
@@ -2052,7 +2102,7 @@ public final class ClickGui extends BaseScreen {
          return true;
       }
 
-      if (this.iris() ? this.iris.overSettings() : this.opened != null && this.mx >= PANE - 14.0F) {
+      if (this.view() != null ? this.view().overSettings() : this.opened != null && this.mx >= PANE - 14.0F) {
          this.paneScrollTarget -= by;
       } else {
          this.scrollTarget -= by;
@@ -2135,12 +2185,17 @@ public final class ClickGui extends BaseScreen {
          return true;
       }
 
+      View view = this.view();
+      if (view != null && view.key(key)) {
+         return true;
+      }
+
       switch (key) {
          case 256 -> {
-            if (this.paged() || this.iris() && this.opened != null) {
+            if (this.paged() || view != null && this.opened != null) {
                this.openSettings(this.opened);
-            } else if (this.iris() && this.search.isEmpty()) {
-               return super.keyPressed(key, scancode, modifiers);
+            } else if (view != null && this.search.isEmpty()) {
+               return view.back() || super.keyPressed(key, scancode, modifiers);
             } else {
                this.home();
             }
@@ -2148,6 +2203,7 @@ public final class ClickGui extends BaseScreen {
          case 258 -> {
             this.keyboard = true;
             this.show((this.section + ((modifiers & 1) != 0 ? SECTIONS.length - 1 : 1)) % SECTIONS.length);
+            this.enter();
          }
          case 264, 265 -> this.step(key == 264 ? 1 : -1);
          case 262, 263 -> {
@@ -2186,8 +2242,8 @@ public final class ClickGui extends BaseScreen {
          int at = this.selected == null ? -1 : modules.indexOf(this.selected);
          at = at < 0 ? 0 : Math.max(0, Math.min(modules.size() - 1, at + by));
          this.selected = modules.get(at);
-         if (this.iris()) {
-            this.iris.reveal(at);
+         if (this.view() != null) {
+            this.view().reveal(at);
             return;
          }
 
@@ -2227,6 +2283,10 @@ public final class ClickGui extends BaseScreen {
       super.method_25426();
       this.slide.leave();
       this.openedAt = System.currentTimeMillis();
+      if (this.shape() != null) {
+         this.shape().begin();
+      }
+
       this.pulling = null;
       this.lastFrame = 0L;
       this.eye.place(EyeMotion.Mood.CALM, 0.0);
@@ -2254,6 +2314,7 @@ public final class ClickGui extends BaseScreen {
       this.depth.at = 0.0;
       this.depth.speed = 0.0;
       this.anim.clear();
+      this.springs.clear();
       this.hanger.hide();
       this.stopListening();
    }

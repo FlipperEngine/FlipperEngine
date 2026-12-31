@@ -33,7 +33,7 @@ public final class ClickGUI extends Module implements PacketReceiveListener {
    public static final ModeSetting<ClickGUI.GuiStyle> guiStyle = new ModeSetting<>(
          EncryptedString.of("GUI Style"), ClickGUI.GuiStyle.Eye_Bloob, ClickGUI.GuiStyle.class
       )
-      .setDescription(EncryptedString.of("Eye Bloob: one large eye, settings open in its pupil. Normal: the ring and the cards. Slide Down: every section at once, in columns"));
+      .setDescription(EncryptedString.of("Eye Bloob: one large eye, settings open in its pupil. Eye Phone: a phone for a pupil, sections are apps. Eye Book: a book that turns its pages. Normal: the ring and the cards. Slide Down: every section at once, in columns"));
 
    public ClickGUI() {
       super(EncryptedString.of("Menu"), EncryptedString.of("The FlipperEngineV2 menu. Right Shift opens it"), 344, Category.CLIENT);
@@ -80,7 +80,9 @@ public final class ClickGUI extends Module implements PacketReceiveListener {
    public enum GuiStyle {
       Slide_Down,
       Normal,
-      Eye_Bloob
+      Eye_Bloob,
+      Eye_Phone,
+      Eye_Book
    }
 
    public static enum AnimationMode {

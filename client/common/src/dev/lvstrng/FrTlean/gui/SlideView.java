@@ -142,7 +142,7 @@ final class SlideView {
       this.interested = false;
       ClickGui.LINE.draw(context, start, RAIL - 2.0F, total, 4.0F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, ClickGui.fade(style.accent, 0.7F * alpha).getRGB());
       this.columns(context, start, total, alpha, now);
-      this.gui.top(context, start, total, alpha);
+      this.gui.top(context, start, total, alpha, "Left click: on or off      Right click: settings      Click a title: roll it up");
    }
 
    private void columns(class_332 context, float start, float total, float alpha, long now) {
