@@ -98,6 +98,11 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
    private int blownSlot = -1;
    private int blownClicks;
    private int blownTicks;
+   private static final int COVER_TICKS = 20;
+   /** The anchor he just placed, while his next block may be the glowstone in front of it. */
+   private class_2338 uncovered;
+   private int uncoveredTicks;
+   private int uncoveredPicks;
 
    public AnchorMacro() {
       super(
@@ -142,6 +147,7 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
       this.chargeClock = 0;
       this.dwell = -1;
       this.blownSlot = -1;
+      this.uncovered = null;
       this.lastWorld = null;
       this.glowstonedAnchors.clear();
       super.onEnable();
@@ -354,6 +360,7 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
                   this.blownSlot = var3;
                   this.blownClicks = SlotGuard.clicks();
                   this.blownTicks = SETTLE_TICKS;
+                  this.uncovered = null;
                   this.ownedAnchors.remove(var1.method_17777());
                   this.glowstonedAnchors.remove(var1.method_17777());
                   this.chargeClock = 0;
@@ -367,6 +374,10 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
    public void onTick() {
       if (this.blownTicks > 0) {
          this.blownTicks--;
+      }
+
+      if (this.uncoveredTicks > 0) {
+         this.uncoveredTicks--;
       }
 
       this.act();
@@ -397,6 +408,27 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
       }
 
       return this.blownSlot >= 0;
+   }
+
+   /** With both anchor modules on: he placed an anchor and turned away from it, so this block is its cover and not a second anchor. */
+   private void coverAnchor(class_2338 ground) {
+      class_2338 last = this.uncovered;
+      if (last == null || ground.equals(last)) {
+         return;
+      }
+
+      this.uncovered = null;
+      int hand = Mc.slot(this.mc.field_1724.method_31548());
+      if (this.uncoveredTicks > 0
+         && this.uncoveredPicks == SlotGuard.picks()
+         && FrTlean.INSTANCE.getModuleManager().getModule(SafeAnchor.class).isEnabled()
+         && BlockUtils.isBlock(last, class_2246.field_23152)
+         && (this.mc.field_1724.method_6047().method_31574(class_1802.field_23141) || hand == this.detonateSlot())
+         && !SlotGuard.yields()
+         && !DoubleAnchor.isBusy()
+         && this.mayAct()) {
+         this.selectGlowstone();
+      }
    }
 
    private void act() {
@@ -445,9 +477,15 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
 
       if (this.mc.field_1765 instanceof class_3965 var2 && var2.method_17783() == class_240.field_1332) {
          class_2338 var5 = var2.method_17777();
+         this.coverAnchor(var5);
          if (this.mc.field_1724.method_6047().method_7909() == class_1802.field_23141) {
             this.placing = this.mc.field_1687.method_8320(var5).method_45474() ? var5 : var5.method_10081(Mc.normal(var2.method_17780()));
             this.ownedAnchors.add(this.placing);
+            if (!this.mc.field_1724.method_5715()) {
+               this.uncovered = this.placing;
+               this.uncoveredTicks = COVER_TICKS;
+               this.uncoveredPicks = SlotGuard.picks();
+            }
          }
       }
    }
