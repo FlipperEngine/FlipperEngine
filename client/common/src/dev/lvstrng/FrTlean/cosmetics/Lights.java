@@ -1277,6 +1277,12 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
       this.marker(light, at, tall, (entity.method_17681() * 0.5 + 0.35) * light.size() * (1.35 - 0.35 * shown), shown);
    }
 
+   /** How much is left of a light so close to the eyes: what flies right past them would cover the whole view. */
+   private static float clear(Vector3f spot) {
+      float far = Math.max(0.0F, Math.min(1.0F, (spot.length() - 0.8F) / 1.7F));
+      return far * far * (3.0F - 2.0F * far);
+   }
+
    private void marker(Light light, class_243 at, double tall, double wide, float shown) {
       Light.Marker style = light.style();
       switch (style) {
@@ -1304,12 +1310,12 @@ public final class Lights implements TickListener, GameRenderListener, PacketSen
                   double lift = tall * (0.5 + 0.36 * Math.sin(when * 0.83 + i * TURN / 3.0));
                   float left = 1.0F - k / 30.0F;
                   Vector3f spot = this.view(at.method_1031(Math.cos(a) * wide, lift, Math.sin(a) * wide));
-                  Vfx.billboard(out, spot, (float)(0.05 + 0.17 * left) * light.size(), 0.0F, Vfx.light(light.tint(), shown * left * left * 0.75F, i / 3.0 + k * 0.012));
+                  Vfx.billboard(out, spot, (float)(0.03 + 0.11 * left) * light.size(), 0.0F, Vfx.light(light.tint(), shown * clear(spot) * left * left * 0.24F, i / 3.0 + k * 0.012));
                }
 
                double a = this.now * 3.1 + TURN * i / 3.0;
                Vector3f head = this.view(at.method_1031(Math.cos(a) * wide, tall * (0.5 + 0.36 * Math.sin(this.now * 3.1 * 0.83 + i * TURN / 3.0)), Math.sin(a) * wide));
-               Vfx.billboard(out, head, 0.10F * light.size(), 0.0F, Vfx.light(shown));
+               Vfx.billboard(out, head, 0.07F * light.size(), 0.0F, Vfx.light(shown * clear(head)));
             }
          }
          case Helix -> {
