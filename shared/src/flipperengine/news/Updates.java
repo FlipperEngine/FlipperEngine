@@ -6,6 +6,13 @@ import java.util.List;
 public record Updates(String version, List<String> added, List<String> changed) {
    public static final List<Updates> ALL = List.of(
       new Updates(
+         "VFX 1.0.17+1",
+         List.of(),
+         List.of(
+            "Anchor Macro and Safe Anchor together: place an anchor and turn away quickly, and your next block is the glowstone in front of it, no longer a second anchor or obsidian"
+         )
+      ),
+      new Updates(
          "VFX 1.0.17",
          List.of(
             "D-Tap Guard, in Hit Crystal: a stray right click with the sword in the middle of a double tap puts down no new obsidian. On obsidian that is there it still places the crystal, and after a sword hit of yours it works at once"

@@ -36,7 +36,7 @@ final class Update {
    }
 
    static String version() {
-      return Updates.ALL.get(0).version().replaceAll("[^0-9.]", "");
+      return Updates.ALL.get(0).version().replaceAll("\\+.*|[^0-9.]", "");
    }
 
    static boolean isNewer(String version) {

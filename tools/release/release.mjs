@@ -1,13 +1,16 @@
 // Signs and publishes a built version: clients, packages, then the program that updates itself. The server and the site are published on their own.
-//   NODE_USE_ENV_PROXY=1 node tools/release/release.mjs <folder> <version> [--check]
+//   NODE_USE_ENV_PROXY=1 node tools/release/release.mjs <folder> <version> [--check] [--clients]
+// --clients publishes the clients alone, for a small fix like 1.0.17+1: they come down with every Inject, the program stays.
 // RELEASE_SEED (hex or base64) signs and is only read from the environment. The admin key and the Cloudflare token are added by the proxy of the cloud
 // environment; elsewhere ADMIN_KEY and CLOUDFLARE_API_TOKEN are used. --check signs and verifies and sends nothing.
 import { createHash, createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const [folder, version, check] = process.argv.slice(2);
-if (!folder || !/^\d+\.\d+\.\d+$/.test(version || "")) throw Error("release.mjs <folder> <version> [--check]");
+const flags = process.argv.slice(2).filter((word) => word.startsWith("--"));
+const [folder, version] = process.argv.slice(2).filter((word) => !word.startsWith("--"));
+const check = flags.includes("--check"), only = flags.includes("--clients");
+if (!folder || !/^\d+\.\d+\.\d+$/.test(version || "")) throw Error("release.mjs <folder> <version> [--check] [--clients]");
 const SERVER = process.env.LICENSE_SERVER || "https://flipperengine-license.pages.dev";
 const STORE = "https://api.cloudflare.com/client/v4/accounts/30d01bbd3326439840453603eb0bbf4c/storage/kv/namespaces/f173dc96bdb94a8d976b9a91edfa4ca4/values/";
 const PIECE = 20 * 1024 * 1024;
@@ -46,8 +49,8 @@ async function store(name, value) {
 
 const file = (name) => readFileSync(join(folder, name));
 const clients = ["1.21.1", "1.21.11"].map((game) => ({ game, jar: file(`client-${game}.jar`) }));
-const packages = [["windows", "FlipperEngineV2.1-windows.zip"], ["linux", "FlipperEngine.jar"]].map(([system, name]) => ({ system, name, data: file(name) }));
-const program = file("FlipperEngineV2.1.jar");
+const packages = only ? [] : [["windows", "FlipperEngineV2.1-windows.zip"], ["linux", "FlipperEngine.jar"]].map(([system, name]) => ({ system, name, data: file(name) }));
+const program = only ? null : file("FlipperEngineV2.1.jar");
 
 for (const { game, jar } of clients) {
    const signature = signed("FlipperEngine client", game, sha(jar));
@@ -55,7 +58,7 @@ for (const { game, jar } of clients) {
    console.log("client", game, jar.length, sha(jar));
 }
 
-for (const { system, name, data } of packages) {
+for (const { system, name, data } of only ? [] : packages) {
    if (!check) {
       // Under names of their own, so that a download that is running stays whole; the entry that names them comes last.
       const parts = [];
@@ -69,7 +72,10 @@ for (const { system, name, data } of packages) {
    console.log("package", system, data.length, sha(data));
 }
 
-const signature = signed("FlipperEngine program", version, sha(program), program.length);
-if (!check) await admin("/api/admin/upload-program", { version, jar: program.toString("base64"), signature });
-console.log("program", version, program.length, sha(program));
+if (!only) {
+   const signature = signed("FlipperEngine program", version, sha(program), program.length);
+   if (!check) await admin("/api/admin/upload-program", { version, jar: program.toString("base64"), signature });
+   console.log("program", version, program.length, sha(program));
+}
+
 console.log(check ? "checked, nothing was sent" : "published");
