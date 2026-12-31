@@ -6,6 +6,15 @@ import java.util.List;
 public record Updates(String version, List<String> added, List<String> changed) {
    public static final List<Updates> ALL = List.of(
       new Updates(
+         "VFX 1.0.16",
+         List.of(
+            "Eye Bloob goes with the Anime Flowers look: a pink iris, and flowers for switches in its pupil"
+         ),
+         List.of(
+            "With Theme on and a light look, the settings in the pupil wear your color too"
+         )
+      ),
+      new Updates(
          "VFX 1.0.15",
          List.of(
             "The menu is one large eye now: the modules stand along the iris and light up while they are on, and the pupil opens for their settings",
