@@ -53,7 +53,7 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
    private final NumberSetting tapGuard = new NumberSetting(EncryptedString.of("D-Tap Guard"), 0.0, 5.0, 2.0, 0.1)
       .setDescription(EncryptedString.of("Seconds after your last crystal in which a right click with the sword puts down no new obsidian, only a crystal on obsidian that is there. Hit him with the sword and the next one works at once. 0 is off"));
    private final BooleanSetting stay = new BooleanSetting(EncryptedString.of("Stay On Obsidian"), true)
-      .setDescription(EncryptedString.of("While you hold the key your crosshair cannot leave the obsidian you blow crystals up on, however fast you move the mouse. Let go of the key to look away"));
+      .setDescription(EncryptedString.of("While you hold the key the mouse is yours on the obsidian you blow crystals up on, and slows down softly at its edge instead of leaving it. Let go of the key to look away"));
    private int placeClock = 0;
    private int switchClock = 0;
    private int legitRetries = 0;
@@ -80,10 +80,17 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
    private class_2338 kept;
    private float keptYaw;
    private float keptPitch;
+   /** Where he looked in the last frame. */
+   private float seenYaw;
+   private float seenPitch;
    /** A block further away than this is out of reach, and he may look where he wants. */
    private static final double KEEP_REACH = 6.0;
+   /** So many degrees beside the block he has walked away from it, and the mouse is free again. */
+   private static final double LOST = 12.0;
    /** Away from the very edge of the block, where the game's own look would already miss it. */
    private static final double EDGE = 0.04;
+   /** How wide the strip along the edges is in which the mouse gets slower, in blocks. */
+   private static final double SOFT = 0.16;
    private static final int NEXT_OBSIDIAN = 4;
    private static final int REFUSED = 2;
 
@@ -353,12 +360,20 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
    @Override
    public void onMouseUpdate() {
       class_746 me = this.mc.field_1724;
+      float seenYaw = this.seenYaw;
+      float seenPitch = this.seenPitch;
+      if (me != null) {
+         this.seenYaw = me.method_36454();
+         this.seenPitch = me.method_36455();
+      }
+
       if (me == null || !this.stay.getValue() || !this.active || this.left || this.mc.field_1755 != null || !KeyUtils.isKeyPressed(this.activateKey.getKey())) {
          this.kept = null;
          return;
       }
 
-      class_243 eye = me.method_33571();
+      // Where the picture is drawn from, not where the last tick was.
+      class_243 eye = me.method_5836(Mc.part());
       float yaw = me.method_36454();
       float pitch = me.method_36455();
       if (this.kept != null
@@ -369,38 +384,80 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
       if (this.kept == null) {
          if (this.crystalling && this.mc.field_1765 instanceof class_3965 on && on.method_17783() == class_240.field_1332 && BlockUtils.isBlock(on.method_17777(), class_2246.field_10540)) {
             this.kept = on.method_17777();
-            class_243 way = on.method_17784().method_1020(eye);
-            this.keptYaw = yaw + class_3532.method_15393((float)Math.toDegrees(Math.atan2(way.field_1350, way.field_1352)) - 90.0F - yaw);
-            this.keptPitch = (float)-Math.toDegrees(Math.atan2(way.field_1351, Math.hypot(way.field_1352, way.field_1350)));
+            // The game found the block with the look of the last frame. If he has walked past it since, there is nothing to keep.
+            if (!this.isOn(eye, seenYaw, seenPitch)) {
+               this.kept = null;
+               return;
+            }
+
+            this.keptYaw = seenYaw;
+            this.keptPitch = seenPitch;
          } else {
             return;
          }
       }
 
-      if (!this.isOn(eye, yaw, pitch)) {
-         if (!this.isOn(eye, this.keptYaw, this.keptPitch)) {
-            // He walked or was knocked: from where he looked towards the middle of the block, as far as it takes.
-            class_243 way = class_243.method_24953(this.kept).method_1020(eye);
-            float middleYaw = this.keptYaw + class_3532.method_15393((float)Math.toDegrees(Math.atan2(way.field_1350, way.field_1352)) - 90.0F - this.keptYaw);
-            float middlePitch = (float)-Math.toDegrees(Math.atan2(way.field_1351, Math.hypot(way.field_1352, way.field_1350)));
-            float part = this.furthest(eye, middleYaw, middlePitch, this.keptYaw, this.keptPitch);
-            this.keptYaw = middleYaw + (this.keptYaw - middleYaw) * part;
-            this.keptPitch = middlePitch + (this.keptPitch - middlePitch) * part;
+      if (!this.isOn(eye, this.keptYaw, this.keptPitch)) {
+         // He walked or was knocked, and the block is no longer where he looks. The view is not turned after it: the mouse only goes no further away from it.
+         float off = this.beside(eye, this.keptYaw, this.keptPitch);
+         if (off > LOST) {
+            this.kept = null;
+            return;
          }
 
-         // One way after the other, so that the crosshair slides along the edge.
-         this.keptYaw += (yaw - this.keptYaw) * this.furthest(eye, this.keptYaw, this.keptPitch, yaw, this.keptPitch);
-         this.keptPitch += (pitch - this.keptPitch) * this.furthest(eye, this.keptYaw, this.keptPitch, this.keptYaw, pitch);
-         me.method_36456(this.keptYaw);
-         me.method_36457(this.keptPitch);
-         // The picture in between two ticks goes from the last look to this one.
-         me.field_5982 += this.keptYaw - yaw;
-         me.field_6004 += this.keptPitch - pitch;
+         // Along the block the mouse is free, too.
+         float turnYaw = yaw - this.keptYaw;
+         float turnPitch = pitch - this.keptPitch;
+         if (this.beside(eye, yaw, this.keptPitch) <= off + 0.25F * Math.abs(turnYaw)) {
+            this.keptYaw = yaw;
+            off = this.beside(eye, yaw, this.keptPitch);
+         }
+
+         if (this.beside(eye, this.keptYaw, pitch) <= off + 0.25F * Math.abs(turnPitch)) {
+            this.keptPitch = pitch;
+         }
+
+         this.look(me);
          return;
       }
 
-      this.keptYaw = yaw;
-      this.keptPitch = pitch;
+      // One way after the other, so that the crosshair slides along the edge.
+      float soft = (float)(SOFT * 57.3 / Math.max(1.0, class_243.method_24953(this.kept).method_1022(eye)));
+      this.keptYaw += this.gentle(eye, yaw - this.keptYaw, true, soft);
+      this.keptPitch += this.gentle(eye, pitch - this.keptPitch, false, soft);
+      this.look(me);
+   }
+
+   private void look(class_746 me) {
+      float turnedYaw = this.keptYaw - me.method_36454();
+      float turnedPitch = this.keptPitch - me.method_36455();
+      if (turnedYaw != 0.0F || turnedPitch != 0.0F) {
+         me.method_36456(this.keptYaw);
+         me.method_36457(this.keptPitch);
+         this.seenYaw = this.keptYaw;
+         this.seenPitch = this.keptPitch;
+         // The picture in between two ticks goes from the last look to this one.
+         me.field_5982 += turnedYaw;
+         me.field_6004 += turnedPitch;
+      }
+   }
+
+   /** What is left of a turn: all of it on the block, and less and less of it close to the edge it goes to, so that there is no wall to run into. */
+   private float gentle(class_243 eye, float turn, boolean sideways, float soft) {
+      if (turn == 0.0F) {
+         return 0.0F;
+      }
+
+      float size = Math.abs(turn);
+      float far = Math.copySign(size + soft, turn);
+      float room = (size + soft) * this.furthest(eye, this.keptYaw, this.keptPitch, this.keptYaw + (sideways ? far : 0.0F), this.keptPitch + (sideways ? 0.0F : far));
+      float free = Math.max(0.0F, room - soft);
+      if (size <= free) {
+         return turn;
+      }
+
+      float zone = room - free;
+      return Math.copySign(free + zone * (1.0F - (float)Math.exp(-(size - free) / soft)), turn);
    }
 
    /** How far, from 0 to 1, a look that is on the obsidian can go towards another one and still be on it. */
@@ -431,6 +488,14 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
       }
 
       return on;
+   }
+
+   /** How many degrees a look misses the block by. */
+   private float beside(class_243 eye, float yaw, float pitch) {
+      class_243 way = class_243.method_24953(this.kept).method_1020(eye);
+      float toYaw = class_3532.method_15393((float)Math.toDegrees(Math.atan2(way.field_1350, way.field_1352)) - 90.0F - yaw);
+      float toPitch = (float)-Math.toDegrees(Math.atan2(way.field_1351, Math.hypot(way.field_1352, way.field_1350))) - pitch;
+      return (float)Math.hypot(toYaw, toPitch) * (1.0F - this.furthest(eye, yaw + toYaw, pitch + toPitch, yaw, pitch));
    }
 
    private boolean isOn(class_243 eye, float yaw, float pitch) {

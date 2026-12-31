@@ -37,7 +37,7 @@ public final class ClickGUI extends Module implements PacketReceiveListener {
 
    public ClickGUI() {
       super(EncryptedString.of("Menu"), EncryptedString.of("The FlipperEngineV2 menu. Right Shift opens it"), 344, Category.CLIENT);
-      this.addSettings(new Setting[]{showDescription, scrollSpeed, this.preventClose, guiStyle, background, stars, animationMode});
+      this.addSettings(new Setting[]{showDescription, scrollSpeed, this.preventClose, guiStyle});
    }
 
    @Override

@@ -6,6 +6,17 @@ import java.util.List;
 public record Updates(String version, List<String> added, List<String> changed) {
    public static final List<Updates> ALL = List.of(
       new Updates(
+         "VFX 1.1.1",
+         List.of(
+            "Colors is back in Client: your four colors, 16 ready sets, light and motion",
+            "Hypergamy, a new picture for Cape"
+         ),
+         List.of(
+            "Stay On Obsidian: the mouse moves freely on the block and slows down softly at its edge",
+            "New Search, Community and Updates buttons, and an x that clears the search"
+         )
+      ),
+      new Updates(
          "VFX 1.0.19",
          List.of(
             "Community: load configs other players shared, or send yours. It is up once the owner said yes",

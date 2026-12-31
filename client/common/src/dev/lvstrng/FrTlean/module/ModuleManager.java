@@ -1,5 +1,6 @@
 package dev.lvstrng.FrTlean.module;
 
+import dev.lvstrng.FrTlean.module.modules.client.Colors;
 import dev.lvstrng.FrTlean.module.modules.client.Community;
 import dev.lvstrng.FrTlean.module.modules.client.KitDetect;
 import dev.lvstrng.FrTlean.module.modules.misc.FakeTierTagger;
@@ -135,8 +136,7 @@ public final class ModuleManager implements ButtonListener {
       this.add(new Cosmetic("Doll", "You are a porcelain doll in a pale frilled dress, with her own walk, long hair and a hand for what you hold"));
       this.add(new SoundHud());
       this.add(new DoubleAnchor());
-      // Theme was here.
-      this.gap(1);
+      this.add(new Colors());
       this.add(new BucketKey(BucketKey.Kind.WATER));
       this.add(new BucketKey(BucketKey.Kind.LAVA));
       this.add(new WebAssist());
@@ -189,8 +189,8 @@ public final class ModuleManager implements ButtonListener {
             continue;
          }
 
-         // Config Share has nothing to set.
-         boolean config = !(var2 instanceof ConfigShare) && var2.getSettings().stream().anyMatch(setting -> !(setting instanceof ButtonSetting));
+         // Colors has a page with a button of its own, and Config Share has nothing to set.
+         boolean config = !(var2 instanceof Colors || var2 instanceof ConfigShare) && var2.getSettings().stream().anyMatch(setting -> !(setting instanceof ButtonSetting));
          if (CtrlHold.covers(var2)) {
             var2.addSetting(CtrlHold.KEY);
          }

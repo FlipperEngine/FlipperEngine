@@ -240,7 +240,7 @@ final class SlideView {
       boolean overHead = this.gui.mx >= x && this.gui.mx < x + w && this.gui.my >= Math.max(RAIL, y) && this.gui.my < y + HEAD;
       float lit = this.gui.glide(List.of("head", index), overHead ? 1.0F : 0.0F, 22.0F);
       ClickGui.rect(context, ClickGui.fade(style.accent, (0.18F + 0.2F * lit) * seen), x - 1.0F, y - 1.0F, w + 2.0F, HEAD + body + 2.0F, 13.0F);
-      ClickGui.rect(context, ClickGui.fade(ClickGui.mix(style.paper, style.accent, 0.05F), 0.95F * seen), x, y, w, HEAD + body, 12.0F);
+      ClickGui.rect(context, ClickGui.fade(ClickGui.mix(style.paper, style.accent, 0.05F), (style.dark() ? 0.95F : 1.0F) * seen), x, y, w, HEAD + body, 12.0F);
       this.head(context, index, panel, x, y, w, lit, seen);
       if (overHead) {
          this.interested = true;

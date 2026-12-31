@@ -16,7 +16,8 @@ public final class Boot {
    private static final String[] TEXTURES = {
       "textures/cosmetics/white.png", "textures/cosmetics/cape-sideways-1024.png",
       "textures/cosmetics/cape-sideways-512.png", "textures/cosmetics/cape-upright-1024.png", "textures/cosmetics/cape-upright-512.png",
-      "textures/cosmetics/cape-cortisol-1024.png", "textures/cosmetics/cape-cortisol-512.png", "textures/vfx/glow.png", "textures/vfx/eye.png", "textures/vfx/ring.png",
+      "textures/cosmetics/cape-cortisol-1024.png", "textures/cosmetics/cape-cortisol-512.png",
+      "textures/cosmetics/cape-hypergamy-1024.png", "textures/cosmetics/cape-hypergamy-512.png", "textures/vfx/glow.png", "textures/vfx/eye.png", "textures/vfx/ring.png",
       "textures/vfx/glint.png", "textures/vfx/pane.png", "textures/vfx/soft.png", "textures/vfx/blob.png", "textures/vfx/petal.png", "textures/vfx/flake.png"
    };
 

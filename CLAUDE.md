@@ -9,7 +9,7 @@
 # Project
 - `client/common` is shared; `client/<version>` holds what differs. Version differences go through `flipperv2.rt.Mc` and `Draw`.
 - Build: `JDK=<jdk21> ./build-clients.sh && JDK=<jdk21> ./build.sh linux`.
-- Versions count VFX 1.0.0, 1.0.1, …: set the new one at the top of `Updates.java`, in `packaging/linux/install.sh` and in `packaging/windows/FlipperEngine.bat`; packages are named `FlipperEngine-VFX-<version>`.
+- Versions count VFX 1.1.1, 1.1.2, … (after 1.0.19 came 1.1.1; the hidden program number is the same): set the new one at the top of `Updates.java`, in `packaging/linux/install.sh` and in `packaging/windows/FlipperEngine.bat`; packages are named `FlipperEngine-VFX-<version>`.
 - "نسخة شراء" (purchase copy) from the user means: a copy locked to the specs she gives, like `licenses/ki3a.properties`, built with `LICENSE=licenses/<name>.properties ./build.sh windows`, with the owner's name and the subscription in the injector. Only Windows is supported so far.
 
 # Hermes mode (on, until she says to stop)

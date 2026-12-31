@@ -123,7 +123,7 @@ public final class ServerEye {
       float height = FrTlean.mc.method_22683().method_4506();
       Draw.begin(context);
       EyeView.room(context, Color.BLACK, 1.0F);
-      EyeView.draw(context, MOTION, width / 2.0F, height * (phase == Phase.REFUSED ? 0.36F : 0.44F), size(width, height), 1.0F, 1.0F);
+      EyeView.draw(context, MOTION, width / 2.0F, height * (phase == Phase.REFUSED ? 0.36F : 0.44F), size(width, height), 1.0F, 1.0F, MenuStyle.current().iris());
       if (phase == Phase.REFUSED) {
          // The reason and the buttons stay readable over the lid.
          EyeView.cover(context, 0.62F * (float)Math.min(1.0, age / 0.5));
@@ -160,7 +160,7 @@ public final class ServerEye {
          if (phase == Phase.LEAVING) {
             float left = 1.0F - (float)Math.max(0.0, (age - LEAVE) / CLEAR);
             EyeView.room(context, Color.BLACK, left);
-            EyeView.draw(context, MOTION, width / 2.0F, height * 0.44F, size(width, height), 1.0F, left);
+            EyeView.draw(context, MOTION, width / 2.0F, height * 0.44F, size(width, height), 1.0F, left, MenuStyle.current().iris());
          } else if (age < SHOWN + DIVE) {
             double dive = Math.max(0.0, (age - SHOWN) / DIVE);
             float zoom = (float)Math.pow(12.0, dive * dive);
@@ -168,7 +168,7 @@ public final class ServerEye {
             EyeView.room(context, Color.BLACK, 1.0F);
             EyeView.draw(
                context, MOTION, width / 2.0F + shake * (float)Math.sin(age * 83.0), height * 0.44F + shake * (float)Math.cos(age * 71.0),
-               size(width, height), zoom, 1.0F);
+               size(width, height), zoom, 1.0F, MenuStyle.current().iris());
             EyeView.cover(context, (float)Math.max(0.0, dive * 2.0 - 1.0));
          } else {
             EyeView.cover(context, 1.0F - (float)((age - SHOWN - DIVE) / CLEAR));

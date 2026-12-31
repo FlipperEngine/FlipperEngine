@@ -1,5 +1,6 @@
 package dev.lvstrng.FrTlean.cosmetics;
 
+import dev.lvstrng.FrTlean.module.modules.client.Colors;
 import dev.lvstrng.FrTlean.module.modules.vfx.Light;
 import java.awt.Color;
 import java.util.List;
@@ -96,6 +97,7 @@ final class Sky {
       int[] both = switch ((Light.Paint)sky.style()) {
          case Fade -> new int[]{sky.high(), sky.low()};
          case Plain -> new int[]{sky.high(), sky.high()};
+         case My_Colors -> new int[]{Colors.colors.get(3), Colors.colors.get(0)};
          case Rainbow -> new int[]{Color.HSBtoRGB((float)(now * 0.02 % 1.0), 0.62F, 0.62F) & 0xFFFFFF, Color.HSBtoRGB((float)((now * 0.02 + 0.18) % 1.0), 0.50F, 1.0F) & 0xFFFFFF};
       };
       if (dark) {

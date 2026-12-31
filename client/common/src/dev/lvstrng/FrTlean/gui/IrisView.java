@@ -2,6 +2,7 @@ package dev.lvstrng.FrTlean.gui;
 
 import dev.lvstrng.FrTlean.module.Module;
 import dev.lvstrng.FrTlean.module.modules.client.ClickGUI;
+import dev.lvstrng.FrTlean.module.modules.client.Colors;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.KeyUtils;
 import dev.lvstrng.FrTlean.cosmetics.Stage;
@@ -34,7 +35,6 @@ final class IrisView {
    private static final float WHITE = 900.0F;
    private static final Color GOLD = new Color(0xD8C7A6);
    private static final Color SILVER = new Color(0xB4C0D2);
-   /** The pink eye that goes with the flowers: the iris, around the pupil, what lights up, its shade, what is between the fibres, and their glow. */
    private static final int ROUND = 360;
 
    private final ClickGui gui;
@@ -103,13 +103,14 @@ final class IrisView {
       this.disc(context, X + lookX, Y + lookY, inner, ClickGui.fade(Color.BLACK, alpha));
       this.circle(context, X + lookX, Y + lookY, inner, 9.0F, ClickGui.fade(Color.BLACK, 0.75F * alpha));
       if (pane > 0.0F) {
-         this.circle(context, X + lookX, Y + lookY, inner - 5.0F, 2.6F, ClickGui.fade(style.accent, 0.85F * pane * alpha));
+         this.circle(context, X + lookX, Y + lookY, inner - 5.0F, 2.6F, ClickGui.fade(style.pupil().accent, 0.85F * pane * alpha));
       }
 
       this.shine(context, inner, lookX, lookY, alpha * opening);
 
       this.names(context, modules, first, middle, turned, alpha);
       this.sections(context, alpha);
+      gui.style = style.pupil();
       if (pane < 0.5F) {
          this.middle(context, modules, focus, X + lookX, Y + lookY, alpha * opening * (1.0F - pane * 2.0F));
       }
@@ -118,6 +119,7 @@ final class IrisView {
          this.settings(context, shown, alpha * (pane * 2.0F - 1.0F));
       }
 
+      gui.style = style;
    }
 
    /** The module under the mouse: on its name or on its fibres. Asked again for every click, which can come before the next picture. */
@@ -200,7 +202,7 @@ final class IrisView {
       MenuStyle style = gui.style;
       ClickGui.text(context, style.display, "FlipperEngine", EDGE, 8.0F, 25.0F, ClickGui.fade(style.ink, alpha));
       gui.newsButton(context, EDGE, 36.0F, alpha, true);
-      gui.communityButton(context, EDGE + 128.0F, 36.0F, alpha, true);
+      gui.communityButton(context, EDGE + ClickGui.NEWS + 12.0F, 36.0F, alpha, true);
 
       for (int i = 0; i < ClickGui.SECTIONS.length; i++) {
          float y = SECTION_TOP + (i + 0.5F) * SECTION_STEP;
@@ -216,7 +218,8 @@ final class IrisView {
          gui.hits.add(new ClickGui.Hit(EDGE - 12.0F, y - SECTION_STEP / 2.0F, wide + 12.0F, SECTION_STEP, ClickGui.Kind.SECTION, null, i));
       }
 
-      gui.searchBox(context, EDGE, ClickGui.HEIGHT - 46.0F, alpha);
+      gui.searchBox(context, EDGE, ClickGui.HEIGHT - 38.0F, alpha);
+      gui.palette(context, EDGE + ClickGui.SEARCH + 12.0F, ClickGui.HEIGHT - 38.0F, alpha, true);
    }
 
    private static void center(class_332 context, UiFont font, String line, float x, float y, float size, Color color) {
@@ -343,7 +346,7 @@ final class IrisView {
       float lit = gui.glide("iris power over", over ? 1.0F : 0.0F, 24.0F);
       ClickGui.rect(context, ClickGui.fade(ClickGui.mix(style.quiet, style.accent, on), (0.45F + 0.55F * Math.max(on, lit)) * alpha), X - w / 2.0F, y, w, 38.0F, 19.0F);
       ClickGui.rect(context, ClickGui.fade(Color.BLACK, (1.0F - on) * alpha), X - w / 2.0F + 1.5F, y + 1.5F, w - 3.0F, 35.0F, 17.5F);
-      Color ink = ClickGui.mix(style.ink, style.paper, on);
+      Color ink = ClickGui.mix(style.ink, style.over(), on);
       gui.eyeSwitch(context, X - 43.0F, y + 19.0F, 34.0F, on, ink, alpha);
       ClickGui.text(context, style.names, module.isEnabled() ? "On" : "Off", X + 6.0F, y + 19.0F, 20.0F, ClickGui.fade(ink, alpha));
       gui.hits.add(new ClickGui.Hit(X - w / 2.0F, y, w, 38.0F, ClickGui.Kind.RUN, (Runnable)() -> gui.toggle(module), 0));
@@ -435,11 +438,12 @@ final class IrisView {
    /** The white of the eye. It is in the shade, so that names can be read on it. */
    private void white(class_332 context, float alpha) {
       MenuStyle style = this.gui.style;
-      Color lit = new Color(0x3C3E45);
-      float[] at = {RIM - 6.0F, RIM + 30.0F, RIM + 190.0F, WHITE};
+      boolean dark = style.dark();
+      Color lit = dark ? ClickGui.mix(new Color(0x3C3E45), style.accent, style.themed ? 0.10F : 0.0F) : ClickGui.mix(Color.WHITE, style.paper, 0.4F);
+      float[] at = {RIM - 6.0F, RIM + (dark ? 30.0F : 15.0F), RIM + (dark ? 190.0F : 60.0F), WHITE};
       int[] tint = {
-         ClickGui.fade(Color.BLACK, alpha).getRGB(), ClickGui.fade(ClickGui.mix(Color.BLACK, lit, 0.78F), 0.96F * alpha).getRGB(), ClickGui.fade(lit, 0.90F * alpha).getRGB(),
-         ClickGui.fade(ClickGui.mix(lit, Color.BLACK, 0.7F), 0.0F).getRGB()
+         ClickGui.fade(Color.BLACK, alpha).getRGB(), ClickGui.fade(ClickGui.mix(Color.BLACK, lit, dark ? 0.78F : 0.90F), 0.96F * alpha).getRGB(), ClickGui.fade(lit, 0.90F * alpha).getRGB(),
+         ClickGui.fade(dark ? ClickGui.mix(lit, Color.BLACK, 0.7F) : lit, 0.0F).getRGB()
       };
       int n = 0;
 
@@ -453,17 +457,19 @@ final class IrisView {
       }
 
       ClickGui.LINE.corners(context, this.corners, this.colors, n, false);
-      n = 0;
-      int red = light(new Color(0x36131A), alpha);
+      if (dark) {
+         n = 0;
+         int red = light(new Color(0x36131A), alpha);
 
-      for (int i = 0; i < ROUND; i += 2) {
-         float u = i % (ROUND / 2) / (ROUND / 2.0F);
-         float far = u + 4.0F / ROUND;
-         n = this.around(n, 2.0 * Math.PI * i / ROUND, 2.0 * Math.PI * (i + 2) / ROUND, RIM + 6.0F, RIM + 200.0F, u, far, 0.0F, 0.62F, 0xFF000000, 0xFF000000, red, red);
-         n = this.around(n, 2.0 * Math.PI * i / ROUND, 2.0 * Math.PI * (i + 2) / ROUND, RIM + 200.0F, WHITE - 60.0F, u, far, 0.62F, 1.0F, red, red, 0xFF000000, 0xFF000000);
+         for (int i = 0; i < ROUND; i += 2) {
+            float u = i % (ROUND / 2) / (ROUND / 2.0F);
+            float far = u + 4.0F / ROUND;
+            n = this.around(n, 2.0 * Math.PI * i / ROUND, 2.0 * Math.PI * (i + 2) / ROUND, RIM + 6.0F, RIM + 200.0F, u, far, 0.0F, 0.62F, 0xFF000000, 0xFF000000, red, red);
+            n = this.around(n, 2.0 * Math.PI * i / ROUND, 2.0 * Math.PI * (i + 2) / ROUND, RIM + 200.0F, WHITE - 60.0F, u, far, 0.62F, 1.0F, red, red, 0xFF000000, 0xFF000000);
+         }
+
+         VEINS.corners(context, this.corners, this.colors, n, true);
       }
-
-      VEINS.corners(context, this.corners, this.colors, n, true);
    }
 
    private int around(int n, double a, double b, float in, float out, float u, float far, float v, float under, int inA, int inB, int outA, int outB) {
@@ -493,7 +499,10 @@ final class IrisView {
    /** The iris is one unrolled picture, stretched between the pupil and the white: it folds together by itself when the pupil widens. */
    private void iris(class_332 context, int first, float middle, float wide, float lookX, float lookY, float alpha) {
       MenuStyle style = this.gui.style;
-      Color[] tint = {GOLD, ClickGui.mix(GOLD, SILVER, 0.55F), SILVER, SILVER};
+      Color main = style.themed ? style.accent : SILVER;
+      Color heart = style.themed ? ClickGui.mix(Colors.other(), GOLD, 0.25F) : GOLD;
+      Color lit = style.themed ? ClickGui.mix(style.accent, Color.WHITE, 0.12F) : Color.WHITE;
+      Color[] tint = {heart, ClickGui.mix(heart, main, 0.55F), main, main};
       float[] v = {0.0F, 0.30F, 0.70F, 1.0F};
 
       for (int pass = 0; pass < 2; pass++) {
@@ -526,7 +535,7 @@ final class IrisView {
                   int ring = c < 2 ? band : band + 1;
                   color[c] = pass == 0
                      ? ClickGui.fade(new Color(light(tint[ring], shade[side] * (1.0F - 0.25F * glow[side]))), alpha).getRGB()
-                     : light(ring == 0 ? ClickGui.mix(Color.WHITE, GOLD, 0.5F) : Color.WHITE, glow[side] * 0.88F * alpha);
+                     : light(ring == 0 ? ClickGui.mix(lit, heart, 0.5F) : lit, glow[side] * 0.88F * alpha);
                }
 
                for (int c = 0; c < 4; c++) {

@@ -343,6 +343,11 @@ public final class ConfigShare extends Module {
          return line;
       }
 
+      if (line.length >= 3 && line[1].equals("CLIENT/Theme")) {
+         line[1] = "CLIENT/Colors";
+         return line;
+      }
+
       if (line.length >= 3 && line[1].equals("SPEAR_MACE/Spear Aim")) {
          // It only aims in there: having had it on must not switch the slam on as well.
          String home = "SPEAR_MACE/Auto Stun Slam";

@@ -45,6 +45,11 @@ public final class GlassButton {
       float h = button.method_25364() * scale;
       float alpha = alpha(button) * (button.field_22763 ? 1.0F : 0.5F);
       Draw.begin(context);
+      if (!MenuStyle.current().dark()) {
+         // Black enough on a light room too.
+         RenderUtils.renderRoundedQuad(Draw.pose(context), new Color(0.0F, 0.0F, 0.0F, 0.72F * alpha), x + 1.0F, y + 1.0F, x + w - 1.0F, y + h - 1.0F, h * 0.28F, 12.0);
+      }
+
       boolean drawn = slab(context, GLASS, x, y, w, h, alpha);
 
       // Always asked for, so that it is loaded by the time the mouse is there.

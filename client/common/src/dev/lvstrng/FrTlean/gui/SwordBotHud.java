@@ -1,6 +1,7 @@
 package dev.lvstrng.FrTlean.gui;
 
 import dev.lvstrng.FrTlean.FrTlean;
+import dev.lvstrng.FrTlean.module.modules.client.Colors;
 import dev.lvstrng.FrTlean.module.modules.sword.SwordMind;
 import flipperv2.rt.Draw;
 import java.awt.Color;
@@ -66,7 +67,7 @@ public final class SwordBotHud {
       this.box.place(WIDTH * u, tall * u);
       float x = this.box.left;
       float y = this.box.top;
-      int accent = 0xFFFFFF;
+      int accent = Colors.active() ? Colors.main().getRGB() & 0xFFFFFF : 0xFFFFFF;
       Draw.begin(context);
       ClickGui.rect(context, color(0xFFFFFF, 0.14F), x - u, y - u, (WIDTH + 2.0F) * u, (tall + 2.0F) * u, 15.0F * u);
       ClickGui.rect(context, color(0x0A0A0C, 0.86F), x, y, WIDTH * u, tall * u, 14.0F * u);

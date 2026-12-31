@@ -104,7 +104,7 @@ final class CommunityPage {
          float w = style.text.width(names[i], 19.0F) + 34.0F;
          float on = this.gui.glide(List.of("community tab", i), wanted == this.answering ? 1.0F : 0.0F, 16.0F);
          ClickGui.rect(context, ClickGui.fade(style.accent, alpha * on), x, 118.0F, w, 32.0F, 16.0F);
-         ClickGui.text(context, style.text, names[i], x + 17.0F, 134.0F, 19.0F, ClickGui.fade(ClickGui.mix(this.over(x, 114.0F, w, 40.0F) ? style.ink : style.quiet, style.paper, on), alpha));
+         ClickGui.text(context, style.text, names[i], x + 17.0F, 134.0F, 19.0F, ClickGui.fade(ClickGui.mix(this.over(x, 114.0F, w, 40.0F) ? style.ink : style.quiet, style.over(), on), alpha));
          this.gui.hits.add(new Hit(x, 114.0F, w, 40.0F, Kind.RUN, (Runnable)() -> {
             if (this.answering != wanted) {
                this.answering = wanted;
@@ -191,7 +191,7 @@ final class CommunityPage {
       Color ink;
       if (main) {
          ClickGui.rect(context, ClickGui.fade(ClickGui.mix(style.accent, style.ink, 0.18F * lit), alpha), x, y, w, 36.0F, 18.0F);
-         ink = style.paper;
+         ink = style.over();
       } else {
          ClickGui.rect(context, ClickGui.fade(style.ink, (0.08F + 0.10F * lit) * alpha), x, y, w, 36.0F, 18.0F);
          ink = ClickGui.mix(style.quiet, style.ink, 0.5F + 0.5F * lit);
