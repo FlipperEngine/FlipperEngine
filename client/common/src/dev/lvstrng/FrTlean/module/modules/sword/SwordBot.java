@@ -149,12 +149,22 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
    private int prevHurt;
    private SwordBot.Move lastMove;
    private int tapTicks;
+   /** What a sprint jump makes in a tick, and how many ticks before they meet it has to start so that he is on his way down by then. */
+   private static final double RUN = 0.31;
+   private static final double DIVE_FROM = 6.5;
+   private static final double DIVE_TO = 9.5;
+   /** So long without a hit on either side is a new opening. */
+   private static final long OPENING = 1500L;
+   private boolean dive;
+   private long runAt;
    private boolean sTap;
    private int noKbTicks;
    private int strafeDir;
    private long strafeUntil;
    private boolean jumpRolled;
-   private int jumpAt;
+   private int jumpHurt;
+   /** For how many ticks the server has known that he sprints; only then a hit throws far. */
+   private int sprintTicks;
    private boolean held;
    private long swordAt;
    private long graceUntil;
@@ -313,6 +323,7 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
    }
 
    private void clearPlan() {
+      this.dive = false;
       this.plan = null;
       this.jumped = false;
       this.sHold = false;
@@ -676,6 +687,16 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
                   this.planAt = var2;
                }
 
+               if (this.dives(var1, var8)) {
+                  this.plan = SwordBot.Move.CRIT;
+                  this.planAt = var2;
+                  this.jumped = false;
+                  this.sHold = false;
+                  this.dive = true;
+               }
+
+               // Counted before this tick changes it: a sprint that starts now reaches the server after the hit.
+               this.sprintTicks = var1.method_5624() ? this.sprintTicks + 1 : 0;
                this.move(var1, var8, var2);
                if (!busy) {
                   this.attack(var1, var8, var2);
@@ -803,6 +824,20 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
       }
    }
 
+   /**
+    * Both run at each other and the sword is ready before they meet: a jump that starts now comes down on them, and the hit that would have been a plain trade is
+    * a crit.
+    */
+   private boolean dives(class_746 me, double distance) {
+      if (!this.critsAllowed() || this.dive || this.retreating || this.eating || !me.method_24828() || me.field_6235 > 0 || distance < 3.4 || distance > 9.0) {
+         return false;
+      }
+
+      double closing = RUN + Math.max(-0.2, Math.min(0.32, -awaySpeed(me, this.target)));
+      double meet = (distance - 3.0) / Math.max(0.08, closing);
+      return meet >= DIVE_FROM && meet <= DIVE_TO && ticksTo(me, 0.95F) <= meet;
+   }
+
    private boolean critPlan() {
       return this.plan == SwordBot.Move.CRIT || this.plan == SwordBot.Move.PCRIT;
    }
@@ -903,7 +938,11 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
       } else {
          var11 = var2 > 2.4;
          var12 = var2 < 1.3;
-         if (!this.jumped && ticksTo(var1, 0.91F) <= 5.0F && var2 <= 3.4 && var2 >= 1.2) {
+         if (this.dive) {
+            this.dive = false;
+            var11 = true;
+            var13 = true;
+         } else if (!this.jumped && ticksTo(var1, 0.91F) <= 5.0F && var2 <= 3.4 && var2 >= 1.2) {
             var13 = true;
          }
       }
@@ -927,10 +966,12 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
          var15 = this.strafeDir;
       }
 
+      boolean fresh = false;
       if (var1.field_6235 == 0) {
          this.jumpRolled = false;
-      } else if (!this.jumpRolled) {
+      } else if (!this.jumpRolled || var1.field_6235 > this.jumpHurt) {
          this.jumpRolled = true;
+         fresh = true;
          double var24 = this.jumpReset.getValue() / 100.0;
          if (this.theirStreak >= 2) {
             var24 = Math.min(1.0, var24 + 0.1);
@@ -938,10 +979,12 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
             var24 *= 0.85;
          }
 
-         this.jumpAt = Human.chance(var24) ? (Human.chance(0.8) ? 9 : 8) : -1;
+         // Only this tick counts: in the next one the hit has thrown him off the ground already.
+         fresh = Human.chance(var24);
       }
 
-      if (var8 && var1.field_6235 > 0 && var1.field_6235 == this.jumpAt) {
+      this.jumpHurt = var1.field_6235;
+      if (var8 && fresh) {
          var13 = true;
       }
 
@@ -986,6 +1029,8 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
    }
 
    private void attack(class_746 var1, double var2, long var4) {
+      // Where the crosshair is in this very tick: the last picture is a little old.
+      this.mc.field_1773.method_3190(1.0F);
       if (this.waitTicks <= 0 && !var1.method_6115() && Mc.isSword(var1.method_6047().method_7909())) {
          boolean var6 = this.mc.field_1765 instanceof class_3966 var7 && var7.method_17782() == this.target;
          if (var6) {
@@ -1015,7 +1060,10 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
                         case CRIT:
                         case PCRIT:
                            if (!var16) {
-                              if (var12) {
+                              if (var9 > 0.08 && var15 >= 0.91F && var1.method_5624() && var2 < (var4 - Math.max(this.gotHitAt, this.ourHitAt) > OPENING ? 2.8 : 3.3) && this.theirTicks(var4) < 2.0) {
+                                 // They came faster than thought: on the way up it still throws them.
+                                 this.hit(var1, SwordBot.Move.UPPERCUT);
+                              } else if (var12) {
                                  this.hit(var1, var14);
                               } else if (var11 && var1.field_6017 > 0.6F && var13 && var2 < 2.6 && this.target.field_6252) {
                                  this.hit(var1, SwordBot.Move.SPRINT);
@@ -1060,7 +1108,7 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
                         default:
                            if (var12) {
                               this.hit(var1, SwordBot.Move.CRIT);
-                           } else if (var13) {
+                           } else if (var13 && this.runs(var2, var4)) {
                               this.hit(var1, var14);
                            }
                      }
@@ -1069,6 +1117,19 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
             }
          }
       }
+   }
+
+   /** A sprint hit without the sprint only pushes; one or two ticks for it are worth the wait, unless they are about to hit first. */
+   private boolean runs(double distance, long now) {
+      if (this.sprintTicks >= 1 || distance < 1.9 || !this.mc.field_1690.field_1894.method_1434()) {
+         return true;
+      }
+
+      if (this.runAt == 0L) {
+         this.runAt = now;
+      }
+
+      return now - this.runAt > 120L;
    }
 
    private boolean critThreat(class_746 var1, double var2) {
@@ -1086,7 +1147,8 @@ public final class SwordBot extends Module implements TickListener, GameRenderLi
    private void hit(class_746 var1, SwordBot.Move var2) {
       Press.key(this.mc.field_1690.field_1886);
       long var3 = System.currentTimeMillis();
-      this.waitTicks = 1 + Human.slipTicks(0.08);
+      this.waitTicks = 1;
+      this.runAt = 0L;
       this.ourStreak++;
       this.theirStreak = 0;
       this.ourHitAt = var3;

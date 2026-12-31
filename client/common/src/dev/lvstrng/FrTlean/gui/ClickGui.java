@@ -100,6 +100,8 @@ public final class ClickGui extends BaseScreen {
    static final Picture CARD_ON = new Picture("gui/card-on.png");
    private static final String TURN_HINT = "Scroll or drag to turn      Enter to open      Type to search";
    private static final Picture ICONS = new Picture("gui/sections.png");
+   private static final Picture SAYING = new Picture("gui/lite.png");
+   private static final Picture CRYSTAL = Picture.item("end_crystal");
    private static final int ICON_COUNT = 13;
    static final int SEARCH_ICON = 9;
    static final int NEWS_ICON = 10;
@@ -1041,6 +1043,13 @@ public final class ClickGui extends BaseScreen {
    }
 
    static void icon(class_332 context, int index, float x, float y, float size, Color color) {
+      if (index == 0) {
+         // The crystals have the item itself, in its own colours.
+         float big = size * 1.12F;
+         CRYSTAL.draw(context, x - big / 2.0F, y - big / 2.0F, big, big, color.getAlpha() / 255.0F);
+         return;
+      }
+
       ICONS.draw(context, x - size / 2.0F, y - size / 2.0F, size, size, (float)index / ICON_COUNT, 0.0F, (index + 1.0F) / ICON_COUNT, 1.0F, 0.0F, color.getRGB());
    }
 
@@ -1296,6 +1305,15 @@ public final class ClickGui extends BaseScreen {
       for (Updates update : Updates.ALL) {
          if (y > top - 30.0F && y < bottom) {
             text(context, this.style.display, update.version(), 2.0F, y + 10.0F, 28.0F, fade(this.style.ink, alpha));
+         }
+
+         if (update.isSaying()) {
+            if (y > top - 200.0F && y < bottom) {
+               SAYING.draw(context, NEWS_X, y - 6.0F, 700.0F, 200.0F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, fade(this.style.ink, alpha).getRGB());
+            }
+
+            y += 240.0F;
+            continue;
          }
 
          y = this.entries(context, "Added", update.added(), y, alpha);

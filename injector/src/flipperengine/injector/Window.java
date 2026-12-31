@@ -1066,6 +1066,17 @@ public final class Window extends JPanel {
       this.paintCredits(g);
    }
 
+   /** What Vfx Lite says in the place of a list. */
+   private static final BufferedImage SAYING = saying();
+
+   private static BufferedImage saying() {
+      try (InputStream in = Window.class.getResourceAsStream("/news/lite.png")) {
+         return ImageIO.read(in);
+      } catch (IOException | IllegalArgumentException e) {
+         return null;
+      }
+   }
+
    /** What every version added and changed. It comes over the room, with the stars still going by. */
    private void paintNews(Graphics2D g) {
       float in = (float)easeOut(this.news);
@@ -1087,20 +1098,27 @@ public final class Window extends JPanel {
          Rectangle at = version(i);
          double alpha = this.eased.getOrDefault("version" + i, 0.5);
          double on = clamp((alpha - 0.8) / 0.2);
-         float base = (float)at.getCenterY() + 9.0F;
+         float size = Math.min(this.version.getSize2D(), VERSION_STEP * 0.92F);
+         float base = (float)at.getCenterY() + size * 0.36F;
          if (on > 0.0) {
             this.glow(page, at.x + 4.0, at.getCenterY(), 40.0, 0.7 * on);
             page.setColor(ink(on));
             page.fill(new Ellipse2D.Double(at.x, at.getCenterY() - 4.0, 8.0, 8.0));
          }
 
-         page.setFont(this.version);
+         page.setFont(this.version.deriveFont(size));
          page.setColor(ink(alpha));
          page.drawString(Updates.ALL.get(i).version(), at.x + 16, base);
       }
 
       Updates shown = Updates.ALL.get(this.newsAt);
       float y = VERSION_Y + VERSION_STEP / 2.0F + 5.0F;
+      if (shown.isSaying() && SAYING != null) {
+         page.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+         int wide = W - LEFT - NEWS_X;
+         page.drawImage(SAYING, NEWS_X, (int)y - 30, wide, wide * SAYING.getHeight() / SAYING.getWidth(), null);
+      }
+
       y = this.paintEntries(page, "Added", shown.added(), y);
       this.paintEntries(page, "Changed", shown.changed(), y + 26.0F);
       page.setFont(this.small);

@@ -101,7 +101,7 @@ public final class TriggerBot extends Module implements AttackListener {
       );
    private final NumberSetting fastDelay = new NumberSetting(EncryptedString.of("Fast Delay"), 0.0, 1000.0, 500.0, 1.0)
       .setDescription(
-         EncryptedString.of("Milliseconds between hits while Fast Response is on. 500 is the fastest a hit can deal full damage, 0 swings every single tick")
+         EncryptedString.of("Milliseconds between hits while Fast Response is on. Above 0 it also waits until the weapon is charged enough to throw him back; only the first hit after you take the sword goes out at once. 0 swings every single tick")
       );
    private final BooleanSetting skipLowSwords = new BooleanSetting(EncryptedString.of("No Weak Swords"), false)
       .setDescription(
@@ -240,9 +240,12 @@ public final class TriggerBot extends Module implements AttackListener {
          : this.humanize.getValue() && this.missChance.getValueInt() > 0 && this.humanizeRandom.nextInt(100) < this.missChance.getValueInt();
    }
 
+   /** From this charge on a hit keeps its strength and throws him back; anything below only tickles. */
+   private static final float FULL = 0.91F;
+
    private boolean canAttack(class_1297 var1, int var2) {
       return this.fastResponse.getValue()
-         ? this.timer.delay(this.fastDelay.getValueInt())
+         ? this.timer.delay(this.fastDelay.getValueInt()) && (this.swordReady || this.fastDelay.getValue() <= 0.0 || this.mc.field_1724.method_7261(0.5F) >= FULL)
          : this.canHumanizeAttack() && this.timer.delay(Math.max(0, this.getEffectiveDelay(var1, var2) + this.getHumanizeJitter()));
    }
 
@@ -385,6 +388,7 @@ public final class TriggerBot extends Module implements AttackListener {
                               MouseSimulation.mouseRelease(1);
                            }
 
+                           this.swordReady = false;
                            WorldUtils.hitEntity(var9, this.swing.getValue());
                            if (this.clickSimulation.getValue()) {
                               MouseSimulation.mouseClick(0);

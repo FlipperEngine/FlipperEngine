@@ -5,6 +5,7 @@ import dev.lvstrng.FrTlean.event.EventManager;
 import dev.lvstrng.FrTlean.event.events.AttackListener;
 import dev.lvstrng.FrTlean.event.events.BlockBreakingListener;
 import dev.lvstrng.FrTlean.event.events.ItemUseListener;
+import dev.lvstrng.FrTlean.event.events.ItemUsedListener;
 import dev.lvstrng.FrTlean.event.events.ResolutionListener;
 import dev.lvstrng.FrTlean.event.events.TickListener;
 import dev.lvstrng.FrTlean.utils.ClientKeyGuard;
@@ -60,6 +61,10 @@ public class MinecraftClientMixin {
          MouseSimulation.mouseButtons.put(1, false);
          var1.cancel();
       }
+   }
+
+   public static void afterItemUse() {
+      EventManager.fire(new ItemUsedListener.ItemUsedEvent());
    }
 
    public static void onAttack(class_310 cir, CallbackInfoReturnable var1) {

@@ -12,7 +12,6 @@ import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.BlockUtils;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
-import dev.lvstrng.FrTlean.utils.Human;
 import dev.lvstrng.FrTlean.utils.InventoryUtils;
 import dev.lvstrng.FrTlean.utils.MouseSimulation;
 import dev.lvstrng.FrTlean.utils.RenderUtils;
@@ -59,7 +58,7 @@ public final class SafeAnchor extends Module implements TickListener, ItemUseLis
    public SafeAnchor() {
       super(
          EncryptedString.of("Safe Anchor"),
-         EncryptedString.of("Charges your placed anchors with glowstone and only explodes them once you place a glowstone block on the ground as a trigger. With Anchor Macro on as well, sneak while you place one to pick this; speed and explode slot are shared"),
+         EncryptedString.of("Charges your placed anchors with glowstone and only explodes them once you place a glowstone block on the ground as a trigger. It is always as fast as the Speed bar of Anchor Macro says. With Anchor Macro on as well, sneak while you place one to pick this; the explode slot is shared"),
          -1,
          Category.COMBAT
       );
@@ -122,9 +121,9 @@ public final class SafeAnchor extends Module implements TickListener, ItemUseLis
       return FrTlean.INSTANCE.getModuleManager().getModule(AnchorMacro.class);
    }
 
-   /** With both anchor modules on they move at one speed, the Speed bar of Anchor Macro. */
+   /** Both anchor modules move at one speed, the Speed bar of Anchor Macro, whether that one is on or not. */
    private double pace() {
-      return macro().isEnabled() ? macro().stepTicks() : 0.0;
+      return macro().stepTicks();
    }
 
    private class_2338 resolveTarget() {
@@ -171,9 +170,16 @@ public final class SafeAnchor extends Module implements TickListener, ItemUseLis
                         if (this.chargeClock > 0) {
                            this.chargeClock--;
                         } else if (InventoryUtils.selectItemFromHotbar(class_1802.field_8801)) {
-                           this.chargeClock = this.chargeTicks.next() + Human.slipTicks(0.25);
+                           this.chargeClock = this.chargeTicks.next();
                         }
-                     } else if (this.chargeClock > 0) {
+                     }
+
+                     // Without a wait the slot and the click come in the same tick, as in Anchor Macro.
+                     if (!this.mc.field_1724.method_6047().method_31574(class_1802.field_8801)) {
+                        return;
+                     }
+
+                     if (this.chargeClock > 0) {
                         this.chargeClock--;
                      } else {
                         if (this.clickSimulation.getValue()) {
@@ -193,10 +199,16 @@ public final class SafeAnchor extends Module implements TickListener, ItemUseLis
                         if (this.explodeClock > 0) {
                            this.explodeClock--;
                         } else {
-                           Mc.setSlot(this.mc.field_1724.method_31548(), var3);
-                           this.explodeClock = this.explodeTicks.next() + Human.slipTicks(0.25);
+                           InventoryUtils.setInvSlot(var3);
+                           this.explodeClock = this.explodeTicks.next();
                         }
-                     } else if (this.explodeClock > 0) {
+                     }
+
+                     if (Mc.slot(this.mc.field_1724.method_31548()) != var3) {
+                        return;
+                     }
+
+                     if (this.explodeClock > 0) {
                         this.explodeClock--;
                      } else {
                         if (this.clickSimulation.getValue()) {

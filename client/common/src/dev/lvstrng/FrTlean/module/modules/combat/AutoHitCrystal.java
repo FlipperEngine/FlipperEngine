@@ -19,7 +19,6 @@ import dev.lvstrng.FrTlean.utils.MathUtils;
 import dev.lvstrng.FrTlean.utils.MouseSimulation;
 import dev.lvstrng.FrTlean.utils.SlotGuard;
 import dev.lvstrng.FrTlean.utils.WorldUtils;
-import net.minecraft.class_1309;
 import net.minecraft.class_1511;
 import net.minecraft.class_1799;
 import net.minecraft.class_1802;
@@ -46,8 +45,6 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
    private final BooleanSetting workWithTotem = new BooleanSetting(EncryptedString.of("Work With Totem"), false);
    private final BooleanSetting workWithCrystal = new BooleanSetting(EncryptedString.of("Work With Crystal"), false);
    private final BooleanSetting swordSwap = new BooleanSetting(EncryptedString.of("Sword Swap"), true);
-   private final NumberSetting tapGuard = new NumberSetting(EncryptedString.of("D-Tap Guard"), 0.0, 5.0, 2.0, 0.1)
-      .setDescription(EncryptedString.of("Seconds after your last crystal in which a right click with the sword puts down no new obsidian, only a crystal on obsidian that is there. Hit him with the sword and the next one works at once. 0 is off"));
    private int placeClock = 0;
    private int switchClock = 0;
    private int legitRetries = 0;
@@ -65,11 +62,6 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
    private int slotPicks;
    /** He picked another slot himself in the middle of it: no more obsidian and no slot changes until he takes the sword again. */
    private boolean left;
-   /** Ticks since the last obsidian or crystal, and whether he has hit somebody with the sword after it. */
-   private int sinceTap = 1000;
-   private boolean struck;
-   /** This click came in the middle of a double tap: no obsidian for as long as it is held. */
-   private boolean guarded;
    private static final int NEXT_OBSIDIAN = 4;
    private static final int REFUSED = 2;
 
@@ -85,8 +77,7 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
             this.placeChance,
             this.workWithTotem,
             this.workWithCrystal,
-            this.swordSwap,
-            this.tapGuard
+            this.swordSwap
          }
       );
    }
@@ -114,7 +105,6 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
       this.used = false;
       int var1 = MathUtils.randomInt(1, 100);
       this.sincePlaced++;
-      this.sinceTap++;
       if (this.mc.field_1755 != null) {
          this.reset();
       } else {
@@ -122,11 +112,6 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
             if (!this.active && SlotGuard.moving()) {
                // The key of another slot was pressed in this very tick: the sword still in his hand is not a wish for obsidian.
                return;
-            }
-
-            if (!this.active && this.mc.field_1724.method_24518(class_1802.field_8301)) {
-               // Crystals he puts down himself or with Crystal Macro belong to the double tap too.
-               this.tapped();
             }
 
             // Where the crosshair is in this very tick: the last picture may still show the ground without the obsidian.
@@ -170,7 +155,6 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
 
             if (!this.active) {
                this.active = true;
-               this.guarded = Mc.isSword(var6.method_7909()) && !this.struck && this.sinceTap < this.tapGuard.getValueFloat() * 20.0F;
                this.slotPicks = SlotGuard.picks();
                AutoCrystal macro = macro();
                if (!macro.isEnabled()) {
@@ -190,10 +174,6 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
       if (this.crystalling && var1 instanceof class_3966 on && on.method_17782() instanceof class_1511) {
          // The crystal stands and the crosshair is on it: this is the moment to hit.
          this.crystal();
-         return;
-      }
-
-      if (this.guarded && !(var1 instanceof class_3965 on && on.method_17783() == class_240.field_1332 && BlockUtils.isBlock(on.method_17777(), class_2246.field_10540))) {
          return;
       }
 
@@ -260,7 +240,6 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
                this.crystalling = true;
                this.placed = this.spot(var2);
                this.sincePlaced = 0;
-               this.tapped();
                return;
             }
 
@@ -272,11 +251,6 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
 
          this.crystal();
       }
-   }
-
-   private void tapped() {
-      this.sinceTap = 0;
-      this.struck = false;
    }
 
    private static AutoCrystal macro() {
@@ -296,7 +270,6 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
       }
 
       if (this.mc.field_1724.method_24518(class_1802.field_8301)) {
-         this.tapped();
          AutoCrystal macro = macro();
          if (!macro.isEnabled()) {
             this.used = true;
@@ -370,7 +343,6 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
       this.placed = null;
       this.aimed = null;
       this.left = false;
-      this.guarded = false;
    }
 
    @Override
@@ -378,12 +350,6 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
       class_1799 var2 = this.mc.field_1724.method_6047();
       if (var2.method_31574(class_1802.field_8301) && !this.active && !this.mc.field_1690.field_1886.method_1434() && !MouseSimulation.isMouseButtonPressed(0)) {
          var1.cancel();
-      } else if (this.mc.field_1765 instanceof class_3966 on) {
-         if (on.method_17782() instanceof class_1511) {
-            this.tapped();
-         } else if (on.method_17782() instanceof class_1309 && Mc.isSword(var2.method_7909())) {
-            this.struck = true;
-         }
       }
    }
 }

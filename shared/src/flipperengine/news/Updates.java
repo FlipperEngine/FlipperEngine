@@ -5,6 +5,8 @@ import java.util.List;
 /** What every version brought, newest first. The injector and the menu in the game both show this list. */
 public record Updates(String version, List<String> added, List<String> changed) {
    public static final List<Updates> ALL = List.of(
+      // Vfx Lite has a saying in the place of a list; both windows draw it as a picture, lite.png.
+      new Updates("Vfx Lite", List.of(), List.of()),
       new Updates(
          "VFX 1.1.4",
          List.of(
@@ -349,4 +351,9 @@ public record Updates(String version, List<String> added, List<String> changed) 
 
    /** The name everybody sees, with the version that runs. */
    public static final String NAME = "FlipperEngine " + ALL.get(0).version();
+
+   /** Whether it shows its saying and no list. */
+   public boolean isSaying() {
+      return this.added.isEmpty() && this.changed.isEmpty();
+   }
 }

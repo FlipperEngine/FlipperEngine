@@ -4,6 +4,7 @@ import dev.lvstrng.FrTlean.FrTlean;
 import flipperv2.rt.Mc;
 import dev.lvstrng.FrTlean.event.events.GameRenderListener;
 import dev.lvstrng.FrTlean.event.events.ItemUseListener;
+import dev.lvstrng.FrTlean.event.events.ItemUsedListener;
 import dev.lvstrng.FrTlean.event.events.TickListener;
 import dev.lvstrng.FrTlean.mixin.MinecraftClientAccessor$B;
 import dev.lvstrng.FrTlean.module.Category;
@@ -37,7 +38,7 @@ import net.minecraft.class_9334;
 import net.minecraft.class_239.class_240;
 import org.lwjgl.glfw.GLFW;
 
-public final class AnchorMacro extends Module implements TickListener, ItemUseListener, GameRenderListener {
+public final class AnchorMacro extends Module implements TickListener, ItemUseListener, ItemUsedListener, GameRenderListener {
    private final BooleanSetting whileUse = new BooleanSetting(EncryptedString.of("While Use"), true)
       .setDescription(EncryptedString.of("If it should trigger while eating/using shield"));
    private final BooleanSetting stopOnKill = new BooleanSetting(EncryptedString.of("Stop on Kill"), false)
@@ -66,11 +67,12 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
    private final BooleanSetting onlyOwn = new BooleanSetting(EncryptedString.of("Only Own"), true)
       .setDescription(EncryptedString.of("Only detonate respawn anchors that YOU placed, never the ones an enemy placed"));
    private final BooleanSetting onlyCharge = new BooleanSetting(EncryptedString.of("Only Charge"), false);
-   private static final int FASTEST = 20;
-   private final NumberSetting speed = new NumberSetting(EncryptedString.of("Speed"), 1.0, FASTEST, 18.0, 0.1)
+   private static final int INSTANT = 20;
+   private static final int FASTEST = 25;
+   private final NumberSetting speed = new NumberSetting(EncryptedString.of("Speed"), 1.0, FASTEST, INSTANT, 0.1)
       .setDescription(
          EncryptedString.of(
-            "20 = one tick (50ms) in every slot before it clicks, so you see each one in your hotbar. Each step below adds half a tick (25ms) to every slot: 18 = 2 ticks (100ms), 16 = 3 ticks, 1 = slowest"
+            "25 = charged and blown up in the same tick you place it. 20 = one tick (50ms) after you place it; in between, some go off at once. Each step below 20 adds half a tick (25ms) to every hotbar step: 18 = 1 tick, 16 = 2 ticks, 1 = slowest"
          )
       );
    private final BooleanSetting blockOutline = new BooleanSetting(EncryptedString.of("Block Outline"), true)
@@ -82,9 +84,6 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
    private final TickDelay switchWait = new TickDelay(this.switchDelay::getValue);
    private final TickDelay glowstoneStep = new TickDelay(() -> this.stepTicks() + this.glowstoneDelay.getValue());
    private final TickDelay explodeStep = new TickDelay(() -> this.stepTicks() + this.explodeDelay.getValue());
-   /** A slow frame runs several ticks at once; a slot nobody has seen for this long is not clicked with yet. */
-   private static final long SEEN = 45_000_000L;
-   private long selectedAt;
    private int glowstoneClock = 0;
    private int explodeClock = 0;
    private int chargeClock = 0;
@@ -93,6 +92,8 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
    private final Set<class_2338> glowstonedAnchors = new HashSet<>();
    private int dwell = -1;
    private int explodeDwell;
+   /** The anchor this right click is placing. */
+   private class_2338 placing;
    /** The slot the last anchor was blown up with, -1 once the player uses it for something else. */
    private int blownSlot = -1;
    private int blownClicks;
@@ -138,6 +139,7 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
    public void onEnable() {
       this.eventManager.add(TickListener.class, this);
       this.eventManager.add(ItemUseListener.class, this);
+      this.eventManager.add(ItemUsedListener.class, this);
       this.eventManager.add(GameRenderListener.class, this);
       this.switchWait.reset();
       this.glowstoneClock = 0;
@@ -155,6 +157,7 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
    public void onDisable() {
       this.eventManager.remove(TickListener.class, this);
       this.eventManager.remove(ItemUseListener.class, this);
+      this.eventManager.remove(ItemUsedListener.class, this);
       this.eventManager.remove(GameRenderListener.class, this);
       this.chargeClock = 0;
       super.onDisable();
@@ -203,17 +206,15 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
       int var1 = this.glowstoneSlot();
       if (var1 != -1) {
          InventoryUtils.setInvSlot(var1);
-         this.selectedAt = System.nanoTime();
       }
-   }
-
-   private boolean isSeen() {
-      return System.nanoTime() - this.selectedAt >= SEEN;
    }
 
    private void selectDetonate(int var1) {
       InventoryUtils.setInvSlot(var1);
-      this.selectedAt = System.nanoTime();
+   }
+
+   private boolean isInstant() {
+      return this.speed.getValue() >= INSTANT;
    }
 
    /** Whether glowstone went into this anchor already, even if the server has not shown it yet. Safe Anchor asks before it charges. */
@@ -239,9 +240,8 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
          && (!this.stopOnKill.getValue() || !WorldUtils.isDeadBodyNearby());
    }
 
-   /** How long a slot is held before the click; never less than a tick, or the hotbar would not show it. */
    double stepTicks() {
-      return 1.0 + (FASTEST - this.speed.getValue()) / 2.0 + Human.slipTicks(0.25);
+      return this.isInstant() ? 0.0 : (INSTANT - this.speed.getValue()) / 2.0 + Human.slipTicks(0.25);
    }
 
    private int glowstoneDwell() {
@@ -269,6 +269,9 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
          return true;
       } else if (!this.glowstonedAnchors.contains(var1)) {
          return false;
+      } else if (this.isInstant()) {
+         // The server handles the glowstone before the blow, so there is no need to see the charge first.
+         return true;
       } else if (this.chargeClock < this.chargeWait.getValueInt()) {
          this.chargeClock++;
          return false;
@@ -284,6 +287,7 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
          return;
       }
 
+      boolean charging = false;
       int var2 = MathUtils.randomInt(1, 100);
       if (BlockUtils.isAnchorNotCharged(var1.method_17777())
          && !this.glowstonedAnchors.contains(var1.method_17777())
@@ -306,10 +310,6 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
                return;
             }
 
-            if (!this.isSeen()) {
-               return;
-            }
-
             var2 = MathUtils.randomInt(1, 100);
             if (var2 <= this.glowstoneChance.getValueInt()) {
                this.glowstoneClock = 0;
@@ -318,6 +318,7 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
                Mc.withoutSneaking(() -> WorldUtils.placeBlock(var1, true));
                this.glowstonedAnchors.add(var1.method_17777());
                this.chargeClock = 0;
+               charging = true;
             }
          }
       }
@@ -340,12 +341,8 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
          }
 
          if (Mc.slot(this.mc.field_1724.method_31548()) == var3) {
-            if (this.explodeClock < Math.max(1, this.explodeDwell)) {
+            if (this.explodeClock < this.explodeDwell) {
                this.explodeClock++;
-               return;
-            }
-
-            if (!this.isSeen()) {
                return;
             }
 
@@ -354,6 +351,11 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
                this.explodeClock = 0;
                if (!this.onlyCharge.getValue()) {
                   this.click();
+                  if (charging) {
+                     // Of two clicks in one tick the game would take the second for the player's own and use the anchor once more.
+                     this.mc.field_1690.field_1904.method_1436();
+                  }
+
                   Mc.withoutSneaking(() -> WorldUtils.placeBlock(var1, true));
                   this.blownSlot = var3;
                   this.blownClicks = SlotGuard.clicks();
@@ -379,6 +381,23 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
       }
 
       this.act();
+   }
+
+   /** Above 20 it does not wait for the next tick. */
+   @Override
+   public void onItemUsed() {
+      class_2338 placed = this.placing;
+      this.placing = null;
+      if (placed != null && BlockUtils.isAnchorNotCharged(placed) && Math.random() * (FASTEST - INSTANT) < this.speed.getValue() - INSTANT) {
+         // What he looks at was worked out before the anchor stood there.
+         this.mc.field_1773.method_3190(1.0F);
+         if (this.mc.field_1765 instanceof class_3965 hit && hit.method_17777().equals(placed)) {
+            this.act();
+            if (this.glowstonedAnchors.contains(placed) || !this.ownedAnchors.contains(placed)) {
+               Press.forget();
+            }
+         }
+      }
    }
 
    /** The click that placed the anchor is still down: with the explode slot in his hand it would put a block into the crater. */
@@ -450,6 +469,7 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
 
    @Override
    public void onItemUse(ItemUseListener.ItemUseEvent var1) {
+      this.placing = null;
       if (this.isLeftover()) {
          var1.cancel();
          return;
@@ -459,10 +479,10 @@ public final class AnchorMacro extends Module implements TickListener, ItemUseLi
          class_2338 var5 = var2.method_17777();
          this.coverAnchor(var5);
          if (this.mc.field_1724.method_6047().method_7909() == class_1802.field_23141) {
-            class_2338 placing = this.mc.field_1687.method_8320(var5).method_45474() ? var5 : var5.method_10081(Mc.normal(var2.method_17780()));
-            this.ownedAnchors.add(placing);
+            this.placing = this.mc.field_1687.method_8320(var5).method_45474() ? var5 : var5.method_10081(Mc.normal(var2.method_17780()));
+            this.ownedAnchors.add(this.placing);
             if (!this.mc.field_1724.method_5715()) {
-               this.uncovered = placing;
+               this.uncovered = this.placing;
                this.uncoveredTicks = COVER_TICKS;
                this.uncoveredPicks = SlotGuard.picks();
             }

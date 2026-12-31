@@ -1,5 +1,6 @@
 package dev.lvstrng.FrTlean.gui;
 
+import dev.lvstrng.FrTlean.FrTlean;
 import flipperv2.rt.Draw;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -8,6 +9,7 @@ import java.util.concurrent.CompletableFuture;
 import javax.imageio.ImageIO;
 import net.minecraft.class_1011;
 import net.minecraft.class_1043;
+import net.minecraft.class_2960;
 import net.minecraft.class_332;
 
 /** A picture that is read in the background when it is first drawn. */
@@ -15,8 +17,21 @@ final class Picture {
    private final String name;
    private CompletableFuture<class_1011> image;
    private class_1043 texture;
+   /** One of the game's own item pictures, from the resource pack that is on. */
+   private final boolean item;
+
    Picture(String name) {
+      this(name, false);
+   }
+
+   private Picture(String name, boolean item) {
       this.name = name;
+      this.item = item;
+   }
+
+   /** The picture an item has in the hotbar, pixel for pixel. */
+   static Picture item(String name) {
+      return new Picture(name, true);
    }
 
    /** Reads it ahead of time. */
@@ -45,16 +60,27 @@ final class Picture {
          if (this.image == null) {
             this.image = CompletableFuture.supplyAsync(this::read);
          } else if (this.image.isDone() && !this.image.isCompletedExceptionally()) {
-            this.texture = Draw.texture(this.name, this.image.join(), true);
+            this.texture = Draw.texture(this.item ? "item_" + this.name : this.name, this.image.join(), !this.item);
          }
       }
 
       return this.texture;
    }
 
+   private InputStream open() throws IOException {
+      return this.item
+         ? FrTlean.mc.method_1478().method_14486(class_2960.method_60656("textures/item/" + this.name + ".png")).orElseThrow().method_14482()
+         : Picture.class.getResourceAsStream("/assets/flipperv2/textures/" + this.name);
+   }
+
    private class_1011 read() {
-      try (InputStream in = Picture.class.getResourceAsStream("/assets/flipperv2/textures/" + this.name)) {
+      try (InputStream in = this.open()) {
          BufferedImage source = ImageIO.read(in);
+         if (this.item && source.getHeight() > source.getWidth()) {
+            // An animated one: its first picture.
+            source = source.getSubimage(0, 0, source.getWidth(), source.getWidth());
+         }
+
          int width = source.getWidth();
          int height = source.getHeight();
          int[] argb = source.getRGB(0, 0, width, height, null, 0, width);

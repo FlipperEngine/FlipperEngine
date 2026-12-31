@@ -24,7 +24,7 @@ final class Update {
    private static final long LARGEST = 40L * 1024L * 1024L;
 
    /** Goes up with every program that is published. Programs compare only this, so the name people see may also end in +1. */
-   private static final String NUMBER = "1.1.4";
+   private static final String NUMBER = "1.1.5";
 
    private Update() {
    }

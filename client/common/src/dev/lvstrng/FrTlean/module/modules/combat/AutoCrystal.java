@@ -47,7 +47,7 @@ public final class AutoCrystal extends Module implements TickListener, ItemUseLi
    private final KeybindSetting activateKey = new KeybindSetting(EncryptedString.of("Activate Key"), 1, false)
       .setDescription(EncryptedString.of("Key that does the crystalling"));
    private final NumberSetting speed = new NumberSetting(EncryptedString.of("Speed"), 1.0, 10.0, 10.0, 0.1)
-      .setDescription(EncryptedString.of("10 = fastest (place every tick, break every 2nd tick). Each step lower adds one tick (50ms) to both, 0.1 is 5ms on average"));
+      .setDescription(EncryptedString.of("10 = fastest: breaks a crystal the tick it shows up and puts the next one down in that same tick. Each step lower adds one tick (50ms) to both, 0.1 is 5ms on average"));
    private final NumberSetting placeChance = new NumberSetting(EncryptedString.of("Place Chance"), 0.0, 100.0, 100.0, 1.0)
       .setDescription(EncryptedString.of("Randomization"));
    private final NumberSetting breakChance = new NumberSetting(EncryptedString.of("Break Chance"), 0.0, 100.0, 100.0, 1.0)
@@ -73,6 +73,7 @@ public final class AutoCrystal extends Module implements TickListener, ItemUseLi
    private final BooleanSetting noSuicide = new BooleanSetting(EncryptedString.of("No Suicide"), true)
       .setDescription(EncryptedString.of("Won't place or blow up a crystal that would kill you while there is no totem in your off hand. A quick tap still places one yourself"));
    private static final int TAP_TICKS = 5;
+   private static final double FASTEST = 10.0;
    private final TickDelay placeDelay = new TickDelay(() -> 10.0 - this.speed.getValue());
    private final TickDelay breakDelay = new TickDelay(() -> 10.0 - this.speed.getValue());
    private int placeClock;
@@ -185,12 +186,21 @@ public final class AutoCrystal extends Module implements TickListener, ItemUseLi
       MouseSimulation.mouseClick(var1);
    }
 
+   private boolean fastest() {
+      return this.speed.getValue() >= FASTEST;
+   }
+
+   /** Below the top speed a step comes a little late now and then. */
+   private int slip(double chance) {
+      return this.fastest() ? 0 : Human.slipTicks(chance);
+   }
+
    private int placeWait() {
-      return this.placeDelay.next() + Human.slipTicks(0.15);
+      return this.placeDelay.next() + this.slip(0.15);
    }
 
    private int breakWait() {
-      return this.breakDelay.next() + 1 + Human.slipTicks(0.18);
+      return this.fastest() ? 0 : this.breakDelay.next() + 1 + this.slip(0.18);
    }
 
    @Override
@@ -217,6 +227,8 @@ public final class AutoCrystal extends Module implements TickListener, ItemUseLi
                } else {
                   this.crystalling = true;
                   if (this.mc.field_1724.method_6047().method_7909() == class_1802.field_8301) {
+                     // Where the crosshair is in this very tick: the last picture may still show it without the new crystal.
+                     this.mc.field_1773.method_3190(1.0F);
                      if (this.mc.field_1765 instanceof class_3965 var4) {
                         if (this.mc.field_1765.method_17783() == class_240.field_1332) {
                            if (!var1
@@ -305,12 +317,29 @@ public final class AutoCrystal extends Module implements TickListener, ItemUseLi
                         this.breakClock = this.breakWait();
                         if (var7) {
                            InventoryUtils.setInvSlot(var6);
+                        } else if (this.fastest() && var11 instanceof class_1511 && var11.method_31481()) {
+                           this.again();
                         }
                      }
                   }
                }
             }
          }
+      }
+   }
+
+   /** The crystal is gone, so the next one goes down on the same block in the same tick. */
+   private void again() {
+      this.mc.field_1773.method_3190(1.0F);
+      if (this.mc.field_1765 instanceof class_3965 under
+         && under.method_17783() == class_240.field_1332
+         && (BlockUtils.isBlock(under.method_17777(), class_2246.field_10540) || BlockUtils.isBlock(under.method_17777(), class_2246.field_9987))
+         && CrystalUtils.canPlaceCrystalClientAssumeObsidian(under.method_17777())
+         && MathUtils.randomInt(1, 100) <= this.placeChance.getValueInt()
+         && !this.isUnsafe(topOf(under.method_17777()))) {
+         this.click(1);
+         WorldUtils.placeBlock(under, true);
+         this.placeClock = 1;
       }
    }
 

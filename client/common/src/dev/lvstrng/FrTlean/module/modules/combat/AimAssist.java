@@ -41,8 +41,8 @@ public final class AimAssist extends Module implements HudListener, MouseMoveLis
    private final BooleanSetting seeOnly = new BooleanSetting(EncryptedString.of("See Only"), true);
    private final BooleanSetting lookAtNearest = new BooleanSetting(EncryptedString.of("Look at Nearest"), false);
    private final NumberSetting fov = new NumberSetting(EncryptedString.of("FOV"), 5.0, 360.0, 180.0, 1.0);
-   private final MinMaxSetting pitchSpeed = new MinMaxSetting(EncryptedString.of("Vertical Speed"), 0.0, 10.0, 0.1, 2.0, 4.0);
-   private final MinMaxSetting yawSpeed = new MinMaxSetting(EncryptedString.of("Horizontal Speed"), 0.0, 10.0, 0.1, 2.0, 4.0);
+   private final MinMaxSetting pitchSpeed = new MinMaxSetting(EncryptedString.of("Vertical Speed"), 0.0, 10.0, 0.1, 3.5, 5.5);
+   private final MinMaxSetting yawSpeed = new MinMaxSetting(EncryptedString.of("Horizontal Speed"), 0.0, 10.0, 0.1, 4.0, 6.0);
    private final NumberSetting speedChange = new NumberSetting(EncryptedString.of("Speed Delay"), 0.0, 1000.0, 250.0, 1.0)
       .setDescription(EncryptedString.of("Time in milliseconds to wait after resetting random speed"));
    private final NumberSetting randomization = new NumberSetting(EncryptedString.of("Chance"), 0.0, 100.0, 100.0, 1.0);
@@ -62,9 +62,9 @@ public final class AimAssist extends Module implements HudListener, MouseMoveLis
       .setDescription(EncryptedString.of("Stops aiming the moment you hold right click (shield, eating, placing) and starts again when you let go"));
    private final BooleanSetting afterHit = new BooleanSetting(EncryptedString.of("After My Hit"), false)
       .setDescription(EncryptedString.of("On: it only aims at the player you hit last with your own mouse. Off: at the nearest one"));
-   private final NumberSetting stick = new NumberSetting(EncryptedString.of("Stick"), 0.0, 100.0, 80.0, 1.0)
+   private final NumberSetting stick = new NumberSetting(EncryptedString.of("Stick"), 0.0, 100.0, 92.0, 1.0)
       .setDescription(EncryptedString.of("How well the crosshair goes along with the player once it is on him. A hard pull of your mouse always gets away"));
-   private final NumberSetting mistakes = new NumberSetting(EncryptedString.of("Mistakes"), 0.0, 40.0, 14.0, 1.0)
+   private final NumberSetting mistakes = new NumberSetting(EncryptedString.of("Mistakes"), 0.0, 40.0, 0.0, 1.0)
       .setDescription(EncryptedString.of("How many times a minute it slips off the player on purpose, out of the hitbox for a fraction of a second and back. 0 = never"));
    private static final float PULL = 0.75F;
    private final Hand hand = new Hand();

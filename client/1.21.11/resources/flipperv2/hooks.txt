@@ -35,6 +35,7 @@ HEAD	net/minecraft/class_329	method_1736(Lnet/minecraft/class_332;Lnet/minecraft
 HEAD	net/minecraft/class_4264	method_75794(Lnet/minecraft/class_332;)V	-	-1	dev/lvstrng/FrTlean/mixin/ButtonMixin	onSlab	(Lnet/minecraft/class_4264;Lnet/minecraft/class_332;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V	1	1
 HEAD	net/minecraft/class_4185$class_12231	method_75752(Lnet/minecraft/class_332;IIF)V	-	-1	dev/lvstrng/FrTlean/mixin/ButtonMixin	onButton	(Lnet/minecraft/class_4264;Lnet/minecraft/class_332;IIFLorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V	1	1
 CALL_END	net/minecraft/class_761	method_22710	-	-1	dev/lvstrng/FrTlean/mixin/GameRendererMixin	onWorldRender	()V	0	0
+CALL_END	net/minecraft/class_310	method_1583()V	-	-1	dev/lvstrng/FrTlean/mixin/MinecraftClientMixin	afterItemUse	()V	0	0
 SKIP	net/minecraft/class_465	method_25419()V	-	-1	dev/lvstrng/FrTlean/module/modules/combat/AutoInventoryTotem	keepsOpen	(Lnet/minecraft/class_465;)Z	0	1
 SKIP	net/minecraft/class_765	method_3313(F)V	-	-1	dev/lvstrng/FrTlean/module/modules/vfx/Fullbright	covers	(Lnet/minecraft/class_765;)Z	0	1
 RETURNS	net/minecraft/class_742	method_52814()Lnet/minecraft/class_8685;	-	-1	dev/lvstrng/FrTlean/module/modules/vfx/Cape	skin	(Lnet/minecraft/class_8685;Lnet/minecraft/class_742;)Lnet/minecraft/class_8685;	0	1
