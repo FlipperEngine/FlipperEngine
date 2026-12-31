@@ -1,6 +1,6 @@
 FlipperEngine VFX for Linux (x86_64)
 
-1) Extract this folder.
+1) Extract this folder. (FlipperEngine.jar does steps 1 and 3 by itself when you open it.)
 2) Open Minecraft 1.21.1 or 1.21.11 with Fabric Loader and wait for the title screen.
 3) Run ./start.sh as the same user that runs Minecraft.
 4) Choose a name and a password (8 characters or more) and press Sign in. The first time, your request goes to the owner, and the eye opens once you are approved. After that this computer remembers you.

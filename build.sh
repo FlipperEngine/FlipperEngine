@@ -51,6 +51,7 @@ if [ "$target" = linux ]; then
    tar -C build --owner=0 --group=0 -cf - "$name" | gzip -9n > "build/$name.tar.gz"
    cat packaging/setup.sh "build/$name.tar.gz" > build/FlipperEngine-install.sh
    echo "built build/$name.tar.gz and build/FlipperEngine-install.sh"
+   packaging/jar.sh
 else
    sed -i 's/\r*$/\r/' "$out"/*.txt "$out"/*.bat
    rm -f "build/$name.zip"

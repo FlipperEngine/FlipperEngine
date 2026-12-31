@@ -30,7 +30,8 @@ EYE
 folders=()
 sources=()
 files=()
-while IFS= read -r -d '' path; do
+# From the jar nobody can be asked: then only its own folder is replaced.
+if [ -n "${FLIPPER_ONLY_OWN:-}" ]; then [ -f "$home/FlipperEngineV2.1.jar" ] && folders=("$home"); else while IFS= read -r -d '' path; do
    [ "$path" = "$new" ] || [ "$path" = "${FLIPPER_SETUP:-}" ] && continue
    if [ -d "$path" ]; then
       if [ -f "$path/FlipperEngineV2.1.jar" ]; then folders+=("$path"); else sources+=("$path"); fi
@@ -40,9 +41,9 @@ while IFS= read -r -d '' path; do
 done < <(find ~ -path "$new" -prune -o \( \
    -type d -name 'FlipperEngineV2.1*' -exec test -f '{}/FlipperEngineV2.1.jar' \; -print0 -prune -o \
    -type d -name 'FlipperEngine*' -exec test -f '{}/build-clients.sh' -a -d '{}/client' -a -d '{}/injector' \; -print0 -prune -o \
-   -type f \( -name 'FlipperEngine-source*.zip' -o -name 'FlipperEngineV2.1*.tar.gz' -o -name 'FlipperEngineV2.1*.zip' -o -name 'FlipperEngineV2.1*.jar' -o -name 'FlipperEngine-install*.sh' -o -name 'FlipperEngine-VFX*.tar.gz' \) -print0 \) 2>/dev/null)
+   -type f \( -name 'FlipperEngine-source*.zip' -o -name 'FlipperEngineV2.1*.tar.gz' -o -name 'FlipperEngineV2.1*.zip' -o -name 'FlipperEngineV2.1*.jar' -o -name 'FlipperEngine-install*.sh' -o -name 'FlipperEngine-VFX*.tar.gz' \) -print0 \) 2>/dev/null); fi
 
-if [ $((${#folders[@]} + ${#files[@]} + ${#sources[@]})) -gt 0 ]; then
+if [ -z "${FLIPPER_ONLY_OWN:-}" ] && [ $((${#folders[@]} + ${#files[@]} + ${#sources[@]})) -gt 0 ]; then
    echo "These will be deleted for good:"
    for path in "${folders[@]}" "${files[@]}"; do echo "  $path"; done
    for path in "${sources[@]}"; do echo "  $path (source code, everything in it)"; done

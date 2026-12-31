@@ -46,7 +46,7 @@ async function store(name, value) {
 
 const file = (name) => readFileSync(join(folder, name));
 const clients = ["1.21.1", "1.21.11"].map((game) => ({ game, jar: file(`client-${game}.jar`) }));
-const packages = [["windows", "FlipperEngineV2.1-windows.zip"], ["linux", "FlipperEngine-install.sh"]].map(([system, name]) => ({ system, name, data: file(name) }));
+const packages = [["windows", "FlipperEngineV2.1-windows.zip"], ["linux", "FlipperEngine.jar"]].map(([system, name]) => ({ system, name, data: file(name) }));
 const program = file("FlipperEngineV2.1.jar");
 
 for (const { game, jar } of clients) {
@@ -60,7 +60,7 @@ for (const { system, name, data } of packages) {
       // Under names of their own, so that a download that is running stays whole; the entry that names them comes last.
       const parts = [];
       for (let at = 0; at < data.length; at += PIECE) {
-         const piece = `file:${system}:${version}:${parts.length}`;
+         const piece = `file:${system}:${version}-${sha(data).slice(0, 8)}:${parts.length}`;
          await store(piece, data.subarray(at, at + PIECE));
          parts.push(piece);
       }
