@@ -71,10 +71,12 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
    private static final int ALL_SIDES = 15;
    private static final Map<Integer, Long> HITS = new HashMap<>();
    private static Vfx instance;
-   private static class_1044 whiteCrystal;
-   /** The white picture under a name of its own, for the menu's stage, where the crystals of the world may keep their colours. */
-   private static final class_2960 STAGE_CRYSTAL = class_2960.method_60655("flipperv2", "white_crystal");
-   private static boolean stageCrystal;
+   private static class_1044 glassCrystal;
+   private static int glassColor;
+   private static long glassAt;
+   /** The coloured picture under a name of its own, for the menu's stage, where the crystals of the world may keep their colours. */
+   private static final class_2960 STAGE_CRYSTAL = class_2960.method_60655("flipperv2", "stage_crystal");
+   private static int stageColor = -1;
    private static final float[] CORE = {0.625F, 0.5F, 0.75F, 0.5F, 0.75F, 0.25F, 0.625F, 0.25F};
    private final List<JumpEye> eyes = new ArrayList<>();
    private boolean grounded;
@@ -133,24 +135,29 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
       return Math.round(255.0F * Math.max(0.0F, Math.min(1.0F, alpha))) << 24 | tint.at(phase);
    }
 
-   // White crystals
+   // Coloured crystals
 
-   private static void whitenCrystals() {
-      if (FrTlean.mc.method_1531().method_4619(CRYSTAL) == whiteCrystal && whiteCrystal != null) {
+   private static void colorCrystals(int color) {
+      boolean own = glassCrystal != null && FrTlean.mc.method_1531().method_4619(CRYSTAL) == glassCrystal;
+      // While the colour is being dragged a new picture ten times a second is enough.
+      if (own && (color == glassColor || System.nanoTime() - glassAt < 100_000_000L)) {
          return;
       }
 
+      glassColor = color;
+      glassAt = System.nanoTime();
+
       // Also gets here after a resource pack was loaded, with its picture.
       try {
-         whiteCrystal = Draw.texture("white crystal", whitened(), false);
-         FrTlean.mc.method_1531().method_4616(CRYSTAL, whiteCrystal);
+         glassCrystal = Draw.texture("glass crystal", colored(color), false);
+         FrTlean.mc.method_1531().method_4616(CRYSTAL, glassCrystal);
       } catch (IOException | RuntimeException e) {
          // Silent
-         whiteCrystal = FrTlean.mc.method_1531().method_4619(CRYSTAL);
+         glassCrystal = FrTlean.mc.method_1531().method_4619(CRYSTAL);
       }
    }
 
-   private static class_1011 whitened() throws IOException {
+   private static class_1011 colored(int color) throws IOException {
       try (InputStream in = FrTlean.mc.method_1478().getResourceOrThrow(CRYSTAL).method_14482()) {
          BufferedImage source = ImageIO.read(in);
          class_1011 image = new class_1011(source.getWidth(), source.getHeight(), true);
@@ -159,8 +166,9 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
             for (int x = 0; x < source.getWidth(); x++) {
                int c = source.getRGB(x, y);
                double shade = (0.30 * (c >> 16 & 0xFF) + 0.59 * (c >> 8 & 0xFF) + 0.11 * (c & 0xFF)) / 255.0;
-               int grey = (int)Math.round(255.0 * Math.min(1.0, 0.74 + 0.40 * shade));
-               image.method_4305(x, y, (c >>> 24 < 26) ? 0 : c & 0xFF000000 | grey << 16 | grey << 8 | grey);
+               int rgb = dim(color, (float)Math.min(1.0, 0.74 + 0.40 * shade));
+               // The game keeps blue where red is here.
+               image.method_4305(x, y, (c >>> 24 < 26) ? 0 : c & 0xFF000000 | (rgb & 0xFF) << 16 | rgb & 0xFF00 | rgb >> 16 & 0xFF);
             }
          }
 
@@ -168,15 +176,25 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
       }
    }
 
+   /** A colour made darker, 1 leaves it as it is. */
+   private static int dim(int rgb, float bright) {
+      return Math.round((rgb >> 16 & 0xFF) * bright) << 16 | Math.round((rgb >> 8 & 0xFF) * bright) << 8 | Math.round((rgb & 0xFF) * bright);
+   }
+
+   /** Light in the colour of the crystals. */
+   private static int light(Effect effect, float brightness) {
+      return 0xFF000000 | dim(effect.color(), Math.max(0.0F, Math.min(1.0F, brightness)));
+   }
+
    /** The game reads its own picture again when it next needs it. */
    public static void restoreCrystals() {
-      if (whiteCrystal != null) {
-         whiteCrystal = null;
+      if (glassCrystal != null) {
+         glassCrystal = null;
          FrTlean.mc.method_1531().method_4615(CRYSTAL);
       }
    }
 
-   /** White crystals are lit from within, also at night. */
+   /** Coloured crystals are lit from within, also at night. */
    public static boolean isLit(class_1297 entity) {
       return entity instanceof class_1511 && Effect.on(Effect.Kind.CRYSTAL) != null;
    }
@@ -184,7 +202,7 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
    private void crystals(class_4598 buffers, Effect effect, float delta) {
       double now = System.nanoTime() / 1.0E9;
 
-      if (FrTlean.mc.method_1531().method_4619(CRYSTAL) == whiteCrystal) {
+      if (FrTlean.mc.method_1531().method_4619(CRYSTAL) == glassCrystal) {
          List<class_1511> near = new ArrayList<>();
 
          for (class_1297 entity : FrTlean.mc.field_1687.method_18112()) {
@@ -195,7 +213,7 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
 
          // Glass shows what is behind it, so the furthest one comes first.
          near.sort(Comparator.comparingDouble((class_1511 crystal) -> crystal.method_5858(FrTlean.mc.field_1724)).reversed());
-         near.forEach(crystal -> this.glass(crystal, delta));
+         near.forEach(crystal -> this.glass(crystal, effect, delta));
          this.settle(buffers);
       }
 
@@ -218,7 +236,7 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
 
    private static void shine(class_4588 out, Vector3f middle, Effect effect, int id, double now) {
       float beat = 0.85F + 0.15F * (float)Math.sin(now * 2.6 + id);
-      billboard(out, middle, 1.55F, 0.0F, light(effect.second() * 0.050F * beat));
+      billboard(out, middle, 1.55F, 0.0F, light(effect, effect.second() * 0.050F * beat));
    }
 
    private static void glints(class_4588 out, Function<class_243, Vector3f> view, class_243 middle, Effect effect, int id, double now) {
@@ -232,17 +250,18 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
          double wide = Math.sqrt(Math.max(0.05, 1.0 - up * up)) * 0.80;
          float shine = (float)Math.pow(Math.sin(t * Math.PI), 2.0);
          class_243 at = middle.method_1031(Math.cos(a) * wide, up + t * 0.12, Math.sin(a) * wide);
-         billboard(out, view.apply(at), (0.10F + 0.17F * (float)hash(turn + i * 91)) * (0.5F + 0.5F * shine), (float)(t * 0.6), light(shine));
+         billboard(out, view.apply(at), (0.10F + 0.17F * (float)hash(turn + i * 91)) * (0.5F + 0.5F * shine), (float)(t * 0.6), light(effect, shine));
       }
    }
 
-   /** A whole white crystal on the menu's stage, over a place on the ground. It takes the layers from 2 on. */
+   /** A whole coloured crystal on the menu's stage, over a place on the ground. It takes the layers from 2 on. */
    static void crystal(Sheet sheet, Matrix4f camera, Function<class_243, Vector3f> view, class_243 at, float age, Effect effect, double now) {
-      if (!stageCrystal) {
-         stageCrystal = true;
+      int color = effect.color();
+      if (stageColor != color) {
+         stageColor = color;
 
          try {
-            FrTlean.mc.method_1531().method_4616(STAGE_CRYSTAL, Draw.texture("white crystal", whitened(), false));
+            FrTlean.mc.method_1531().method_4616(STAGE_CRYSTAL, Draw.texture("stage crystal", colored(color), false));
          } catch (IOException | RuntimeException e) {
             // Silent
          }
@@ -260,7 +279,7 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
             sheet.at(first + (side < 0 ? 0 : 1));
             cube(sheet.pen(STAGE_CRYSTAL, false), shells[1][i], side < 0 ? 0xFFC9CACD : -1, side, FRAME, true);
             sheet.at(first + (side < 0 ? 1 : 0));
-            cube(sheet.pen(PANE, false), shells[0][i], -1, side);
+            cube(sheet.pen(PANE, false), shells[0][i], 0xFF000000 | color, side);
          }
       }
 
@@ -330,20 +349,21 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
    }
 
    /** Clear panes in the frames of the crystal, turning and floating together with them. */
-   private void glass(class_1511 crystal, float delta) {
+   private void glass(class_1511 crystal, Effect effect, float delta) {
+      int color = 0xFF000000 | effect.color();
       float age = crystal.field_7034 + delta;
       class_4665[][] shells = shells(at(crystal.method_30950(delta).method_1031(0.0, floats(age), 0.0)), age);
       class_4665[] cubes = shells[0];
       class_4665[] frames = shells[1];
       class_4588 out = this.canvas.pen(PANE, false);
-      cube(out, cubes[0], 0xFFFFFFFF, -1);
-      cube(out, cubes[1], 0xFFFFFFFF, -1);
-      cube(out, cubes[1], 0xFFFFFFFF, 1);
-      cube(out, cubes[0], 0xFFFFFFFF, 1);
-      // The game shades the sides of the frame that face down; this lifts them back to white.
+      cube(out, cubes[0], color, -1);
+      cube(out, cubes[1], color, -1);
+      cube(out, cubes[1], color, 1);
+      cube(out, cubes[0], color, 1);
+      // The game shades the sides of the frame that face down; this this lifts them back.
       class_4588 shine = this.canvas.pen(CRYSTAL, true);
-      cube(shine, frames[1], light(0.32F), 1, FRAME);
-      cube(shine, frames[0], light(0.32F), 1, FRAME);
+      cube(shine, frames[1], light(effect, 0.32F), 1, FRAME);
+      cube(shine, frames[0], light(effect, 0.32F), 1, FRAME);
    }
 
    private static void cube(class_4588 out, class_4665 entry, int tint, int only) {
@@ -715,8 +735,9 @@ public final class Vfx implements TickListener, GameRenderListener, PacketSendLi
          HITS.clear();
       }
 
-      if (Effect.on(Effect.Kind.CRYSTAL) != null) {
-         whitenCrystals();
+      Effect crystals = Effect.on(Effect.Kind.CRYSTAL);
+      if (crystals != null) {
+         colorCrystals(crystals.color());
       }
 
       HITS.values().removeIf(at -> age(at) > 3.0);

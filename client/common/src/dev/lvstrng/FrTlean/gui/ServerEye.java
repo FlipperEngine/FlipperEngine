@@ -122,15 +122,15 @@ public final class ServerEye {
       float width = FrTlean.mc.method_22683().method_4489();
       float height = FrTlean.mc.method_22683().method_4506();
       Draw.begin(context);
-      EyeView.room(context, room(), 1.0F);
-      EyeView.draw(context, MOTION, width / 2.0F, height * (phase == Phase.REFUSED ? 0.36F : 0.44F), size(width, height), 1.0F, 1.0F, eye(), MenuStyle.current().iris());
+      EyeView.room(context, Color.BLACK, 1.0F);
+      EyeView.draw(context, MOTION, width / 2.0F, height * (phase == Phase.REFUSED ? 0.36F : 0.44F), size(width, height), 1.0F, 1.0F);
       if (phase == Phase.REFUSED) {
          // The reason and the buttons stay readable over the lid.
          EyeView.cover(context, 0.62F * (float)Math.min(1.0, age / 0.5));
       } else {
          String line = screen instanceof class_412 connecting ? text(connecting) : "Loading the world...";
          float size = height * 0.036F;
-         UiFont.HOST.draw(context, line, width / 2.0F - UiFont.HOST.width(line, size) / 2.0F, height * 0.93F, size, eye().isEmpty() ? 0xFF0C0C0C : 0xFFF4F4F4);
+         UiFont.HOST.draw(context, line, width / 2.0F - UiFont.HOST.width(line, size) / 2.0F, height * 0.93F, size, 0xFFF4F4F4);
       }
 
       Draw.end(context);
@@ -159,16 +159,16 @@ public final class ServerEye {
          Draw.pose(context).method_46416(0.0F, 0.0F, 5000.0F);
          if (phase == Phase.LEAVING) {
             float left = 1.0F - (float)Math.max(0.0, (age - LEAVE) / CLEAR);
-            EyeView.room(context, room(), left);
-            EyeView.draw(context, MOTION, width / 2.0F, height * 0.44F, size(width, height), 1.0F, left, eye(), MenuStyle.current().iris());
+            EyeView.room(context, Color.BLACK, left);
+            EyeView.draw(context, MOTION, width / 2.0F, height * 0.44F, size(width, height), 1.0F, left);
          } else if (age < SHOWN + DIVE) {
             double dive = Math.max(0.0, (age - SHOWN) / DIVE);
             float zoom = (float)Math.pow(12.0, dive * dive);
             float shake = (float)MOTION.shake() * height / 720.0F;
-            EyeView.room(context, room(), 1.0F);
+            EyeView.room(context, Color.BLACK, 1.0F);
             EyeView.draw(
                context, MOTION, width / 2.0F + shake * (float)Math.sin(age * 83.0), height * 0.44F + shake * (float)Math.cos(age * 71.0),
-               size(width, height), zoom, 1.0F, eye(), MenuStyle.current().iris());
+               size(width, height), zoom, 1.0F);
             EyeView.cover(context, (float)Math.max(0.0, dive * 2.0 - 1.0));
          } else {
             EyeView.cover(context, 1.0F - (float)((age - SHOWN - DIVE) / CLEAR));
@@ -182,14 +182,6 @@ public final class ServerEye {
    /** While the eye covers everything, the world behind it is drawn only now and then, to keep loading. */
    public static boolean hidesWorld() {
       return EyeScreen.on() && phase == Phase.OPENING && age < SHOWN + DIVE && age > 0.05 && ++hidden % 4 != 0;
-   }
-
-   private static String eye() {
-      return MenuStyle.current().eye;
-   }
-
-   private static Color room() {
-      return eye().isEmpty() ? Color.WHITE : Color.BLACK;
    }
 
    private static float size(float width, float height) {

@@ -98,7 +98,7 @@ public final class Light extends Module {
    public enum Halo { Ring, Double, Crown, Stars, Eclipse, Broken }
    public enum Jump { Ring, Ripple, Dashes, Star, Portal }
    public enum Marker { Ring, Orbit, Helix, Crystals, Brackets, Triangle, Star, Scan, Cage, Arrows, Souls }
-   public enum Paint { Fade, Plain, Theme, Rainbow }
+   public enum Paint { Fade, Plain, Rainbow }
    public enum Moon { Full, Crescent, Eclipse, Ringed }
    public enum Burst { Hits, Kills, Both }
    public enum Drift { Fireflies, Snow, Petals, Glints, Links, Hearts, Shapes }
@@ -342,11 +342,11 @@ public final class Light extends Module {
    }
 
    public int high() {
-      return this.high.get(0);
+      return this.high.get();
    }
 
    public int low() {
-      return this.low.get(0);
+      return this.low.get();
    }
 
    public Light.Tint tint() {

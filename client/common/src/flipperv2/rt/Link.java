@@ -25,6 +25,8 @@ public final class Link {
    private static volatile boolean refused;
    private static volatile Thread thread;
    private static long heard = -1L;
+   /** The last config somebody asked the owner about that this game has told him of. */
+   private static long knocked;
 
    private Link() {
    }
@@ -108,6 +110,14 @@ public final class Link {
          remember(notice);
          String text = answer.get("text").getAsString();
          FrTlean.mc.execute(() -> Notice.show(text));
+      }
+
+      // Only the account of the owner hears of these.
+      long knock = answer.has("knock") ? answer.get("knock").getAsLong() : 0L;
+      if (knock != 0L && knock != knocked && !SelfDestruct.isOut() && !PanicKey.hidden) {
+         knocked = knock;
+         String asks = answer.get("asks").getAsString();
+         FrTlean.mc.execute(() -> Notice.asks(asks));
       }
 
       long end = answer.get("expiresAt").getAsLong();

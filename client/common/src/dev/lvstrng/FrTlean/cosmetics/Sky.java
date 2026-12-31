@@ -1,7 +1,6 @@
 package dev.lvstrng.FrTlean.cosmetics;
 
 import dev.lvstrng.FrTlean.module.modules.vfx.Light;
-import dev.lvstrng.FrTlean.module.modules.client.Theme;
 import java.awt.Color;
 import java.util.List;
 import net.minecraft.class_243;
@@ -97,7 +96,6 @@ final class Sky {
       int[] both = switch ((Light.Paint)sky.style()) {
          case Fade -> new int[]{sky.high(), sky.low()};
          case Plain -> new int[]{sky.high(), sky.high()};
-         case Theme -> new int[]{Theme.colors.get(3), Theme.colors.get(0)};
          case Rainbow -> new int[]{Color.HSBtoRGB((float)(now * 0.02 % 1.0), 0.62F, 0.62F) & 0xFFFFFF, Color.HSBtoRGB((float)((now * 0.02 + 0.18) % 1.0), 0.50F, 1.0F) & 0xFFFFFF};
       };
       if (dark) {

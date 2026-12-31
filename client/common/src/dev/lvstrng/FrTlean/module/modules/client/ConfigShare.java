@@ -56,7 +56,7 @@ public final class ConfigShare extends Module {
    }
 
    private static boolean skip(Module var0) {
-      return var0 instanceof ConfigShare || var0 instanceof SelfDestruct || var0 instanceof ClickGUI;
+      return var0 instanceof ConfigShare || var0 instanceof Community || var0 instanceof SelfDestruct || var0 instanceof ClickGUI;
    }
 
    private static final String MENU = "CLIENT/Menu";
@@ -137,8 +137,22 @@ public final class ConfigShare extends Module {
       thread.start();
    }
 
-   private void copyCode() {
-      boolean keys = this.includeKeys.getValue();
+   private record Written(String text, int changed) {
+   }
+
+   /** The settings as they are now, for the page where the players share theirs. Keys and typed words stay here. */
+   static String open() {
+      return write(false, false).text();
+   }
+
+   /** @return what was loaded, or why nothing was */
+   static String wear(String text) {
+      ConfigShare share = FrTlean.INSTANCE.getModuleManager().getModule(ConfigShare.class);
+      share.use(text);
+      return share.result.getValue();
+   }
+
+   private static Written write(boolean keys, boolean words) {
       StringBuilder text = new StringBuilder(keys ? WITH_KEYS : PLAIN).append('\n');
       int changed = 0;
 
@@ -154,23 +168,27 @@ public final class ConfigShare extends Module {
 
          for (Setting<?> setting : module.getSettings()) {
             String value = value(setting, keys);
-            if (value != null && !value.equals(DEFAULTS.get(setting))) {
+            if (value != null && (words || !(setting instanceof StringSetting)) && !value.equals(DEFAULTS.get(setting))) {
                text.append("S\t").append(id).append('\t').append(setting.getName()).append('\t').append(clean(value)).append('\n');
                changed++;
             }
          }
       }
 
-      int count = changed;
+      return new Written(text.toString(), changed);
+   }
+
+   private void copyCode() {
+      Written written = write(this.includeKeys.getValue(), true);
       this.ask(() -> {
          JsonObject body = new JsonObject();
-         body.addProperty("data", text.toString());
+         body.addProperty("data", written.text());
          return Link.post("/api/config/save", body);
       }, answer -> {
          if (answer.has("code")) {
             String code = answer.get("code").getAsString();
             FrTlean.mc.field_1774.method_1455(code);
-            this.result.setValue("Copied " + code + ", " + many(count, "change"));
+            this.result.setValue("Copied " + code + ", " + many(written.changed(), "change"));
          } else {
             this.result.setValue("That did not work, try again");
          }
@@ -320,6 +338,11 @@ public final class ConfigShare extends Module {
 
    /** What was called something else in the codes of older versions. */
    private static String[] renew(String[] line) {
+      if (line.length >= 3 && line[1].equals("VFX/White Crystals")) {
+         line[1] = "VFX/Crystal Color";
+         return line;
+      }
+
       if (line.length >= 3 && line[1].equals("SPEAR_MACE/Spear Aim")) {
          // It only aims in there: having had it on must not switch the slam on as well.
          String home = "SPEAR_MACE/Auto Stun Slam";

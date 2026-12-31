@@ -57,6 +57,12 @@ const ROUTES = {
    "POST /api/admin/login": adminLogin,
    "POST /api/admin/logout": adminLogout,
    "POST /api/admin/link": adminLink,
+   "POST /api/community/list": communityList,
+   "POST /api/community/send": communitySend,
+   "POST /api/community/load": communityLoad,
+   "POST /api/community/judge": communityJudge,
+   "GET /api/admin/community": adminCommunity,
+   "POST /api/admin/community": adminJudge,
    "GET /api/admin/users": adminUsers,
    "POST /api/admin/approve": adminApprove,
    "POST /api/admin/block": adminBlock,
@@ -297,7 +303,15 @@ async function beat(request, env) {
    const who = await player(env, (await readJson(request)).token);
    if (who.state !== "ok") return json({ state: who.state });
    const notice = await currentNotice(env);
-   return json({ state: "ok", expiresAt: who.user.expiresAt || 0, now: Date.now(), notice: notice ? notice.id : 0, text: notice ? notice.text : "" });
+   const knock = who.user.owner ? await env.LIC.get("knock", { type: "json", cacheTtl: 30 }) : null;
+   return json({
+      state: "ok",
+      expiresAt: who.user.expiresAt || 0,
+      now: Date.now(),
+      notice: notice ? notice.id : 0,
+      text: notice ? notice.text : "",
+      ...(knock ? { knock: knock.at, asks: knock.text } : {}),
+   });
 }
 
 /** The name in the game and the address of its skin, both of which every player on a Minecraft server sees. Only your panel shows them. */
@@ -425,6 +439,96 @@ async function programFile(request, env, url) {
    const bytes = p ? await env.LIC.get("program:" + p.version, "stream") : null;
    if (!bytes) return json({ error: "not published yet" }, 404);
    return new Response(bytes, { headers: { "content-type": "application/java-archive", "cache-control": "no-store" } });
+}
+
+// --- configs the players share with everybody -----------------------------------
+
+/** How many of one player may wait for the owner at once, and how many he may have in all. */
+const WAITING_EACH = 3;
+const SHARED_EACH = 10;
+const KNOCK_DAYS = 7;
+
+const cleanTitle = (v) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
+const cleanId = (v) => (typeof v === "string" && /^[0-9a-f]{16}$/.test(v) ? v : "");
+
+/** Every shared config without its settings, newest first. The name of the account is only for the owner to see. */
+async function sharedAll(env) {
+   return (await keys(env, "shared:")).map((k) => ({ id: k.name.slice(7), ...k.metadata })).sort((a, b) => b.at - a.at);
+}
+const open = ({ id, title, by, on, at }) => ({ id, title, by, on, at });
+
+async function communityList(request, env) {
+   const who = await player(env, (await readJson(request)).token);
+   if (who.state !== "ok") return json({ error: "not allowed" }, 403);
+   const all = await sharedAll(env);
+   const waiting = all.filter((one) => !one.ok);
+   return json({
+      items: all.filter((one) => one.ok).map(open),
+      owner: !!who.user.owner,
+      waiting: who.user.owner ? waiting : [],
+      mine: waiting.filter((one) => one.user === who.user.name).map(open),
+   });
+}
+
+/** A player's settings with a name. Nobody else sees them until the owner has said yes. */
+async function communitySend(request, env) {
+   const body = await readJson(request);
+   const who = await player(env, body.token);
+   if (who.state !== "ok") return json({ error: "not allowed" }, 403);
+   const title = cleanTitle(body.title);
+   const by = typeof body.by === "string" && /^[A-Za-z0-9_]{1,16}$/.test(body.by) ? body.by : "";
+   const data = typeof body.data === "string" ? body.data : "";
+   if (!/^[\x20-\x7e]{2,24}$/.test(title) || !by) return json({ error: "name" }, 400);
+   if (!/^v2\n/.test(data) || data.length > CONFIG_BYTES) return json({ error: "size" }, 400);
+   const mine = (await sharedAll(env)).filter((one) => one.user === who.user.name);
+   if (mine.some((one) => one.title.toLowerCase() === title.toLowerCase())) return json({ error: "taken" }, 409);
+   if (!who.user.owner && (mine.length >= SHARED_EACH || mine.filter((one) => !one.ok).length >= WAITING_EACH)) return json({ error: "many" }, 429);
+   const id = bytesToHex(crypto.getRandomValues(new Uint8Array(8)));
+   const at = Date.now();
+   const on = data.split("\n").filter((line) => /^M\t[^\t]*\t1/.test(line)).length;
+   // The owner does not have to ask himself.
+   const ok = !!who.user.owner;
+   const metadata = { title, by, user: who.user.name, on, at, ok };
+   await env.LIC.put("shared:" + id, data, { metadata });
+   if (!ok) await env.LIC.put("knock", JSON.stringify({ id, at, text: by + ' wants to share the config "' + title + '"' }), { expirationTtl: KNOCK_DAYS * 24 * 60 * 60 });
+   return json({ ok: true, live: ok, item: open({ id, ...metadata }) });
+}
+
+async function communityLoad(request, env) {
+   const body = await readJson(request);
+   const who = await player(env, body.token);
+   if (who.state !== "ok") return json({ error: "not allowed" }, 403);
+   const id = cleanId(body.id);
+   const { value, metadata } = id ? await env.LIC.getWithMetadata("shared:" + id) : {};
+   if (!value || !(metadata.ok || who.user.owner || metadata.user === who.user.name)) return json({ error: "gone" }, 404);
+   return json({ data: value });
+}
+
+async function judge(env, body) {
+   const id = cleanId(body.id);
+   const { value, metadata } = id ? await env.LIC.getWithMetadata("shared:" + id) : {};
+   if (!value) return json({ error: "gone" }, 404);
+   if (body.yes === true) await env.LIC.put("shared:" + id, value, { metadata: { ...metadata, ok: true } });
+   else await env.LIC.delete("shared:" + id);
+   if ((await env.LIC.get("knock", "json"))?.id === id) await env.LIC.delete("knock");
+   return json({ ok: true });
+}
+
+/** Yes puts a config up for everybody, no throws it away; that also takes down one that is up. Only for the owner. */
+async function communityJudge(request, env) {
+   const body = await readJson(request);
+   const who = await player(env, body.token);
+   if (who.state !== "ok" || !who.user.owner) return json({ error: "not allowed" }, 403);
+   return judge(env, body);
+}
+
+async function adminCommunity(request, env) {
+   if (!(await guard(request, env))) return json({ error: "no" }, 401);
+   return json({ configs: await sharedAll(env) });
+}
+async function adminJudge(request, env) {
+   if (!(await guard(request, env))) return json({ error: "no" }, 401);
+   return judge(env, await readJson(request));
 }
 
 // --- your side (the control panel) ------------------------------------------

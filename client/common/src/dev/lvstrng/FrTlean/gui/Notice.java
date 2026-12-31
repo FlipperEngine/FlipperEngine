@@ -54,6 +54,14 @@ public final class Notice {
       }
    }
 
+   /** Somebody wants to share a config, for the owner. */
+   public static void asks(String words) {
+      begin(words + ". Open Community in the menu to answer", "Community", false);
+      if (FrTlean.mc.field_1724 != null) {
+         FrTlean.mc.field_1705.method_1743().method_1812(class_2561.method_43470("[FlipperEngine] " + words + ". Open Community in the menu to answer"));
+      }
+   }
+
    public static void ended() {
       begin("Your time is over. Ask the owner for more.", "FlipperEngine is out of the game", true);
    }

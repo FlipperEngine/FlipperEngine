@@ -4,13 +4,14 @@ import dev.lvstrng.FrTlean.cosmetics.Vfx;
 import dev.lvstrng.FrTlean.module.Category;
 import dev.lvstrng.FrTlean.module.Module;
 import dev.lvstrng.FrTlean.module.setting.BooleanSetting;
+import dev.lvstrng.FrTlean.module.setting.ColorSetting;
 import dev.lvstrng.FrTlean.module.setting.ModeSetting;
 import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
 import java.util.EnumMap;
 import java.util.Map;
 
-/** One of the white effects. They are only pictures on your own screen; {@link Vfx} draws them. */
+/** One of the clear effects. They are only pictures on your own screen; {@link Vfx} draws them. */
 public final class Effect extends Module {
    private static final Map<Effect.Kind, Effect> ALL = new EnumMap<>(Effect.Kind.class);
    private final Effect.Kind kind;
@@ -19,6 +20,7 @@ public final class Effect extends Module {
    private final BooleanSetting first;
    private final BooleanSetting other;
    private final ModeSetting<Light.Tint> tint;
+   private final ColorSetting color;
 
    public enum Kind {
       CRYSTAL, JUMP_EYE, GLOWY, HIT_COLOR, OUTLINE
@@ -82,6 +84,11 @@ public final class Effect extends Module {
       if (this.tint != null) {
          this.addSettings(this.tint);
       }
+
+      this.color = kind == Kind.CRYSTAL ? new ColorSetting(EncryptedString.of("Color"), 0xFFFFFF).setDescription(EncryptedString.of("Any color in any shade")) : null;
+      if (this.color != null) {
+         this.addSettings(this.color);
+      }
    }
 
    private static NumberSetting number(String name, double min, double max, double value, double step, String about) {
@@ -94,7 +101,7 @@ public final class Effect extends Module {
 
    private static String name(Effect.Kind kind) {
       return switch (kind) {
-         case CRYSTAL -> "White Crystals";
+         case CRYSTAL -> "Crystal Color";
          case JUMP_EYE -> "Jump Eye";
          case GLOWY -> "Glowy";
          case HIT_COLOR -> "Hit Color";
@@ -104,7 +111,7 @@ public final class Effect extends Module {
 
    private static String about(Effect.Kind kind) {
       return switch (kind) {
-         case CRYSTAL -> "End crystals turn into clear white glass that sparkles";
+         case CRYSTAL -> "End crystals turn into clear, sparkling glass in any color you pick";
          case JUMP_EYE -> "The eye opens on the ground where you jumped off";
          case GLOWY -> "Soft light around your whole body, seen from outside (F5)";
          case HIT_COLOR -> "Every hit pours white over the player you hit, from head to feet, armor included";
@@ -124,6 +131,11 @@ public final class Effect extends Module {
 
    public Light.Tint tint() {
       return this.tint == null ? Light.Tint.White : this.tint.getMode();
+   }
+
+   /** The colour of the crystals. */
+   public int color() {
+      return this.color.get();
    }
 
    public float amount() {

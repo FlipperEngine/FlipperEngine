@@ -1,6 +1,8 @@
 package dev.lvstrng.FrTlean.module;
 
+import dev.lvstrng.FrTlean.module.modules.client.Community;
 import dev.lvstrng.FrTlean.module.modules.client.KitDetect;
+import dev.lvstrng.FrTlean.module.modules.misc.FakeTierTagger;
 import dev.lvstrng.FrTlean.module.modules.client.AnimationPreview;
 import dev.lvstrng.FrTlean.module.modules.client.DiscordPresence;
 import dev.lvstrng.FrTlean.module.modules.client.EyeScreen;
@@ -10,9 +12,7 @@ import dev.lvstrng.FrTlean.event.events.PacketSendListener;
 import dev.lvstrng.FrTlean.module.modules.client.ClickGUI;
 import dev.lvstrng.FrTlean.module.modules.client.ConfigShare;
 import dev.lvstrng.FrTlean.module.modules.client.Friends;
-import dev.lvstrng.FrTlean.module.modules.client.MenuPreview;
 import dev.lvstrng.FrTlean.module.modules.client.SelfDestruct;
-import dev.lvstrng.FrTlean.module.modules.client.Theme;
 import dev.lvstrng.FrTlean.module.modules.combat.AimAssist;
 import dev.lvstrng.FrTlean.module.modules.combat.AnchorMacro;
 import dev.lvstrng.FrTlean.module.modules.combat.AutoCrystal;
@@ -114,7 +114,8 @@ public final class ModuleManager implements ButtonListener {
       // FPS Boost was here.
       this.gap(1);
       this.add(new DiscordPresence());
-      this.add(new MenuPreview());
+      // Menu Preview was here.
+      this.gap(1);
       this.add(new AnimationPreview());
 
       for (Effect.Kind kind : Effect.Kind.values()) {
@@ -134,7 +135,8 @@ public final class ModuleManager implements ButtonListener {
       this.add(new Cosmetic("Doll", "You are a porcelain doll in a pale frilled dress, with her own walk, long hair and a hand for what you hold"));
       this.add(new SoundHud());
       this.add(new DoubleAnchor());
-      this.add(new Theme());
+      // Theme was here.
+      this.gap(1);
       this.add(new BucketKey(BucketKey.Kind.WATER));
       this.add(new BucketKey(BucketKey.Kind.LAVA));
       this.add(new WebAssist());
@@ -170,6 +172,8 @@ public final class ModuleManager implements ButtonListener {
       this.add(new KillEffect(KillEffect.Kind.GOLD, "Golden Statue", "He freezes into solid gold, tips over, hits the ground hard and crumbles away"));
       this.add(new KillEffect(KillEffect.Kind.EYES, "Doll And Eyes", "The Doll floats down, and the two chrome eyes around her go to his left and right and carry him away"));
       this.add(new KitDetect());
+      this.add(new FakeTierTagger());
+      this.add(new Community());
    }
 
    public List<Module> getModules() {
@@ -180,8 +184,13 @@ public final class ModuleManager implements ButtonListener {
       FrTlean.INSTANCE.getEventManager().add(ButtonListener.class, this);
 
       for (Module var2 : this.modules) {
-         // Theme has a page with a button of its own, and Config Share has nothing to set.
-         boolean config = !(var2 instanceof Theme || var2 instanceof ConfigShare) && var2.getSettings().stream().anyMatch(setting -> !(setting instanceof ButtonSetting));
+         if (var2 instanceof Community) {
+            // It is a page and nothing to turn on.
+            continue;
+         }
+
+         // Config Share has nothing to set.
+         boolean config = !(var2 instanceof ConfigShare) && var2.getSettings().stream().anyMatch(setting -> !(setting instanceof ButtonSetting));
          if (CtrlHold.covers(var2)) {
             var2.addSetting(CtrlHold.KEY);
          }

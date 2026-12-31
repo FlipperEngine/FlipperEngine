@@ -4,6 +4,7 @@ import flipperv2.rt.Mc;
 import dev.lvstrng.FrTlean.FrTlean;
 import dev.lvstrng.FrTlean.event.events.AttackListener;
 import dev.lvstrng.FrTlean.event.events.ItemUseListener;
+import dev.lvstrng.FrTlean.event.events.MouseUpdateListener;
 import dev.lvstrng.FrTlean.event.events.TickListener;
 import dev.lvstrng.FrTlean.module.Category;
 import dev.lvstrng.FrTlean.module.Module;
@@ -29,11 +30,14 @@ import net.minecraft.class_2338;
 import net.minecraft.class_2350;
 import net.minecraft.class_238;
 import net.minecraft.class_239;
+import net.minecraft.class_243;
 import net.minecraft.class_3965;
 import net.minecraft.class_3966;
+import net.minecraft.class_3532;
+import net.minecraft.class_746;
 import net.minecraft.class_239.class_240;
 
-public final class AutoHitCrystal extends Module implements TickListener, ItemUseListener, AttackListener {
+public final class AutoHitCrystal extends Module implements TickListener, ItemUseListener, AttackListener, MouseUpdateListener {
    private final KeybindSetting activateKey = new KeybindSetting(EncryptedString.of("Activate Key"), 1, false)
       .setDescription(EncryptedString.of("Key that does hit crystalling"));
    private final BooleanSetting checkPlace = new BooleanSetting(EncryptedString.of("Check Place"), false)
@@ -48,6 +52,8 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
    private final BooleanSetting swordSwap = new BooleanSetting(EncryptedString.of("Sword Swap"), true);
    private final NumberSetting tapGuard = new NumberSetting(EncryptedString.of("D-Tap Guard"), 0.0, 5.0, 2.0, 0.1)
       .setDescription(EncryptedString.of("Seconds after your last crystal in which a right click with the sword puts down no new obsidian, only a crystal on obsidian that is there. Hit him with the sword and the next one works at once. 0 is off"));
+   private final BooleanSetting stay = new BooleanSetting(EncryptedString.of("Stay On Obsidian"), true)
+      .setDescription(EncryptedString.of("While you hold the key your crosshair cannot leave the obsidian you blow crystals up on, however fast you move the mouse. Let go of the key to look away"));
    private int placeClock = 0;
    private int switchClock = 0;
    private int legitRetries = 0;
@@ -70,6 +76,14 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
    private boolean struck;
    /** This click came in the middle of a double tap: no obsidian for as long as it is held. */
    private boolean guarded;
+   /** The obsidian the crosshair is kept on, and where he looked when it was last on there. */
+   private class_2338 kept;
+   private float keptYaw;
+   private float keptPitch;
+   /** A block further away than this is out of reach, and he may look where he wants. */
+   private static final double KEEP_REACH = 6.0;
+   /** Away from the very edge of the block, where the game's own look would already miss it. */
+   private static final double EDGE = 0.04;
    private static final int NEXT_OBSIDIAN = 4;
    private static final int REFUSED = 2;
 
@@ -86,7 +100,8 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
             this.workWithTotem,
             this.workWithCrystal,
             this.swordSwap,
-            this.tapGuard
+            this.tapGuard,
+            this.stay
          }
       );
    }
@@ -97,6 +112,7 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
       this.eventManager.add(TickListener.class, this, 10);
       this.eventManager.add(ItemUseListener.class, this);
       this.eventManager.add(AttackListener.class, this);
+      this.eventManager.add(MouseUpdateListener.class, this);
       this.reset();
       super.onEnable();
    }
@@ -106,6 +122,7 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
       this.eventManager.remove(TickListener.class, this);
       this.eventManager.remove(ItemUseListener.class, this);
       this.eventManager.remove(AttackListener.class, this);
+      this.eventManager.remove(MouseUpdateListener.class, this);
       super.onDisable();
    }
 
@@ -332,6 +349,95 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
       }
    }
 
+   /** The mouse has just turned him: back onto the obsidian if that led away from it. */
+   @Override
+   public void onMouseUpdate() {
+      class_746 me = this.mc.field_1724;
+      if (me == null || !this.stay.getValue() || !this.active || this.left || this.mc.field_1755 != null || !KeyUtils.isKeyPressed(this.activateKey.getKey())) {
+         this.kept = null;
+         return;
+      }
+
+      class_243 eye = me.method_33571();
+      float yaw = me.method_36454();
+      float pitch = me.method_36455();
+      if (this.kept != null
+         && (!BlockUtils.isBlock(this.kept, class_2246.field_10540) || class_243.method_24953(this.kept).method_1022(eye) > KEEP_REACH)) {
+         this.kept = null;
+      }
+
+      if (this.kept == null) {
+         if (this.crystalling && this.mc.field_1765 instanceof class_3965 on && on.method_17783() == class_240.field_1332 && BlockUtils.isBlock(on.method_17777(), class_2246.field_10540)) {
+            this.kept = on.method_17777();
+            class_243 way = on.method_17784().method_1020(eye);
+            this.keptYaw = yaw + class_3532.method_15393((float)Math.toDegrees(Math.atan2(way.field_1350, way.field_1352)) - 90.0F - yaw);
+            this.keptPitch = (float)-Math.toDegrees(Math.atan2(way.field_1351, Math.hypot(way.field_1352, way.field_1350)));
+         } else {
+            return;
+         }
+      }
+
+      if (!this.isOn(eye, yaw, pitch)) {
+         if (!this.isOn(eye, this.keptYaw, this.keptPitch)) {
+            // He walked or was knocked: from where he looked towards the middle of the block, as far as it takes.
+            class_243 way = class_243.method_24953(this.kept).method_1020(eye);
+            float middleYaw = this.keptYaw + class_3532.method_15393((float)Math.toDegrees(Math.atan2(way.field_1350, way.field_1352)) - 90.0F - this.keptYaw);
+            float middlePitch = (float)-Math.toDegrees(Math.atan2(way.field_1351, Math.hypot(way.field_1352, way.field_1350)));
+            float part = this.furthest(eye, middleYaw, middlePitch, this.keptYaw, this.keptPitch);
+            this.keptYaw = middleYaw + (this.keptYaw - middleYaw) * part;
+            this.keptPitch = middlePitch + (this.keptPitch - middlePitch) * part;
+         }
+
+         // One way after the other, so that the crosshair slides along the edge.
+         this.keptYaw += (yaw - this.keptYaw) * this.furthest(eye, this.keptYaw, this.keptPitch, yaw, this.keptPitch);
+         this.keptPitch += (pitch - this.keptPitch) * this.furthest(eye, this.keptYaw, this.keptPitch, this.keptYaw, pitch);
+         me.method_36456(this.keptYaw);
+         me.method_36457(this.keptPitch);
+         // The picture in between two ticks goes from the last look to this one.
+         me.field_5982 += this.keptYaw - yaw;
+         me.field_6004 += this.keptPitch - pitch;
+         return;
+      }
+
+      this.keptYaw = yaw;
+      this.keptPitch = pitch;
+   }
+
+   /** How far, from 0 to 1, a look that is on the obsidian can go towards another one and still be on it. */
+   private float furthest(class_243 eye, float yaw, float pitch, float toYaw, float toPitch) {
+      float on = 0.0F;
+      float off = 1.0F;
+      if (this.isOn(eye, toYaw, toPitch)) {
+         return 1.0F;
+      }
+
+      // A quick throw may go round to the block again; what counts is the first edge.
+      float steps = Math.max(1.0F, (float)Math.ceil(Math.max(Math.abs(toYaw - yaw), Math.abs(toPitch - pitch)) / 4.0F));
+      for (int i = 1; i <= steps; i++) {
+         if (!this.isOn(eye, yaw + (toYaw - yaw) * i / steps, pitch + (toPitch - pitch) * i / steps)) {
+            on = (i - 1) / steps;
+            off = i / steps;
+            break;
+         }
+      }
+
+      for (int i = 0; i < 14; i++) {
+         float middle = (on + off) / 2.0F;
+         if (this.isOn(eye, yaw + (toYaw - yaw) * middle, pitch + (toPitch - pitch) * middle)) {
+            on = middle;
+         } else {
+            off = middle;
+         }
+      }
+
+      return on;
+   }
+
+   private boolean isOn(class_243 eye, float yaw, float pitch) {
+      class_238 box = new class_238(this.kept).method_1011(EDGE);
+      return box.method_1006(eye) || box.method_992(eye, eye.method_1019(class_243.method_1030(pitch, yaw).method_1021(KEEP_REACH + 2.0))).isPresent();
+   }
+
    /** One obsidian for each crystal: the next one waits until he has moved on to another spot and stays there, or the server refused this one. */
    private boolean isNextDue(class_2338 looking) {
       return this.placed == null
@@ -368,6 +474,7 @@ public final class AutoHitCrystal extends Module implements TickListener, ItemUs
       this.crystalling = false;
       this.crystalSelected = false;
       this.placed = null;
+      this.kept = null;
       this.aimed = null;
       this.left = false;
       this.guarded = false;

@@ -16,8 +16,6 @@ public final class MenuEye {
    private static final EyeMotion MOTION = new EyeMotion();
    private static Puppet puppet = new Puppet();
    private static final StarRoom STARS = new StarRoom();
-   private static final Map<MenuStyle, PictureRoom> ROOMS = PictureRoom.all();
-   private static final Picture GLOW = new Picture("gui/halo.png");
    private static long last;
 
    private MenuEye() {
@@ -56,63 +54,29 @@ public final class MenuEye {
          MOTION.update(delta, mouse(FrTlean.mc.field_1729.method_1603(), FrTlean.mc.method_22683().method_4480()), mouse(FrTlean.mc.field_1729.method_1604(), FrTlean.mc.method_22683().method_4507()));
       }
 
-      MenuStyle style = MenuStyle.current();
-      boolean picture = style.picture();
-      boolean lily = style == MenuStyle.WHITE_LILY;
+      MenuStyle style = MenuStyle.CHROME;
       Draw.begin(context);
       EyeView.room(context, style.paper, 1.0F);
-      if (picture) {
-         // She looks over the buttons.
-         ROOMS.get(style).draw(context, width, height, 1.0F, title && style == MenuStyle.BEHIND_GLASS ? 1.12F : 1.0F, (float)delta, (float)MOTION.lookX(), 1.0F);
-      } else if (style.dark()) {
-         STARS.draw(context, width, height, (float)delta, (float)MOTION.lookX(), (float)MOTION.lookY(), 0.0F, 1.0F);
-      }
-
+      STARS.draw(context, width, height, (float)delta, (float)MOTION.lookX(), (float)MOTION.lookY(), 0.0F, 1.0F);
       if (title) {
          // The eye and the name share whatever is left above the first button, at any GUI scale and with buttons of other mods.
          float edge = height * 0.018F;
          float space = firstButton(screen, height) - edge * 2.0F;
          float size = Math.min(height * 0.056F, space * 0.16F);
-         boolean chrome = style == MenuStyle.CHROME_EYE || style == MenuStyle.THEMED;
          // How much of its picture an eye fills, and how far its middle is below the top of that.
-         float filled = chrome ? 0.70F : 0.47F;
-         float middle = chrome ? 0.385F : 0.22F;
+         float filled = 0.70F;
+         float middle = 0.385F;
          float eye = Math.min(Math.min((space - size * 1.3F) / filled, height * 0.64F), width / 1.5F);
-         if (!picture) {
-            EyeView.draw(context, MOTION, width / 2.0F, edge + (space - size * 1.3F - eye * filled) / 2.0F + eye * middle, eye, 1.0F, 1.0F, style.eye, style.iris());
-         } else {
-            // The picture is what counts here; over a face or a room the name stays small.
-            size = style != MenuStyle.ANIME_FLOWERS ? Math.min(height * 0.062F, space * 0.20F) : Math.min(height * 0.11F, space * 0.36F);
-         }
-
-         EyeView.shade(context, false, style.dark() ? 0.0F : 1.0F);
+         EyeView.draw(context, MOTION, width / 2.0F, edge + (space - size * 1.3F - eye * filled) / 2.0F + eye * middle, eye, 1.0F, 1.0F);
          String name = flipperengine.news.Updates.NAME;
-         float line = picture ? edge + space * (style == MenuStyle.ANIME_FLOWERS ? 0.62F : lily ? 0.24F : 0.20F) : edge + space - size * 0.46F;
-         if (lily) {
-            float wide = style.display.width(name, size) * 1.5F;
-
-            for (int i = 0; i < 2; i++) {
-               GLOW.draw(context, width / 2.0F - wide / 2.0F, line - size * 1.7F, wide, size * 3.4F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, 0xE0FFFFFF);
-            }
-         }
-
-         if (style == MenuStyle.BEHIND_GLASS) {
-            size *= 0.78F;
-            float wide = style.display.width(name, size) + size * 1.5F;
-            ClickGui.rect(context, style.ink, width / 2.0F - wide / 2.0F, line - size * 0.80F, wide, size * 1.60F, size * 0.80F);
-         }
-
-         style.display.draw(context, name, width / 2.0F - style.display.width(name, size) / 2.0F, line, size, (style == MenuStyle.BEHIND_GLASS ? style.paper : style.ink).getRGB());
+         float line = edge + space - size * 0.46F;
+         style.display.draw(context, name, width / 2.0F - style.display.width(name, size) / 2.0F, line, size, style.ink.getRGB());
          float beside = Math.max(width * 0.76F, (width + rightEdge(screen, width)) / 2.0F);
          double lookX = (FrTlean.mc.field_1729.method_1603() / Math.max(1, FrTlean.mc.method_22683().method_4480()) - beside / width) * 2.4;
          double lookY = (FrTlean.mc.field_1729.method_1604() / Math.max(1, FrTlean.mc.method_22683().method_4507()) - 0.50) * 2.0;
          puppet.draw(context, delta, width, height, Math.min(width * 0.87F, beside), Math.max(-1.0, Math.min(1.0, lookX)), Math.max(-1.0, Math.min(1.0, lookY)));
       } else {
-         if (!picture) {
-            EyeView.draw(context, MOTION, width / 2.0F, height * 0.50F, Math.min(height * 0.98F, width / 1.5F), 1.0F, 1.0F, style.eye, style.iris());
-         }
-
-         EyeView.shade(context, false, style.dark() ? 0.0F : 1.0F);
+         EyeView.draw(context, MOTION, width / 2.0F, height * 0.50F, Math.min(height * 0.98F, width / 1.5F), 1.0F, 1.0F);
          // The list, its grey descriptions and the title are all light.
          EyeView.cover(context, 0.55F);
       }

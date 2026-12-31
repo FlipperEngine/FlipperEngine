@@ -93,6 +93,9 @@ export const ADMIN_PAGE = `<!doctype html>
   <div class="bar"><h2>Waiting for you</h2><span class="count" id="c-wait">0</span></div>
   <div id="waiting"></div>
 
+  <div class="bar"><h2>Community configs</h2><span class="count" id="c-configs">0</span></div>
+  <div id="configs"></div>
+
   <div class="bar"><h2>Members</h2><span class="count" id="c-members">0</span></div>
   <div id="members"></div>
 </div>
@@ -170,6 +173,7 @@ function row(u, now){
 
 async function load(force){
   let data;
+  configs();
   try { data = await api("/api/admin/users"); } catch(e){ if(KEY) toast("The server did not answer"); return; }
   if(data.error || !data.users){ toast("The server did not answer"); return; }
   data.users = data.users.filter((u)=>!(gone[u.name] >= u.createdAt && Date.now()-gone[u.name] < 120000));
@@ -185,6 +189,20 @@ async function load(force){
   document.title = (waiting.length ? "("+waiting.length+") " : "")+"FlipperEngine members";
   notice(data.notice);
 }
+/** The configs players want to share, those that wait for you first. */
+const judged = {};
+async function configs(){
+  const data = await api("/api/admin/community").catch(()=>null);
+  if(!data?.configs) return;
+  // The store may still show the old answer for a minute.
+  const list = data.configs.map((c)=>judged[c.id]==="yes" ? {...c, ok:true} : c).filter((c)=>judged[c.id]!=="no").sort((a,b)=>a.ok-b.ok);
+  $("#configs").innerHTML = list.map((c)=>'<div class="card'+(c.ok?"":" wait")+'" data-name="'+esc(c.id)+'" data-title="'+esc(c.title)+'"><div class="who"><div class="name"><span class="dot '+(c.ok?"ok":"wait")+'"></span>'+esc(c.title)+'</div>'
+    + '<div class="meta">by '+esc(c.by)+', account '+esc(c.user)+', '+many(c.on,"module")+' on, '+when(c.at)+'</div></div><span class="sp"></span><div class="act">'
+    + (c.ok ? btn("refuse","Take down","danger") : btn("accept","Approve")+btn("refuse","Refuse","danger"))+'</div></div>').join("") || '<div class="empty">No shared configs yet. When a player sends one, you approve or refuse it here.</div>';
+  $("#c-configs").textContent = list.filter((c)=>!c.ok).length;
+}
+async function accept(id, card){ if(await send("/api/admin/community",{id,yes:true})){ judged[id]="yes"; toast(card.dataset.title+" is up for everybody"); await configs(); } }
+async function refuse(id, card){ if(await send("/api/admin/community",{id,yes:false})){ judged[id]="no"; toast(card.dataset.title+" is gone"); await configs(); } }
 function notice(n){ $("#live").hidden = !n; if(n){ $("#livetext").textContent = n.text; $("#livewhen").textContent = "Showing since "+when(n.id); } }
 
 document.addEventListener("input", (e)=>{
@@ -195,7 +213,7 @@ document.addEventListener("input", (e)=>{
 document.addEventListener("click", async (e)=>{
   const b = e.target.closest("[data-act]"); if(!b) return;
   const card = b.closest(".card"), name = card.dataset.name;
-  const go = { allow, block, reset, del, remove }[b.dataset.act];
+  const go = { allow, block, reset, del, remove, accept, refuse }[b.dataset.act];
   b.disabled = true;
   try { await go(name, card); } catch(err){ if(KEY) toast("That did not work. Try again"); } finally { b.disabled = false; }
 });

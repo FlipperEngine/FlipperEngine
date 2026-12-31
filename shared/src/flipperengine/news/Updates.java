@@ -6,6 +6,21 @@ import java.util.List;
 public record Updates(String version, List<String> added, List<String> changed) {
    public static final List<Updates> ALL = List.of(
       new Updates(
+         "VFX 1.0.19",
+         List.of(
+            "Community: load configs other players shared, or send yours. It is up once the owner said yes",
+            "Crystal Color, once White Crystals: any color in any shade",
+            "Fake TierTagger, in Misc: HT1 beside your own name",
+            "Stay On Obsidian, in Hit Crystal: your aim stays on the obsidian until you let go of right click"
+         ),
+         List.of(
+            "Mouse Totem is much faster, and the mouse is yours the moment you move it",
+            "Mouse Totem stops once both totems are in, and starts again when both of them popped",
+            "Anchor Macro: quick, but you see every slot in your hotbar",
+            "Theme and Menu Preview are gone, and the client is far smaller"
+         )
+      ),
+      new Updates(
          "VFX 1.0.18+1",
          List.of(),
          List.of(
