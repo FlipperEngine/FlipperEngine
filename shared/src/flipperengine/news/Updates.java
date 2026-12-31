@@ -6,7 +6,7 @@ import java.util.List;
 public record Updates(String version, List<String> added, List<String> changed) {
    public static final List<Updates> ALL = List.of(
       new Updates(
-         "VFX 1.0.17+2",
+         "VFX 1.0.18",
          List.of(
             "Kit Detect, in Client: with a crystal kit the sword and SpearMace modules rest, with a sword kit the crystal and SpearMace ones, and with a mace or spear the other two. They come back with their kit",
             "Three new kill effects: Space Shuttle, Golden Statue, and Doll And Eyes",
@@ -15,14 +15,8 @@ public record Updates(String version, List<String> added, List<String> changed) 
          List.of(
             "The old kill effects are gone",
             "Swing Animation: the hand stays up after a hit or a crystal, so the swing shows everywhere and not only while mining",
-            "No fire is drawn on the Doll"
-         )
-      ),
-      new Updates(
-         "VFX 1.0.17+1",
-         List.of(),
-         List.of(
-            "Anchor Macro and Safe Anchor together: place an anchor and turn away quickly, and your next block is the glowstone in front of it, no longer a second anchor or obsidian"
+            "No fire is drawn on the Doll",
+            "Anchor Macro and Safe Anchor together: after a quick turn the next block is the glowstone, not a second anchor"
          )
       ),
       new Updates(
