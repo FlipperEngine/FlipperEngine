@@ -18,6 +18,7 @@ public final class Playbook {
    }
 
    public enum Play {
+      CHASE("Sprint jump", "Catches up with them"),
       RUN_IN("Sprint hit", "Meets them as the sword is ready"),
       W_TAP("W tap", "Lets them fly off first"),
       S_TAP("S tap", "Too close, makes room"),
@@ -70,6 +71,7 @@ public final class Playbook {
    private boolean open;
    /** More crits: in so many of the exchanges he goes for one although their sword could come first. */
    private static final double BOLD = 0.15;
+   private static final double BOLD_POTS = 0.5;
    private boolean bold;
    /** Hits in a row without one of theirs. */
    private int run;
@@ -114,7 +116,7 @@ public final class Playbook {
       Page page = this.page(heavy);
       this.linked(true);
       this.link = W;
-      this.bold = Human.chance(BOLD);
+      this.bold = Human.chance(this.pots ? BOLD_POTS : BOLD);
       if (this.run >= 1 && !this.pots) {
          double w = this.hope(W);
          double s = sTaps && this.run >= 2 ? this.hope(S) : 0.0;
@@ -158,6 +160,11 @@ public final class Playbook {
          boolean back = this.tap < 0;
          this.tap += back ? 1 : -1;
          return new Order(back ? Play.S_TAP : Play.W_TAP, false, back || page.crits && d < page.hold, false, true, false);
+      }
+
+      // Far away, or they run: jumping is the fastest way to them. Near enough to fight he stays on the ground.
+      if (this.pots && (d > 6.5 || d > 4.5 && now.theirClosing < -0.1)) {
+         return new Order(Play.CHASE, true, false, true, true, false);
       }
 
       if (crits && now.dives) {

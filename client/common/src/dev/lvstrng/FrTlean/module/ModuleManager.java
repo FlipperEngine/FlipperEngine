@@ -6,6 +6,7 @@ import dev.lvstrng.FrTlean.module.modules.client.KitDetect;
 import dev.lvstrng.FrTlean.module.modules.misc.FakeTierTagger;
 import dev.lvstrng.FrTlean.module.modules.client.AnimationPreview;
 import dev.lvstrng.FrTlean.module.modules.client.DiscordPresence;
+import dev.lvstrng.FrTlean.module.modules.misc.DiscordChat;
 import dev.lvstrng.FrTlean.module.modules.client.EyeScreen;
 import dev.lvstrng.FrTlean.FrTlean;
 import dev.lvstrng.FrTlean.event.events.ButtonListener;
@@ -178,6 +179,7 @@ public final class ModuleManager implements ButtonListener {
       this.add(new Community());
       this.add(new AutoPot());
       this.add(new AutoPotRefill());
+      this.add(new DiscordChat());
    }
 
    public List<Module> getModules() {
