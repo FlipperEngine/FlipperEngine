@@ -1,5 +1,6 @@
 package dev.lvstrng.FrTlean.module.modules.sword;
 
+import dev.lvstrng.FrTlean.utils.Human;
 
 /**
  * The library of sword plays. Every play has a name, a moment it is for and the keys it takes. There are two ways to string them together: the heavy page lets their
@@ -59,6 +60,16 @@ public final class Playbook {
    private boolean pots;
    /** Left of the tap after the last hit: above zero without W, below with S. */
    private int tap;
+   /** What keeps a combo going, and how often each of it did so far: another hit before theirs. */
+   private static final int W = 0;
+   private static final int S = 1;
+   private static final int UPPER = 2;
+   private final double[] went = {3.0, 3.0, 3.0};
+   private final double[] tried = {4.0, 4.0, 4.0};
+   private int link = W;
+   private boolean open;
+   /** Hits in a row without one of theirs. */
+   private int run;
 
    public void pots(boolean pots) {
       this.pots = pots;
@@ -70,6 +81,25 @@ public final class Playbook {
 
    public void forget() {
       this.tap = 0;
+      this.open = false;
+      this.link = W;
+   }
+
+   public void run(int run) {
+      this.run = run;
+   }
+
+   /** How the last link of the combo ended: with his next hit, or with theirs. */
+   public void linked(boolean held) {
+      if (this.open) {
+         this.open = false;
+         this.tried[this.link]++;
+         this.went[this.link] += held ? 1.0 : 0.0;
+      }
+   }
+
+   private double hope(int link) {
+      return this.went[link] / this.tried[link] + Human.uniform(0.0, 0.2);
    }
 
    public static boolean heavy(double critWorth) {
@@ -77,15 +107,31 @@ public final class Playbook {
    }
 
    /** A hit went out. W is up for one tick then: fought out in the game, a longer W tap gives the next hit away. */
-   public void hit(double distance, boolean heavy) {
+   public void hit(double distance, boolean heavy, boolean sTaps, boolean uppercuts) {
       Page page = this.page(heavy);
-      this.tap = distance < page.close ? -page.sTap : 1;
+      this.linked(true);
+      this.link = W;
+      if (this.run >= 1 && !this.pots) {
+         double w = this.hope(W);
+         double s = sTaps && this.run >= 2 ? this.hope(S) : 0.0;
+         double upper = uppercuts ? this.hope(UPPER) : 0.0;
+         this.link = s > w && s > upper ? S : upper > w ? UPPER : W;
+         this.open = true;
+      }
+
+      // The long step back only pays while they fly: after every hit it loses more than it wins.
+      this.tap = this.link == S ? -3 : distance < page.close ? -page.sTap : 1;
    }
 
    public Order next(Sight now, boolean heavy, boolean uppercuts, boolean crits, boolean resets) {
       Page page = this.page(heavy);
       double d = now.distance;
+      boolean upper = this.link == UPPER && this.run >= 2 && uppercuts;
       if (!now.ground) {
+         if (upper && now.up > 0.0 && now.ready <= 0.0 && d < 3.3) {
+            return new Order(Play.UPPERCUT, true, false, false, true, true);
+         }
+
          if (!page.crits && now.up > 0.08 && now.sprintKnown && now.ready <= 0.0 && now.theirReady < 2.0 && d < 3.3) {
             // They came faster than thought: on the way up it still throws them.
             return new Order(Play.UPPERCUT, true, false, false, true, true);
@@ -116,6 +162,11 @@ public final class Playbook {
 
       if (uppercuts && now.ready <= page.jump && now.theirReady >= page.theirs && d > page.near && d < page.far && now.theirClosing > -0.1) {
          return new Order(Play.UPPERCUT, d > 1.6, false, true, d > 3.0 || !page.crits, false);
+      }
+
+      // Off the ground two ticks before the sword is ready, so that it hits on the way up and lifts them again.
+      if (upper && now.ready <= 2.6 && d > 1.75 && d < 4.35 && now.theirReady > now.ready) {
+         return new Order(Play.UPPERCUT, true, false, true, true, false);
       }
 
       if (now.ready <= 0.0 || meets(now) >= now.ready - page.early) {

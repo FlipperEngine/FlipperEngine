@@ -23,3 +23,6 @@ A way of working, not another model. It replaces Fable mode. Her earlier decisio
 - Check the exact version of an API instead of trusting memory. Use only skills and tools that exist here.
 - No commit, publishing, deploying or deleting of user data without her go-ahead.
 - Final report, short: what changed, what was tested with its real result, what is left. The files only when they matter to her.
+
+## No shortcuts
+Take the time a task needs and run every check. Cut a task short only when the owner says so («اختصر»); her latest word on it counts.

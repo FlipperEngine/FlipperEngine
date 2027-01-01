@@ -65,7 +65,7 @@ public final class CombatsBot extends SwordBot {
    private final BooleanSetting pearls = new BooleanSetting(EncryptedString.of("Pearls"), true)
       .setDescription(EncryptedString.of("Goes after somebody who is far away or heals, gets away when low, and breaks a combo with a pearl under itself"));
    private final BooleanSetting totems = new BooleanSetting(EncryptedString.of("Totems"), true)
-      .setDescription(EncryptedString.of("Keeps a totem ready in the hotbar and puts it into the other hand when one popped or the next hits could kill"));
+      .setDescription(EncryptedString.of("Keeps a totem ready in the hotbar and puts it into the other hand when one popped or the next hits could kill. In NethPot that hand holds golden apples to eat until then"));
    private final BooleanSetting getAway = new BooleanSetting(EncryptedString.of("Get Away"), true)
       .setDescription(EncryptedString.of("Turns and runs to heal or refill, but only with a head start: a pearl, a web, or right after a hit that threw them back"));
    /** Health at which it goes to eat, and the least with which it lands from a pearl: that fall takes up to five. */
@@ -94,7 +94,7 @@ public final class CombatsBot extends SwordBot {
    private long awayNext;
    private float awayYaw;
    private long totemNext;
-   private boolean hadTotem;
+   private boolean potted;
 
    public CombatsBot() {
       super("Combats Bot", "Fights on its own with what you carry: Sword, NethPot or DiaSMP. Set a key under Keybind to turn it on and off", 11.0);
@@ -111,6 +111,7 @@ public final class CombatsBot extends SwordBot {
       this.aim = null;
       this.water = null;
       this.blocking = false;
+      this.potted = false;
       this.healNext = this.buffNext = this.webNext = this.waterNext = this.shieldNext = this.pearlNext = this.refillNext = this.awayNext = this.awayUntil = this.totemNext = 0L;
       super.onEnable();
    }
@@ -151,13 +152,24 @@ public final class CombatsBot extends SwordBot {
       }
 
       if (Have.any(CombatsBot::heals)) {
+         this.potted = true;
+         return Kit.NethPot;
+      }
+
+      // The last potion is thrown, the fight is still the same one.
+      if (this.potted && !Have.any(stack -> web(stack) || stack.method_31574(class_1802.field_8255))) {
          return Kit.NethPot;
       }
 
       return Have.any(stack -> web(stack) || stack.method_31574(class_1802.field_8255) || stack.method_31574(class_1802.field_8634)
             || totem(stack))
          ? Kit.DiaSMP
-         : Kit.Sword;
+         // Without a potion to heal the ones for strength and speed still count.
+         : Have.any(CombatsBot::strong) ? Kit.NethPot : Kit.Sword;
+   }
+
+   private static boolean strong(class_1799 stack) {
+      return effect(stack, class_1294.field_5910) != null || effect(stack, class_1294.field_5904) != null;
    }
 
    private static boolean splash(class_1799 stack) {
@@ -224,7 +236,7 @@ public final class CombatsBot extends SwordBot {
 
    @Override
    protected boolean eats() {
-      return this.kit() != Kit.NethPot;
+      return this.kit() != Kit.NethPot || !Have.any(CombatsBot::heals);
    }
 
    @Override
@@ -355,9 +367,8 @@ public final class CombatsBot extends SwordBot {
       float charge = me.method_7261(0.5F);
       if (this.wantsSwap(me, charge, now)) {
          this.totemNext = now + 700L;
-         boolean shieldBack = totem(me.method_6079());
-         this.hadTotem = shieldBack;
-         return this.start(Job.TOTEM, shieldBack ? stack -> stack.method_31574(class_1802.field_8255) : CombatsBot::totem, 1) && this.work(me, distance, now);
+         boolean back = totem(me.method_6079()) || !this.dying(me) && this.applesAside(me) && !SwordBot.apple(me.method_6079());
+         return this.start(Job.TOTEM, !back ? CombatsBot::totem : this.applesAside(me) ? SwordBot::apple : stack -> stack.method_31574(class_1802.field_8255), 1) && this.work(me, distance, now);
       }
 
       if (kit == Kit.NethPot && this.needsPotion(me, charge, now)) {
@@ -376,10 +387,11 @@ public final class CombatsBot extends SwordBot {
          this.run(me, now, 3500L);
       }
 
-      if (this.buffs.getValue() && now >= this.buffNext && (distance > 6.0 || distance > 3.2 && charge < 0.35F && !this.losing(now))) {
+      if (this.buffs.getValue() && now >= this.buffNext && (distance > 6.0 || distance > 2.5 && charge < 0.35F)) {
          if (this.hotbar(me, stack -> splash(stack) && this.strengthens(me, stack)) >= 0) {
-            this.buffNext = now + 1500L;
-            return this.start(Job.THROW, stack -> splash(stack) && this.strengthens(me, stack), 2) && this.work(me, distance, now);
+            // One at a time: until the first one works the second would be the same again, and wasted.
+            this.buffNext = now + 600L + 2L * this.ping(me);
+            return this.start(Job.THROW, stack -> splash(stack) && this.strengthens(me, stack), 1) && this.work(me, distance, now);
          }
 
          if (distance > 14.0 && this.drink(me)) {
@@ -402,11 +414,34 @@ public final class CombatsBot extends SwordBot {
       }
 
       class_1799 other = me.method_6079();
+      if (this.applesAside(me)) {
+         // Apples in the other hand, a totem there only while the next hits could kill.
+         boolean well = me.method_6032() > this.healAt.getValue() && !this.dying(me);
+         return SwordBot.apple(other) ? this.dying(me) && this.hotbar(me, CombatsBot::totem) >= 0
+            : this.dying(me) ? !totem(other) && this.hotbar(me, CombatsBot::totem) >= 0
+            : well && (charge < 0.4F || me.method_5739(this.target()) > 5.0);
+      }
+
       if (totem(other)) {
          return this.shield.getValue() && !this.low(me) && me.method_6032() > 13.0F && charge < 0.4F && this.hotbar(me, stack -> stack.method_31574(class_1802.field_8255)) >= 0;
       }
 
       return this.hotbar(me, CombatsBot::totem) >= 0 && (other.method_7960() || this.low(me));
+   }
+
+   /** NethPot, with golden apples in the other hand or ready to go there. */
+   private boolean applesAside(class_746 me) {
+      return this.kit() == Kit.NethPot && (SwordBot.apple(me.method_6079()) || this.hotbar(me, SwordBot::apple) >= 0);
+   }
+
+   @Override
+   protected boolean snacks(class_746 me) {
+      return this.kit() == Kit.NethPot && SwordBot.apple(me.method_6079());
+   }
+
+   @Override
+   protected boolean dying(class_746 me) {
+      return healthOf(me) <= Math.max(this.healAt.getValue() / 2.0, this.theirHit(me, true) * 1.3);
    }
 
    /** The three planned pearls: away from them, onto them, and under himself. */
@@ -672,7 +707,7 @@ public final class CombatsBot extends SwordBot {
             }
          }
          case TOTEM -> {
-            if (this.late(10, now) || totem(me.method_6079()) != this.hadTotem) {
+            if (this.late(10, now) || this.wanted.test(me.method_6079())) {
                return this.done(me);
             }
 
@@ -760,6 +795,7 @@ public final class CombatsBot extends SwordBot {
    @Override
    protected void quiet(class_746 me, long now) {
       this.lower();
+      this.potted = false;
       if (this.job == Job.REFILL) {
          this.opensAt(me);
          this.age++;
@@ -805,6 +841,11 @@ public final class CombatsBot extends SwordBot {
       }
 
       if (distance > 9.0 || this.away() && distance > 5.5) {
+         return true;
+      }
+
+      // Strength or speed has run out and the next one still lies in the inventory.
+      if (this.buffs.getValue() && distance > 4.5 && this.hotbar(me, stack -> this.strengthens(me, stack)) < 0 && this.find(me, stack -> this.strengthens(me, stack)) >= 0) {
          return true;
       }
 
@@ -860,10 +901,10 @@ public final class CombatsBot extends SwordBot {
       }
 
       for (Predicate<class_1799> one : new Predicate[]{
+         (Predicate<class_1799>)(stack -> this.strengthens(me, stack)),
          (Predicate<class_1799>)SwordBot::apple,
          (Predicate<class_1799>)(CombatsBot::web),
-         (Predicate<class_1799>)(CombatsBot::pearl),
-         (Predicate<class_1799>)(stack -> this.strengthens(me, stack))
+         (Predicate<class_1799>)(CombatsBot::pearl)
       }) {
          if (this.hotbar(me, one) < 0) {
             int from = this.find(me, one);

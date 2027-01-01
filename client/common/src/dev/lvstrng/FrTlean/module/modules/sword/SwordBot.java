@@ -553,8 +553,46 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
       return -1;
    }
 
+   /** Whether the other hand holds apples to eat between the hits, with the sword still in this one. */
+   protected boolean snacks(class_746 me) {
+      return false;
+   }
+
+   /** Something that cannot wait for the apple. */
+   protected boolean dying(class_746 me) {
+      return false;
+   }
+
+   private boolean snack(class_746 me, double distance, long now) {
+      if (this.eating) {
+         if (now > this.eatUntil || me.method_6079().method_7947() < this.apples || !apple(me.method_6079()) || this.dying(me)) {
+            this.stopEating();
+            this.eatNext = now + 1500L;
+            return false;
+         }
+
+         this.use(true);
+         return true;
+      }
+
+      if (now < this.eatNext || me.method_6067() > 0.0F || this.dying(me) || !Mc.isSword(me.method_6047().method_7909()) || !this.canEat(me, distance, now)) {
+         return false;
+      }
+
+      this.apples = me.method_6079().method_7947();
+      this.snacking = true;
+      this.eating = true;
+      this.eatUntil = now + 2100L;
+      this.use(true);
+      return true;
+   }
+
    /** Steps back and eats when low. True while it is at it. */
    private boolean eat(class_746 me, double distance, long now) {
+      if (this.eating ? this.snacking : this.snacks(me)) {
+         return this.snack(me, distance, now);
+      }
+
       boolean holds = apple(me.method_6047());
       if (this.eating) {
          boolean done = now > this.eatUntil || !holds && now > this.eatNext;
@@ -603,6 +641,8 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
    }
 
    private boolean using;
+   private boolean snacking;
+   private int apples;
    private float sentYaw;
    private float sentPitch;
 
@@ -623,6 +663,7 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
    private void stopEating() {
       if (this.eating) {
          this.eating = false;
+         this.snacking = false;
          this.use(false);
       }
    }
@@ -1046,6 +1087,12 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
       double worth = this.hitOf(me, this.target, true) / this.hitOf(me, this.target);
       boolean heavy = this.plays.isMode(Plays.Punish_Crits) || this.plays.isMode(Plays.Auto) && Playbook.heavy(worth);
       boolean falling = !me.method_24828() && up < 0.0 && me.field_6017 > 0.0F;
+      if (fresh) {
+         this.book.linked(false);
+      }
+
+      // With a web due they have to come to rest first.
+      this.book.run(this.comboing(now) && !this.steady(me, now) ? this.ourStreak : 0);
       this.book.pots(this.pots());
       this.order = this.book.next(
          new Playbook.Sight(
@@ -1065,7 +1112,7 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
          this.hit(me, crit ? SwordBot.Move.PCRIT : me.method_24828() ? SwordBot.Move.SPRINT : up > 0.0 ? SwordBot.Move.UPPERCUT : SwordBot.Move.FALL_SPRINT);
          // What comes after the hit is the next play, not this one's business.
          this.press(me, keys);
-         this.book.hit(distance, heavy);
+         this.book.hit(distance, heavy, !this.tap.isMode(SwordBot.Tap.WTap), this.uppercuts.getValue());
       }
    }
 
