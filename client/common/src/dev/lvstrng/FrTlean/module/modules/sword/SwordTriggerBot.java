@@ -28,7 +28,7 @@ import net.minecraft.class_3966;
 import net.minecraft.class_746;
 import net.minecraft.class_9334;
 
-/** The trigger bot of Argon. The Combats Bot hits with {@link #strike} as well. */
+/** The trigger bot. The Combats Bot hits with {@link #strike} as well. */
 public final class SwordTriggerBot extends Module implements TickListener {
    private final BooleanSetting inScreen = new BooleanSetting(EncryptedString.of("Work In Screen"), false)
       .setDescription(EncryptedString.of("Will trigger even if you are inside a screen"));

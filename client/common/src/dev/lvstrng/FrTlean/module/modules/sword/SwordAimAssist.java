@@ -26,7 +26,7 @@ import net.minecraft.class_3532;
 import net.minecraft.class_3966;
 import net.minecraft.class_746;
 
-/** The aim assist of Argon. The Combats Bot turns its head with {@link #turn} as well. */
+/** The aim assist. The Combats Bot turns its head with {@link #turn} as well. */
 public final class SwordAimAssist extends Module implements HudListener, MouseMoveListener {
    private final BooleanSetting stickyAim = new BooleanSetting(EncryptedString.of("Sticky Aim"), false)
       .setDescription(EncryptedString.of("Aims at the last attacked player"));

@@ -14,7 +14,7 @@ import net.minecraft.class_465;
 import net.minecraft.class_490;
 import net.minecraft.class_746;
 
-/** The pot refill of Argon. */
+/** The pot refill. */
 public final class AutoPotRefill extends Module implements TickListener {
    private final ModeSetting<Mode> mode = new ModeSetting<>(EncryptedString.of("Mode"), Mode.Auto, Mode.class)
       .setDescription(EncryptedString.of("Auto: all by itself once your inventory is open. Hover: the potion your mouse is on"));

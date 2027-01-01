@@ -17,7 +17,7 @@ import net.minecraft.class_2824.class_5908;
 import net.minecraft.class_304;
 import net.minecraft.class_746;
 
-/** The W tap of Argon. */
+/** The W tap. */
 public final class SwordAutoWTap extends Module implements PacketSendListener, HudListener {
    private final MinMaxSetting delay = new MinMaxSetting(EncryptedString.of("Delay"), 0.0, 1000.0, 1.0, 230.0, 270.0)
       .setDescription(EncryptedString.of("How long W stays up after a hit, in milliseconds"));

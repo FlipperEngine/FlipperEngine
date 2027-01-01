@@ -9,7 +9,7 @@ import dev.lvstrng.FrTlean.utils.EncryptedString;
 import dev.lvstrng.FrTlean.utils.Human;
 import net.minecraft.class_746;
 
-/** The jump reset of Argon. */
+/** The jump reset. */
 public final class SwordAutoJumpReset extends Module implements TickListener {
    private final NumberSetting chance = new NumberSetting(EncryptedString.of("Chance"), 0.0, 100.0, 100.0, 1.0)
       .setDescription(EncryptedString.of("How many of their hits it jumps on, in percent"));

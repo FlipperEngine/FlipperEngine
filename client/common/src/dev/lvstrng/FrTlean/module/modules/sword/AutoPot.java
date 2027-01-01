@@ -11,7 +11,7 @@ import dev.lvstrng.FrTlean.utils.Look;
 import dev.lvstrng.FrTlean.utils.SlotTrip;
 import net.minecraft.class_746;
 
-/** The auto pot of Argon. */
+/** The auto pot. */
 public final class AutoPot extends Module implements TickListener {
    private static final float DOWN = 90.0F;
    private static AutoPot busy;
