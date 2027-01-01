@@ -59,7 +59,7 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
       .setDescription(EncryptedString.of("Where it waits while the sword charges: just outside their reach"));
    private final MinMaxSetting charge = new MinMaxSetting(EncryptedString.of("Hit Charge"), 0.91, 1.0, 0.01, 1.0, 1.0)
       .setDescription(EncryptedString.of("Hits once the attack bar is this full. A new random value for every hit"));
-   private final MinMaxSetting reaction = new MinMaxSetting(EncryptedString.of("Reaction"), 0.0, 300.0, 5.0, 15.0, 40.0)
+   private final MinMaxSetting reaction = new MinMaxSetting(EncryptedString.of("Reaction"), 0.0, 300.0, 5.0, 0.0, 0.0)
       .setDescription(EncryptedString.of("Delay in ms when they first come under the crosshair"));
    private final ModeSetting<SwordBot.Crits> crits = new ModeSetting<>(EncryptedString.of("Crits"), SwordBot.Crits.Smart, SwordBot.Crits.class);
    private final ModeSetting<SwordBot.Tap> tap = new ModeSetting<>(EncryptedString.of("After Hit"), SwordBot.Tap.Mixed, SwordBot.Tap.class);
@@ -567,7 +567,7 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
       if (this.eating) {
          if (now > this.eatUntil || me.method_6079().method_7947() < this.apples || !apple(me.method_6079()) || this.dying(me)) {
             this.stopEating();
-            this.eatNext = now + 1500L;
+            this.eatNext = now + 6000L;
             return false;
          }
 
@@ -1107,13 +1107,18 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
       this.press(me, keys);
       // Asked in every tick: whoever looks at them already needs no time to see them.
       boolean aimed = this.aims(me, now);
-      if (free && aimed && this.order.hit() && !this.jumpNow && me.method_7261(0.5F) >= this.needCharge) {
+      if (free && aimed && this.order.hit() && !this.jumpNow && me.method_7261(0.5F) >= (this.fleeting(me, distance, now) ? Math.min(0.91, this.needCharge) : this.needCharge)) {
          boolean crit = falling && this.sprintTicks == 0;
          this.hit(me, crit ? SwordBot.Move.PCRIT : me.method_24828() ? SwordBot.Move.SPRINT : up > 0.0 ? SwordBot.Move.UPPERCUT : SwordBot.Move.FALL_SPRINT);
          // What comes after the hit is the next play, not this one's business.
          this.press(me, keys);
          this.book.hit(distance, heavy, !this.tap.isMode(SwordBot.Tap.WTap), this.uppercuts.getValue());
       }
+   }
+
+   /** A chance that is gone in the next tick: they slip out of reach, or their sword comes first. */
+   private boolean fleeting(class_746 me, double distance, long now) {
+      return distance > 2.6 && awaySpeed(me, this.target) > 0.05 || distance < 3.4 && this.theirTicks(now) < 1.0;
    }
 
    /** Blocks between his feet and the ground. */

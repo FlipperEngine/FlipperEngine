@@ -68,6 +68,9 @@ public final class Playbook {
    private final double[] tried = {4.0, 4.0, 4.0};
    private int link = W;
    private boolean open;
+   /** More crits: in so many of the exchanges he goes for one although their sword could come first. */
+   private static final double BOLD = 0.15;
+   private boolean bold;
    /** Hits in a row without one of theirs. */
    private int run;
 
@@ -111,6 +114,7 @@ public final class Playbook {
       Page page = this.page(heavy);
       this.linked(true);
       this.link = W;
+      this.bold = Human.chance(BOLD);
       if (this.run >= 1 && !this.pots) {
          double w = this.hope(W);
          double s = sTaps && this.run >= 2 ? this.hope(S) : 0.0;
@@ -140,7 +144,7 @@ public final class Playbook {
          // A crit does not throw them out of reach: it is for when they swing first anyway or cannot for long.
          double after = now.theirReady - Math.max(now.ready, lands(now.height, now.up) - 2);
          boolean phase = after <= 1.0 || after >= page.free;
-         boolean crit = crits && (page.crits || !uppercuts) && phase && d < 4.6 && now.ready <= lands(now.height, now.up) - 1;
+         boolean crit = crits && (page.crits || !uppercuts || this.bold) && (phase || this.bold) && d < 4.6 && now.ready <= lands(now.height, now.up) - 1;
          return new Order(
             crit ? Play.PUNISH_CRIT : Play.UPPERCUT, d > 1.5, false, false, !crit || now.up > 0.0, crit ? now.falling && !now.sprintKnown : uppercuts || now.up < 0.1
          );
@@ -160,7 +164,7 @@ public final class Playbook {
          return new Order(Play.JUMP_IN, true, false, true, true, false);
       }
 
-      if (uppercuts && now.ready <= page.jump && now.theirReady >= page.theirs && d > page.near && d < page.far && now.theirClosing > -0.1) {
+      if (uppercuts && now.ready <= page.jump && (now.theirReady >= page.theirs || this.bold) && d > page.near && d < page.far && now.theirClosing > -0.1) {
          return new Order(Play.UPPERCUT, d > 1.6, false, true, d > 3.0 || !page.crits, false);
       }
 

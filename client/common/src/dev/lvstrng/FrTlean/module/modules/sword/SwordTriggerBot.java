@@ -47,7 +47,7 @@ public final class SwordTriggerBot extends Module implements TickListener, GameR
       .setDescription(EncryptedString.of("Delay for axes, in milliseconds"));
    private final BooleanSetting checkShield = new BooleanSetting(EncryptedString.of("Check Shield"), false)
       .setDescription(EncryptedString.of("Does not hit while the player is blocking your hits with a shield"));
-   private final BooleanSetting whileAscend = new BooleanSetting(EncryptedString.of("While Ascending"), false)
+   private final BooleanSetting whileAscend = new BooleanSetting(EncryptedString.of("While Ascending"), true)
       .setDescription(EncryptedString.of("On: always hits on your way up. Off: waits for the crit when you jump without sprint"));
    private final BooleanSetting sticky = new BooleanSetting(EncryptedString.of("Same Player"), false)
       .setDescription(EncryptedString.of("Hits the player that was recently attacked, good for FFA"));
@@ -160,7 +160,9 @@ public final class SwordTriggerBot extends Module implements TickListener, GameR
          return;
       }
 
-      if (this.ticks * 50 + 25 >= (axe ? this.currentAxeDelay : this.currentSwordDelay)) {
+      // One tick sooner if they are about to slip out of reach.
+      boolean slips = target instanceof class_1657 runner && me.method_5739(runner) > 2.6F && SwordBot.awaySpeed(me, runner) > 0.05;
+      if (this.ticks * 50 + (slips ? 75 : 25) >= (axe ? this.currentAxeDelay : this.currentSwordDelay)) {
          if (this.useShield.getValue() && shield && me.method_6039()) {
             MouseSimulation.mouseRelease(1);
          }

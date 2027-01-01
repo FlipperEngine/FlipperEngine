@@ -46,7 +46,7 @@ public final class CombatsBot extends SwordBot {
    private static final float DOWN = 86.0F;
    private final ModeSetting<Kit> kit = new ModeSetting<>(EncryptedString.of("Kit"), Kit.Auto, Kit.class)
       .setDescription(EncryptedString.of("Auto looks at what you carry: healing potions are NethPot; cobwebs, a shield or pearls are DiaSMP; anything else is Sword"));
-   private final NumberSetting healAt = new NumberSetting(EncryptedString.of("Pot At Health"), 2.0, 19.0, 12.0, 1.0)
+   private final NumberSetting healAt = new NumberSetting(EncryptedString.of("Pot At Health"), 2.0, 19.0, 15.0, 1.0)
       .setDescription(EncryptedString.of("Throws healing potions under you at this health (2 = one heart), right after a hit of its own. Below half of it, at once"));
    private final BooleanSetting buffs = new BooleanSetting(EncryptedString.of("Keep Effects"), true)
       .setDescription(EncryptedString.of("Throws or drinks strength and speed again when they run out and there is room for it"));
@@ -436,12 +436,13 @@ public final class CombatsBot extends SwordBot {
 
    @Override
    protected boolean snacks(class_746 me) {
-      return this.kit() == Kit.NethPot && SwordBot.apple(me.method_6079());
+      // Potions first: apples only on top of good health, or when there is nothing left to throw.
+      return this.kit() == Kit.NethPot && SwordBot.apple(me.method_6079()) && (me.method_6032() > this.healAt.getValue() || this.hotbar(me, CombatsBot::heals) < 0);
    }
 
    @Override
    protected boolean dying(class_746 me) {
-      return healthOf(me) <= Math.max(this.healAt.getValue() / 2.0, this.theirHit(me, true) * 1.3);
+      return healthOf(me) <= Math.max(Math.min(6.0, this.healAt.getValue() / 2.0), this.theirHit(me, true) * 1.3);
    }
 
    /** The three planned pearls: away from them, onto them, and under himself. */
