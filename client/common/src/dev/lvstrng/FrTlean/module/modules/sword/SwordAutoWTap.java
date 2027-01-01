@@ -12,6 +12,7 @@ import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
 import dev.lvstrng.FrTlean.utils.HitTap;
+import dev.lvstrng.FrTlean.utils.Human;
 import net.minecraft.class_746;
 import net.minecraft.class_304;
 import net.minecraft.class_1297;
@@ -24,7 +25,7 @@ public final class SwordAutoWTap extends Module implements PacketSendListener, H
    private final ModeSetting<HitTap.Mode> mode = new ModeSetting<>(EncryptedString.of("Mode"), HitTap.Mode.W_Tap, HitTap.Mode.class)
       .setDescription(
          EncryptedString.of(
-            "W Tap: lets go of W for a moment after a hit, so the next hit is a fresh sprint hit and you don't run into them. S Tap: taps S after a hit, stops your run and gives more space (good against walls or laggy players). Smart: S when they are closer than S Tap Under or you are trading hits, W when you have room. Uppercut: W tap, then it jumps just before your sword is ready, so the next hit lands on your way up and follows them into the air"
+            "W Tap: lets go of W for a moment after a hit, so the next hit is a fresh sprint hit and you don't run into them. S Tap: taps S after a hit, stops your run and gives more space (good against walls or laggy players). Smart: S when they are closer than S Tap Under or you are trading hits, W when you have room, Quick when they run away. Uppercut: W tap, then it jumps just before your sword is ready, so the next hit lands on your way up and follows them into the air. Quick: W is up for a single tick, so your run goes on; best against somebody who runs away. No Stop: W stays down, only the sprint is off for one tick, so you lose no speed. Delay: W stays down and the sprint is off for the W Release time"
          )
       );
    private final MinMaxSetting delay = new MinMaxSetting(EncryptedString.of("W Release"), 20.0, 400.0, 1.0, 55.0, 95.0)
@@ -49,7 +50,10 @@ public final class SwordAutoWTap extends Module implements PacketSendListener, H
       .setDescription(
          EncryptedString.of("Smart: S tap when the target is closer than this many blocks after the hit (you would run into them), W tap when farther")
       );
-   private final BooleanSetting inAir = new BooleanSetting(EncryptedString.of("In Air"), false);
+   private final BooleanSetting inAir = new BooleanSetting(EncryptedString.of("In Air"), false)
+      .setDescription(EncryptedString.of("Also taps after hits you give in the air"));
+   private final NumberSetting chance = new NumberSetting(EncryptedString.of("Chance"), 1.0, 100.0, 100.0, 1.0)
+      .setDescription(EncryptedString.of("How many of your hits it taps after, in percent"));
    /** The attack bar at which it jumps: a sword is ready three ticks later, in the middle of the way up. */
    private static final float LEAP = 0.72F;
    private static final long COMBO = 1500L;
@@ -61,7 +65,7 @@ public final class SwordAutoWTap extends Module implements PacketSendListener, H
 
    public SwordAutoWTap() {
       super(EncryptedString.of("AutoWTap"), EncryptedString.of("W tap, S tap or uppercut right after you hit"), -1, Category.SWORD);
-      this.addSettings(new Setting[]{this.mode, this.delay, this.sDelay, this.fullHits, this.sUnder, this.inAir});
+      this.addSettings(new Setting[]{this.mode, this.delay, this.sDelay, this.fullHits, this.sUnder, this.inAir, this.chance});
    }
 
    @Override
@@ -147,7 +151,9 @@ public final class SwordAutoWTap extends Module implements PacketSendListener, H
             public void method_34218() {
                SwordAutoWTap.this.struck = SwordAutoWTap.this.mc.field_1692;
                SwordAutoWTap.this.struckAt = System.currentTimeMillis();
-               SwordAutoWTap.this.tap.onHit(SwordAutoWTap.this.mode.getMode(), SwordAutoWTap.this.fullHits.getValue(), SwordAutoWTap.this.sUnder.getValue());
+               if (Human.chance(SwordAutoWTap.this.chance.getValue() / 100.0)) {
+                  SwordAutoWTap.this.tap.onHit(SwordAutoWTap.this.mode.getMode(), SwordAutoWTap.this.fullHits.getValue(), SwordAutoWTap.this.sUnder.getValue());
+               }
             }
          });
       }

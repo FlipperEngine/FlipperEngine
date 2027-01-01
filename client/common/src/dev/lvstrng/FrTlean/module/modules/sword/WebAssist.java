@@ -124,7 +124,7 @@ public final class WebAssist extends Module implements TickListener {
       for (class_1657 player : this.mc.field_1687.method_18456()) {
          double distance = player.method_5858(me);
          if (distance < nearest && distance < 64.0 && this.fair(me, player)) {
-            class_3965 click = this.spot(me, player, eyes, end);
+            class_3965 click = spot(me, player, eyes, end);
             if (click != null) {
                nearest = distance;
                target = player;
@@ -158,7 +158,7 @@ public final class WebAssist extends Module implements TickListener {
    }
 
    /** The block his feet are in, if the crosshair is on it. Between two blocks it is the one he fills more of. */
-   private class_3965 spot(class_746 me, class_1657 player, class_243 eyes, class_243 end) {
+   static class_3965 spot(class_746 me, class_1657 player, class_243 eyes, class_243 end) {
       class_238 box = player.method_5829();
       int y = (int)Math.floor(box.field_1322 + 0.05);
       class_3965 best = null;
@@ -167,7 +167,7 @@ public final class WebAssist extends Module implements TickListener {
       for (int x = (int)Math.floor(box.field_1323); x <= (int)Math.floor(box.field_1320 - 1.0E-6); x++) {
          for (int z = (int)Math.floor(box.field_1321); z <= (int)Math.floor(box.field_1324 - 1.0E-6); z++) {
             class_2338 at = new class_2338(x, y, z);
-            if (this.mc.field_1687.method_8320(at).method_27852(class_2246.field_10343)) {
+            if (FrTlean.mc.field_1687.method_8320(at).method_27852(class_2246.field_10343)) {
                // He is caught already.
                return null;
             }
@@ -175,7 +175,7 @@ public final class WebAssist extends Module implements TickListener {
             double wide = Math.min(box.field_1320, x + 1.0) - Math.max(box.field_1323, x);
             double deep = Math.min(box.field_1324, z + 1.0) - Math.max(box.field_1321, z);
             if (wide * deep > most) {
-               class_3965 click = this.click(me, at, eyes, end);
+               class_3965 click = click(me, at, eyes, end);
                if (click != null) {
                   most = wide * deep;
                   best = click;
@@ -188,8 +188,8 @@ public final class WebAssist extends Module implements TickListener {
    }
 
    /** The click that puts a web into this block, or null if there is none in reach of the hand and of the look. */
-   private class_3965 click(class_746 me, class_2338 at, class_243 eyes, class_243 end) {
-      class_2680 state = this.mc.field_1687.method_8320(at);
+   static class_3965 click(class_746 me, class_2338 at, class_243 eyes, class_243 end) {
+      class_2680 state = FrTlean.mc.field_1687.method_8320(at);
       class_238 cell = new class_238(at);
       if (!state.method_45474() || !state.method_26227().method_15769() || cell.method_994(me.method_5829())) {
          return null;
@@ -209,7 +209,7 @@ public final class WebAssist extends Module implements TickListener {
       for (class_2350 side : FACES) {
          class_2338 support = at.method_10093(side);
          class_2350 face = side.method_10153();
-         if (!this.holds(support, face) || Look.squaredTo(eyes, support) > me.method_55754() * me.method_55754()) {
+         if (!holds(support, face) || Look.squaredTo(eyes, support) > me.method_55754() * me.method_55754()) {
             continue;
          }
 
@@ -229,14 +229,14 @@ public final class WebAssist extends Module implements TickListener {
    }
 
    /** A full face, on a block that does nothing of its own when it is clicked. */
-   private boolean holds(class_2338 support, class_2350 face) {
-      class_2680 state = this.mc.field_1687.method_8320(support);
+   private static boolean holds(class_2338 support, class_2350 face) {
+      class_2680 state = FrTlean.mc.field_1687.method_8320(support);
       if (state.method_27852(class_2246.field_10343)) {
          return true;
       }
 
-      return state.method_26206(this.mc.field_1687, support, face)
-         && state.method_26196(this.mc.field_1687, support) == null
+      return state.method_26206(FrTlean.mc.field_1687, support, face)
+         && state.method_26196(FrTlean.mc.field_1687, support) == null
          && !state.method_27852(class_2246.field_23152);
    }
 }

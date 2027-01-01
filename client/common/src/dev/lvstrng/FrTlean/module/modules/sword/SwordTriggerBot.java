@@ -9,51 +9,52 @@ import dev.lvstrng.FrTlean.module.modules.client.Friends;
 import dev.lvstrng.FrTlean.module.modules.combat.TriggerBot;
 import dev.lvstrng.FrTlean.module.setting.BooleanSetting;
 import dev.lvstrng.FrTlean.module.setting.MinMaxSetting;
-import dev.lvstrng.FrTlean.module.setting.ModeSetting;
 import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
+import dev.lvstrng.FrTlean.utils.CritWalk;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
 import dev.lvstrng.FrTlean.utils.Fight;
 import dev.lvstrng.FrTlean.utils.Press;
 import dev.lvstrng.FrTlean.utils.Have;
 import dev.lvstrng.FrTlean.utils.HitTap;
+import dev.lvstrng.FrTlean.utils.Human;
 import dev.lvstrng.FrTlean.utils.WorldUtils;
-import net.minecraft.class_1294;
 import net.minecraft.class_1297;
 import net.minecraft.class_1657;
+import net.minecraft.class_1743;
 import net.minecraft.class_238;
 import net.minecraft.class_243;
-import net.minecraft.class_304;
 import net.minecraft.class_3966;
 import net.minecraft.class_746;
 
 public final class SwordTriggerBot extends Module implements TickListener {
    /** A crit needs the attack bar above nine tenths. */
    private static final double CRIT_CHARGE = 0.91;
-   private final NumberSetting cooldown = new NumberSetting(EncryptedString.of("Cooldown"), 0.0, 1.0, 0.92, 0.01)
-      .setDescription(EncryptedString.of("The cooldown threshold: hits once the attack bar is at least this full (1 = full)"));
-   private final BooleanSetting attackInAir = new BooleanSetting(EncryptedString.of("Attack In Air"), true)
-      .setDescription(EncryptedString.of("Whether or not to attack a player who is in mid air"));
-   private final BooleanSetting attackOnJump = new BooleanSetting(EncryptedString.of("Attack On Jump"), true)
-      .setDescription(EncryptedString.of("Whether or not to attack when you are going upwards"));
    private final MinMaxSetting hitRange = new MinMaxSetting(EncryptedString.of("Hit Range"), 0.0, 3.0, 0.05, 0.0, 3.0)
       .setDescription(EncryptedString.of("Only hits when they are this far (blocks from your eyes to their hitbox). 2.8-3 = the edge of reach. Closer: no hit"));
-   private final ModeSetting<SwordTriggerBot.Crits> crits = new ModeSetting<>(EncryptedString.of("Crits"), SwordTriggerBot.Crits.Smart, SwordTriggerBot.Crits.class)
-      .setDescription(EncryptedString.of("Smart: you jump and it waits for the fall to hit a crit, on the ground it hits normally. Always: only crits. Off: hits whenever the sword is ready"));
-   private final BooleanSetting elytra = new BooleanSetting(EncryptedString.of("Elytra Targets"), true)
-      .setDescription(EncryptedString.of("Also hits players who fly with an elytra, at any distance you can reach"));
-   private final BooleanSetting skipShields = new BooleanSetting(EncryptedString.of("Skip Shields"), true)
-      .setDescription(EncryptedString.of("Does not hit into a raised shield"));
+   private final NumberSetting bar = new NumberSetting(EncryptedString.of("Attack Bar"), 0.0, 1.0, 0.92, 0.01)
+      .setDescription(EncryptedString.of("How full the attack bar has to be for a hit (1 = full)"));
+   private final NumberSetting jitter = new NumberSetting(EncryptedString.of("Jitter"), 0.0, 0.3, 0.02, 0.01)
+      .setDescription(EncryptedString.of("Waits for up to this much more of the bar, another bit for every hit"));
+   private final BooleanSetting airCrits = new BooleanSetting(EncryptedString.of("Air Crits"), true)
+      .setDescription(EncryptedString.of("In the air it holds the hit until you fall, so it is a crit. On the ground it hits normally"));
+   private final BooleanSetting checkShield = new BooleanSetting(EncryptedString.of("Check Shield"), true)
+      .setDescription(EncryptedString.of("Does not hit into a raised shield that faces you"));
+   private final BooleanSetting onlyWeapon = new BooleanSetting(EncryptedString.of("Weapon Only"), true)
+      .setDescription(EncryptedString.of("Only with a sword or an axe in your hand. Off: with anything"));
+   private final BooleanSetting onLeftClick = new BooleanSetting(EncryptedString.of("On Left Click"), false)
+      .setDescription(EncryptedString.of("Only while you hold left click"));
    private final BooleanSetting afterHit = new BooleanSetting(EncryptedString.of("After My Hit"), true)
       .setDescription(EncryptedString.of("On: it only goes on with the player you hit yourself, and rests once you sneak and hit him. Off: it hits everybody under your crosshair"));
    private int wait;
-   private boolean walking;
-   private boolean sticky;
+   /** What the jitter adds to the bar for the next hit. */
+   private double extra;
+   private final CritWalk critWalk = new CritWalk();
    private boolean struck;
 
    public SwordTriggerBot() {
       super(EncryptedString.of("TriggerBot"), EncryptedString.of("Hit a player yourself and it goes on with him at the right moment. Sneak and hit him: it rests until your next hit"), -1, Category.SWORD);
-      this.addSettings(new Setting[]{this.cooldown, this.attackInAir, this.attackOnJump, this.hitRange, this.crits, this.elytra, this.skipShields, this.afterHit});
+      this.addSettings(new Setting[]{this.hitRange, this.bar, this.jitter, this.airCrits, this.checkShield, this.onlyWeapon, this.onLeftClick, this.afterHit});
    }
 
    public static double reachTo(class_746 var0, class_1297 var1) {
@@ -71,7 +72,6 @@ public final class SwordTriggerBot extends Module implements TickListener {
    @Override
    public void onEnable() {
       this.wait = 0;
-      this.walking = false;
       Fight.rest();
       this.eventManager.add(TickListener.class, this);
       super.onEnable();
@@ -104,7 +104,10 @@ public final class SwordTriggerBot extends Module implements TickListener {
 
       if (this.wait > 0) {
          this.wait--;
-      } else if (me.method_6115() || !Mc.isSword(me.method_6047().method_7909()) || !this.strike(me)) {
+      } else if (me.method_6115()
+         || this.onlyWeapon.getValue() && !Mc.isSword(me.method_6047().method_7909()) && !(me.method_6047().method_7909() instanceof class_1743)
+         || this.onLeftClick.getValue() && !HitTap.physical(this.mc.field_1690.field_1886)
+         || !this.strike(me)) {
          this.sprintAgain();
       }
    }
@@ -122,31 +125,24 @@ public final class SwordTriggerBot extends Module implements TickListener {
          return false;
       }
 
-      if (this.skipShields.getValue() && target.method_6039() && !WorldUtils.isShieldFacingAway(target)) {
+      if (this.checkShield.getValue() && target.method_6039() && !WorldUtils.isShieldFacingAway(target)) {
          return false;
       }
 
       double reach = reachTo(me, target);
-      if (target.method_6128()) {
-         if (!this.elytra.getValue()) {
-            return false;
-         }
-      } else if (reach < this.hitRange.getMinValue() || !target.method_24828() && !this.attackInAir.getValue()) {
-         return false;
-      }
-
-      if (reach > this.hitRange.getMaxValue()) {
+      // Somebody with an elytra is hit at any distance you can reach.
+      if (reach > this.hitRange.getMaxValue() || reach < this.hitRange.getMinValue() && !target.method_6128()) {
          return false;
       }
 
       float charge = me.method_7261(0.5F);
-      double needed = this.cooldown.getValue();
+      double needed = Math.min(1.0, this.bar.getValue() + this.extra);
       if (SwordAutoWTap.uppercuts()) {
          // The hit belongs to the way up.
          if (!me.method_24828() && me.method_18798().field_1351 < -0.1 && charge < needed) {
             return true;
          }
-      } else if (!this.crits.isMode(Crits.Off) && canCrit(me)) {
+      } else if (this.airCrits.getValue() && CritWalk.canCrit(me)) {
          needed = Math.max(needed, CRIT_CHARGE);
          double speed = me.method_18798().field_1351;
          boolean falling = speed < 0.0 && me.field_6017 > 0.0F;
@@ -154,22 +150,18 @@ public final class SwordTriggerBot extends Module implements TickListener {
          if (me.method_5624() && !landing) {
             // The server gives no crit to somebody who sprints, and it hears of the change one tick later.
             if (speed < 0.1 && charge + 2.0F / me.method_7279() >= needed) {
-               this.walk(me);
+               this.critWalk.walk(me);
             }
 
             return true;
          }
 
-         if (!falling || me.method_5624() && this.crits.isMode(Crits.Always)) {
+         if (!falling) {
             return true;
          }
-      } else if (this.crits.isMode(Crits.Always)) {
-         return false;
-      } else if (this.crits.isMode(Crits.Smart) && me.method_24828() && this.mc.field_1690.field_1903.method_1434()) {
+      } else if (this.airCrits.getValue() && me.method_24828() && this.mc.field_1690.field_1903.method_1434()) {
          // He is about to jump, and the fall after it is worth more.
          return true;
-      } else if (me.method_23318() > me.field_6036 && !this.attackOnJump.getValue()) {
-         return false;
       }
 
       if (charge < needed) {
@@ -179,64 +171,12 @@ public final class SwordTriggerBot extends Module implements TickListener {
       Press.key(this.mc.field_1690.field_1886);
       this.struck = true;
       this.wait = 1;
+      this.extra = Human.uniform(0.0, this.jitter.getValue());
       return true;
-   }
-
-   /** In the air in a way that ends in a fall. */
-   private static boolean canCrit(class_746 me) {
-      return !me.method_24828()
-         && !me.method_6128()
-         && !me.method_6101()
-         && !me.method_5799()
-         && !me.method_5771()
-         && !me.method_5765()
-         && !me.method_31549().field_7479
-         && !me.method_6059(class_1294.field_5919)
-         && !me.method_6059(class_1294.field_5906)
-         && !me.method_6059(class_1294.field_5902);
-   }
-
-   /** Whether it keeps him from sprinting right now, for a crit. */
-   public static boolean walks() {
-      SwordTriggerBot module = FrTlean.INSTANCE.getModuleManager().getModule(SwordTriggerBot.class);
-      return module.isEnabled() && module.walking;
-   }
-
-   private void walk(class_746 me) {
-      this.walking = true;
-      me.method_5728(false);
-      class_304 key = this.mc.field_1690.field_1867;
-      if (key.method_1434()) {
-         key.method_23481(false);
-         if (key.method_1434()) {
-            // Sprint is set to toggle, there only another press lets go of it.
-            key.method_23481(true);
-            this.sticky = true;
-         }
-      }
    }
 
    private void sprintAgain() {
       this.struck = false;
-      if (this.walking) {
-         this.walking = false;
-         class_304 key = this.mc.field_1690.field_1867;
-         if (!this.sticky) {
-            key.method_23481(HitTap.physical(key));
-         } else if (!key.method_1434()) {
-            key.method_23481(true);
-         }
-
-         this.sticky = false;
-         if (this.mc.field_1724 != null && this.mc.field_1690.field_1894.method_1434() && !this.mc.field_1724.method_6115()) {
-            this.mc.field_1724.method_5728(true);
-         }
-      }
-   }
-
-   public enum Crits {
-      Smart,
-      Always,
-      Off;
+      this.critWalk.sprintAgain();
    }
 }

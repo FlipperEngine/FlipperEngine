@@ -11,6 +11,7 @@ import net.minecraft.class_408;
 
 /** The fight on a small card: both healths, what the last two hits were worth, and what the bot does next and why. */
 public final class SwordBotHud {
+   private final String title;
    /** The numbers of hits are how many each side still survives. */
    public record Report(
       String style, String enemy, double distance, float health, float most, float theirHealth, float theirMost, int hitsLeft, int theirHitsLeft,
@@ -26,6 +27,10 @@ public final class SwordBotHud {
    private float theirs;
    private float open;
    private long lastFrame;
+
+   public SwordBotHud(String title) {
+      this.title = title;
+   }
 
    public void press(int button, int action) {
       if (button == 0) {
@@ -71,7 +76,7 @@ public final class SwordBotHud {
       Draw.begin(context);
       ClickGui.rect(context, color(0xFFFFFF, 0.14F), x - u, y - u, (WIDTH + 2.0F) * u, (tall + 2.0F) * u, 15.0F * u);
       ClickGui.rect(context, color(0x0A0A0C, 0.86F), x, y, WIDTH * u, tall * u, 14.0F * u);
-      this.words(context, UiFont.HOST_BOLD, "Sword Bot", x + 14 * u, y + 18 * u, 17 * u, 0xFFFFFF, 1.0F);
+      this.words(context, UiFont.HOST_BOLD, this.title, x + 14 * u, y + 18 * u, 17 * u, 0xFFFFFF, 1.0F);
       this.right(context, UiFont.HOST, now.style().replace('_', ' '), x + (WIDTH - 14) * u, y + 18 * u, 14 * u, accent, 0.9F);
       float shown = Math.max(0.0F, this.open * 1.4F - 0.4F);
       if (!fights) {

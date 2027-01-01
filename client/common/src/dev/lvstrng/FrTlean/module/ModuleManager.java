@@ -42,6 +42,8 @@ import dev.lvstrng.FrTlean.module.modules.sword.SwordAimAssist;
 import dev.lvstrng.FrTlean.module.modules.sword.WebAssist;
 import dev.lvstrng.FrTlean.module.modules.sword.SwordAutoJumpReset;
 import dev.lvstrng.FrTlean.module.modules.sword.SwordAutoWTap;
+import dev.lvstrng.FrTlean.module.modules.sword.AutoPot;
+import dev.lvstrng.FrTlean.module.modules.sword.KitBot;
 import dev.lvstrng.FrTlean.module.modules.sword.SwordBot;
 import dev.lvstrng.FrTlean.module.modules.sword.SwordTriggerBot;
 import dev.lvstrng.FrTlean.module.modules.vfx.Cape;
@@ -174,6 +176,8 @@ public final class ModuleManager implements ButtonListener {
       this.add(new KitDetect());
       this.add(new FakeTierTagger());
       this.add(new Community());
+      this.add(new KitBot());
+      this.add(new AutoPot());
    }
 
    public List<Module> getModules() {

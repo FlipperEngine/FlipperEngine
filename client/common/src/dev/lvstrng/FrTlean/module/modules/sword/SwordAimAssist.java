@@ -1,9 +1,7 @@
 package dev.lvstrng.FrTlean.module.modules.sword;
 
-import flipperv2.rt.Mc;
-import dev.lvstrng.FrTlean.FrTlean;
 import dev.lvstrng.FrTlean.event.events.HudListener;
-import dev.lvstrng.FrTlean.event.events.MouseMoveListener;
+import dev.lvstrng.FrTlean.FrTlean;
 import dev.lvstrng.FrTlean.module.Category;
 import dev.lvstrng.FrTlean.module.Module;
 import dev.lvstrng.FrTlean.module.modules.combat.AimAssist;
@@ -17,303 +15,301 @@ import dev.lvstrng.FrTlean.utils.Fight;
 import dev.lvstrng.FrTlean.utils.Hand;
 import dev.lvstrng.FrTlean.utils.Have;
 import dev.lvstrng.FrTlean.utils.Human;
-import dev.lvstrng.FrTlean.utils.MathUtils;
-import dev.lvstrng.FrTlean.utils.RotationUtils;
-import dev.lvstrng.FrTlean.utils.TimerUtils;
 import dev.lvstrng.FrTlean.utils.WorldUtils;
-import dev.lvstrng.FrTlean.utils.rotation.Rotation;
+import flipperv2.rt.Mc;
 import net.minecraft.class_1657;
 import net.minecraft.class_1743;
+import net.minecraft.class_1799;
 import net.minecraft.class_243;
 import net.minecraft.class_3532;
-import net.minecraft.class_3966;
-import net.minecraft.class_9779;
+import net.minecraft.class_746;
 import org.lwjgl.glfw.GLFW;
 
-public final class SwordAimAssist extends Module implements HudListener, MouseMoveListener {
+/**
+ * Turns the crosshair towards a player and then goes along with him. Two forces: a pull that brings it onto him, and a grip that repeats his own movement once it
+ * is there. Both give way to the hand.
+ */
+public final class SwordAimAssist extends Module implements HudListener {
+   private final NumberSetting distance = new NumberSetting(EncryptedString.of("Distance"), 1.0, 8.0, 5.0, 0.1)
+      .setDescription(EncryptedString.of("Starts to turn when he is this many blocks away"));
+   private final NumberSetting cone = new NumberSetting(EncryptedString.of("Angle"), 5.0, 360.0, 180.0, 1.0)
+      .setDescription(EncryptedString.of("Only players inside this many degrees in front of you"));
+   private final ModeSetting<Part> part = new ModeSetting<>(EncryptedString.of("Aim Part"), Part.Nearest, Part.class)
+      .setDescription(EncryptedString.of("Nearest: whatever part of him is closest to your crosshair, so it turns as little as it can. Or always his head, chest or legs"));
+   private final ModeSetting<Style> style = new ModeSetting<>(EncryptedString.of("Rotations"), Style.Balanced, Style.class)
+      .setDescription(EncryptedString.of("Quick: answers at once and holds on tight. Balanced: a bit of both. Smooth: starts and stops softly. Gentle: only a light pull, most of the aim stays yours"));
+   private final ModeSetting<Pace> pace = new ModeSetting<>(EncryptedString.of("Speed Mode"), Pace.Random, Pace.class)
+      .setDescription(EncryptedString.of("Random: glides through the whole range. Static: always the middle of it"));
+   private final MinMaxSetting speed = new MinMaxSetting(EncryptedString.of("Speed"), 1.0, 10.0, 0.1, 5.0, 8.0)
+      .setDescription(EncryptedString.of("How fast it turns to him, slowest and fastest"));
+   private final NumberSetting vertical = new NumberSetting(EncryptedString.of("Vertical"), 0.0, 100.0, 85.0, 1.0)
+      .setDescription(EncryptedString.of("How much of that speed goes up and down, in percent. 0 leaves the height to you"));
+   private final BooleanSetting onlyWeapon = new BooleanSetting(EncryptedString.of("Weapon Only"), true)
+      .setDescription(EncryptedString.of("Only with a sword or an axe in your hand"));
+   private final BooleanSetting onLeftClick = new BooleanSetting(EncryptedString.of("On Left Click"), false)
+      .setDescription(EncryptedString.of("Only while you hold left click"));
+   private final BooleanSetting throughWalls = new BooleanSetting(EncryptedString.of("Through Walls"), false)
+      .setDescription(EncryptedString.of("Also turns to somebody behind a wall"));
+   private final BooleanSetting skipLowSwords = new BooleanSetting(EncryptedString.of("No Weak Swords"), false)
+      .setDescription(EncryptedString.of("Rests while you hold a wooden, stone, iron or golden sword"));
    private final BooleanSetting afterHit = new BooleanSetting(EncryptedString.of("After My Hit"), true)
       .setDescription(EncryptedString.of("On: it only aims at the player you hit last with your own mouse. Off: at the nearest one"));
-   private final BooleanSetting onlyWeapon = new BooleanSetting(EncryptedString.of("Only Weapon"), true);
-   private final BooleanSetting onLeftClick = new BooleanSetting(EncryptedString.of("On Left Click"), false)
-      .setDescription(EncryptedString.of("Only gets triggered if holding down left click"));
-   private final ModeSetting<SwordAimAssist.AimMode> aimAt = new ModeSetting<>(
-      EncryptedString.of("Aim At"), SwordAimAssist.AimMode.Head, SwordAimAssist.AimMode.class
-   );
-   private final BooleanSetting stopAtTargetVertical = new BooleanSetting(EncryptedString.of("Stop at Target Vert"), true)
-      .setDescription(EncryptedString.of("Stops vertically assisting if already aiming at the entity, helps bypass anti-cheat"));
-   private final BooleanSetting stopAtTargetHorizontal = new BooleanSetting(EncryptedString.of("Stop at Target Horiz"), false)
-      .setDescription(EncryptedString.of("Stops horizontally assisting if already aiming at the entity, helps bypass anti-cheat"));
-   private final NumberSetting radius = new NumberSetting(EncryptedString.of("Radius"), 0.1, 6.0, 5.0, 0.1);
-   private final BooleanSetting seeOnly = new BooleanSetting(EncryptedString.of("See Only"), true);
-   private final BooleanSetting lookAtNearest = new BooleanSetting(EncryptedString.of("Look at Nearest"), false);
-   private final NumberSetting fov = new NumberSetting(EncryptedString.of("FOV"), 5.0, 360.0, 180.0, 1.0);
-   private final MinMaxSetting pitchSpeed = new MinMaxSetting(EncryptedString.of("Vertical Speed"), 0.0, 10.0, 0.1, 5.0, 7.5);
-   private final MinMaxSetting yawSpeed = new MinMaxSetting(EncryptedString.of("Horizontal Speed"), 0.0, 10.0, 0.1, 5.5, 8.0);
-   private final NumberSetting speedChange = new NumberSetting(EncryptedString.of("Speed Delay"), 0.0, 1000.0, 250.0, 1.0)
-      .setDescription(EncryptedString.of("Time in milliseconds to wait after resetting random speed"));
-   private final NumberSetting randomization = new NumberSetting(EncryptedString.of("Chance"), 0.0, 100.0, 100.0, 1.0);
-   private final BooleanSetting yawAssist = new BooleanSetting(EncryptedString.of("Horizontal"), true);
-   private final BooleanSetting pitchAssist = new BooleanSetting(EncryptedString.of("Vertical"), true);
-   private final NumberSetting waitFor = new NumberSetting(EncryptedString.of("Wait on Move"), 0.0, 1000.0, 0.0, 1.0)
-      .setDescription(EncryptedString.of("After you move your mouse aim assist will stop working for the selected amount of time"));
-   private final ModeSetting<SwordAimAssist.LerpMode> lerp = new ModeSetting<>(
-         EncryptedString.of("Lerp"), SwordAimAssist.LerpMode.Normal, SwordAimAssist.LerpMode.class
-      )
-      .setDescription(EncryptedString.of("Linear interpolation to use to rotate"));
-   private final ModeSetting<SwordAimAssist.PosMode> posMode = new ModeSetting<>(
-         EncryptedString.of("Pos mode"), SwordAimAssist.PosMode.Normal, SwordAimAssist.PosMode.class
-      )
-      .setDescription(EncryptedString.of("Precision of the target position"));
-   private final BooleanSetting skipLowSwords = new BooleanSetting(EncryptedString.of("No Weak Swords"), false)
-      .setDescription(
-         EncryptedString.of("Won't aim while you are holding a wooden, stone, iron or golden sword. Diamond, netherite and every other weapon still work")
-      );
-   private final Hand hand = new Hand(1.5F, 0.3F);
-   private final TimerUtils timer = new TimerUtils();
-   private final TimerUtils resetSpeed = new TimerUtils();
-   private boolean move;
-   private float pitch;
-   private float yaw;
+   private static final float PULL = 0.75F;
+   private final Hand hand = new Hand();
    private long lastNanos;
+   private float now;
+   private float wanted;
+   private float until;
    private float velYaw;
    private float velPitch;
    private float engage;
-   private float curYaw;
-   private float curPitch;
-   private boolean chanceActive = true;
-   private float driftX;
-   private float driftY;
-   private float driftZ;
-   private float driftTX;
-   private float driftTY;
-   private float driftTZ;
-   private long driftNext;
+   private class_1657 locked;
+   private boolean followed;
+   private float lastYaw;
+   private float lastPitch;
+   private float leftYaw;
 
    public SwordAimAssist() {
       super(EncryptedString.of("AimAssist"), EncryptedString.of("Hit somebody and it helps your crosshair stay with him. It gives way to every move of your mouse"), -1, Category.SWORD);
       this.addSettings(
          new Setting[]{
-            this.afterHit,
-            this.onlyWeapon,
-            this.onLeftClick,
-            this.aimAt,
-            this.stopAtTargetVertical,
-            this.stopAtTargetHorizontal,
-            this.radius,
-            this.seeOnly,
-            this.lookAtNearest,
-            this.fov,
-            this.pitchSpeed,
-            this.yawSpeed,
-            this.speedChange,
-            this.randomization,
-            this.yawAssist,
-            this.pitchAssist,
-            this.waitFor,
-            this.lerp,
-            this.posMode,
-            this.skipLowSwords
+            this.distance, this.cone, this.part, this.style, this.pace, this.speed, this.vertical, this.onlyWeapon, this.onLeftClick, this.throughWalls, this.skipLowSwords, this.afterHit
          }
       );
    }
 
    @Override
    public void onEnable() {
-      this.move = true;
-      this.pitch = this.pitchSpeed.getRandomValueFloat();
-      this.yaw = this.yawSpeed.getRandomValueFloat();
-      this.curYaw = this.yaw;
-      this.curPitch = this.pitch;
-      this.velYaw = 0.0F;
-      this.velPitch = 0.0F;
-      this.engage = 0.0F;
+      this.now = this.wanted = this.nextSpeed();
+      this.until = 0.0F;
       this.lastNanos = 0L;
-      this.chanceActive = true;
+      this.still();
       this.eventManager.add(HudListener.class, this);
-      this.eventManager.add(MouseMoveListener.class, this);
-      this.timer.reset();
       super.onEnable();
    }
 
    @Override
    public void onDisable() {
       this.eventManager.remove(HudListener.class, this);
-      this.eventManager.remove(MouseMoveListener.class, this);
       super.onDisable();
    }
 
+   private float nextSpeed() {
+      return this.pace.isMode(Pace.Static) ? (this.speed.getMinFloat() + this.speed.getMaxFloat()) / 2.0F : this.speed.getRandomValueFloat();
+   }
+
    @Override
-   public void onRenderHud(HudListener.HudEvent var1) {
-      float var2 = this.frameDelta();
-      if (this.timer.delay(this.waitFor.getValueFloat()) && !this.move) {
-         this.move = true;
-         this.timer.reset();
+   public void onRenderHud(HudListener.HudEvent event) {
+      float delta = this.frameDelta();
+      class_746 me = this.mc.field_1724;
+      if (me == null || this.mc.field_1755 != null || !this.fits(me.method_6047()) || this.hand.breaksWeb() || AutoPot.looksDown()
+         || Have.crystals() && FrTlean.INSTANCE.getModuleManager().getModule(AimAssist.class).isEnabled()
+         || this.onLeftClick.getValue() && !this.pressed(0)) {
+         this.still();
+         return;
       }
 
-      if (this.mc.field_1724 != null
-         && this.mc.field_1755 == null
-         && (Have.crystals() && FrTlean.INSTANCE.getModuleManager().getModule(AimAssist.class).isEnabled() || this.hand.breaksWeb())) {
-         // The one for crystals has the crosshair now, or he wants out of a web.
-         this.engage = 0.0F;
-         this.velYaw = 0.0F;
-         this.velPitch = 0.0F;
-         this.hand.forget();
-      } else if (this.mc.field_1724 != null
-         && this.mc.field_1755 == null
-         && (
-            !this.onlyWeapon.getValue()
-               || Mc.isSword(this.mc.field_1724.method_6047().method_7909())
-               || this.mc.field_1724.method_6047().method_7909() instanceof class_1743
-         )
-         && (!this.onLeftClick.getValue() || GLFW.glfwGetMouseButton(this.mc.method_22683().method_4490(), 0) == 1)) {
-         class_1657 var3 = this.afterHit.getValue()
-            ? this.rival()
-            : WorldUtils.findNearestPlayer(this.mc.field_1724, this.radius.getValueFloat(), this.seeOnly.getValue(), true);
-
-         if (var3 != null) {
-            if (this.resetSpeed.delay(this.speedChange.getValueFloat())) {
-               this.pitch = this.pitchSpeed.getRandomValueFloat();
-               this.yaw = this.yawSpeed.getRandomValueFloat();
-               this.chanceActive = MathUtils.randomInt(1, 101) <= Math.max(1, this.randomization.getValueInt());
-               this.resetSpeed.reset();
-            }
-
-            class_243 var17 = this.posMode.isMode(SwordAimAssist.PosMode.Normal)
-               ? Mc.pos(var3)
-               : var3.method_30950(class_9779.field_51956.method_60637(true));
-            if (this.aimAt.isMode(SwordAimAssist.AimMode.Chest)) {
-               var17 = var17.method_1031(0.0, -0.5, 0.0);
-            } else if (this.aimAt.isMode(SwordAimAssist.AimMode.Legs)) {
-               var17 = var17.method_1031(0.0, -1.2, 0.0);
-            }
-
-            if (this.lookAtNearest.getValue()) {
-               double var19 = this.mc.field_1724.method_23317() - var3.method_23317() > 0.0 ? 0.08 : -0.08;
-               double var7 = this.mc.field_1724.method_23321() - var3.method_23321() > 0.0 ? 0.08 : -0.08;
-               var17 = var17.method_1031(var19, 0.0, var7);
-            }
-
-            this.driftAim(var2);
-            var17 = var17.method_1031(this.driftX, this.driftY, this.driftZ);
-            Rotation var20 = RotationUtils.getDirection(this.mc.field_1724, var17);
-            double var6 = RotationUtils.getAngleToRotation(var20);
-            if (var6 > this.fov.getValueInt() / 2.0) {
-               this.release(var2);
-               return;
-            }
-
-            boolean var8 = WorldUtils.getHitResult(this.radius.getValue()) instanceof class_3966 var9 && var9.method_17782() == var3;
-            boolean var21 = this.chanceActive && this.move;
-            this.engage = approach(this.engage, var21 ? 1.0F : 0.0F, var2, var21 ? 5.5F : 9.0F);
-            this.curYaw = approach(this.curYaw, this.yaw, var2, 4.0F);
-            this.curPitch = approach(this.curPitch, this.pitch, var2, 4.0F);
-            float var22 = this.lerp.isMode(SwordAimAssist.LerpMode.Smoothstep) ? 7.0F : (this.lerp.isMode(SwordAimAssist.LerpMode.EaseOut) ? 16.0F : 11.0F);
-            float var11 = class_3532.method_15393((float)var20.yaw() - this.mc.field_1724.method_36454());
-            float var12 = (float)var20.pitch() - this.mc.field_1724.method_36455();
-            boolean var13 = this.yawAssist.getValue() && (!this.stopAtTargetHorizontal.getValue() || !var8);
-            boolean var14 = this.pitchAssist.getValue() && (!this.stopAtTargetVertical.getValue() || !var8);
-            this.velYaw = this.axis(this.velYaw, var13 ? var11 : 0.0F, this.curYaw, var22, var2);
-            this.velPitch = this.axis(this.velPitch, var14 ? var12 : 0.0F, this.curPitch, var22, var2);
-            float free = this.hand.give(this.mc.field_1724.method_36454(), this.mc.field_1724.method_36455(), var11, var12, var2);
-            float var15 = clampTo(this.velYaw * var2, var11) * free;
-            float var16 = clampTo(this.velPitch * var2, var12) * free;
-            if (var15 != 0.0F) {
-               this.mc.field_1724.method_36456(this.mc.field_1724.method_36454() + var15);
-            }
-
-            if (var16 != 0.0F) {
-               this.mc.field_1724.method_36457(class_3532.method_15363(this.mc.field_1724.method_36455() + var16, -90.0F, 90.0F));
-            }
-
-            this.hand.left(this.mc.field_1724.method_36454(), this.mc.field_1724.method_36455());
-         } else {
-            this.release(var2);
-         }
+      class_1657 target = this.choose(me);
+      if (target != this.locked) {
+         this.letGo();
+         this.locked = target;
       }
+
+      if (target == null) {
+         this.engage = approach(this.engage, 0.0F, delta, 9.0F);
+         this.velYaw = approach(this.velYaw, 0.0F, delta, 14.0F);
+         this.velPitch = approach(this.velPitch, 0.0F, delta, 14.0F);
+         return;
+      }
+
+      this.until -= delta;
+      if (this.until <= 0.0F) {
+         this.wanted = this.nextSpeed();
+         this.until = (float)Human.uniform(0.25, 0.6);
+      }
+
+      this.now = approach(this.now, this.wanted, delta, 4.0F);
+      this.aim(me, target, event.delta, delta);
    }
 
-   private class_1657 rival() {
-      class_1657 rival = Fight.rival();
-      return rival != null
-            && rival.method_5739(this.mc.field_1724) <= this.radius.getValue()
-            && rival.method_6057(this.mc.field_1724) == this.seeOnly.getValue()
-         ? rival
-         : null;
+   private boolean fits(class_1799 held) {
+      return (!Mc.isSword(held.method_7909()) || !this.skipLowSwords.getValue() || Mc.isDiamondOrNetheriteTool(held))
+         && (!this.onlyWeapon.getValue() || Mc.isSword(held.method_7909()) || held.method_7909() instanceof class_1743);
    }
 
-   private void driftAim(float var1) {
-      long var2 = System.currentTimeMillis();
-      if (var2 >= this.driftNext) {
-         this.driftTX = (float)Human.gauss(0.0, 0.09, -0.2, 0.2);
-         this.driftTY = (float)Human.gauss(0.0, 0.12, -0.25, 0.25);
-         this.driftTZ = (float)Human.gauss(0.0, 0.09, -0.2, 0.2);
-         this.driftNext = var2 + (long)Human.uniform(350.0, 750.0);
+   private boolean pressed(int button) {
+      return GLFW.glfwGetMouseButton(this.mc.method_22683().method_4490(), button) == 1;
+   }
+
+   private boolean near(class_746 me, class_1657 player) {
+      return player.method_5805()
+         && !player.method_31481()
+         && player.method_5739(me) <= this.distance.getValue()
+         && (this.throughWalls.getValue() || player.method_6057(me))
+         && Math.abs(class_3532.method_15393(yawTo(me.method_33571(), Mc.pos(player)) - me.method_36454())) <= this.cone.getValue() / 2.0;
+   }
+
+   /** Stays with the same player while he is around the crosshair, so two players side by side do not pull it to and fro. */
+   private class_1657 choose(class_746 me) {
+      if (this.afterHit.getValue()) {
+         class_1657 rival = Fight.rival();
+         return rival != null && this.near(me, rival) ? rival : null;
       }
 
-      float var4 = 1.0F - (float)Math.exp(-3.0F * var1);
-      this.driftX = this.driftX + (this.driftTX - this.driftX) * var4;
-      this.driftY = this.driftY + (this.driftTY - this.driftY) * var4;
-      this.driftZ = this.driftZ + (this.driftTZ - this.driftZ) * var4;
+      if (this.locked != null && this.near(me, this.locked) && Math.abs(class_3532.method_15393(this.lastYaw - me.method_36454())) < 25.0F) {
+         return this.locked;
+      }
+
+      class_1657 nearest = WorldUtils.findNearestPlayer(me, this.distance.getValueFloat(), true, true);
+      if (nearest == null && this.throughWalls.getValue()) {
+         nearest = WorldUtils.findNearestPlayer(me, this.distance.getValueFloat(), false, true);
+      }
+
+      return nearest != null && this.near(me, nearest) ? nearest : null;
+   }
+
+   private void aim(class_746 me, class_1657 target, float tick, float delta) {
+      class_243 eye = me.method_5836(tick);
+      class_243 feet = target.method_30950(tick);
+      double half = target.method_17681() / 2.0;
+      double height = target.method_17682();
+      float yawNow = me.method_36454();
+      float pitchNow = me.method_36455();
+      double away = Math.max(0.35, Math.hypot(feet.field_1352 - eye.field_1352, feet.field_1350 - eye.field_1350));
+      float halfYaw = (float)Math.toDegrees(Math.atan(half * 1.1 / away));
+      float middle = yawTo(eye, feet);
+      float beside = class_3532.method_15393(yawNow - middle);
+      float top = pitchTo(eye, feet.method_1031(0.0, height, 0.0));
+      float bottom = pitchTo(eye, feet);
+      float targetPitch;
+      float offYaw = -beside;
+      float offPitch;
+      if (this.part.isMode(Part.Nearest)) {
+         // A quarter of him to every side stays free: the edge is no place to stop.
+         float free = halfYaw * 0.35F;
+         offYaw = beside > free ? free - beside : beside < -free ? -free - beside : 0.0F;
+         float upper = pitchTo(eye, feet.method_1031(0.0, height * 0.86, 0.0));
+         float lower = pitchTo(eye, feet.method_1031(0.0, height * 0.45, 0.0));
+         offPitch = pitchNow < upper ? upper - pitchNow : pitchNow > lower ? lower - pitchNow : 0.0F;
+         targetPitch = pitchTo(eye, feet.method_1031(0.0, height * 0.65, 0.0));
+      } else {
+         double level = this.part.isMode(Part.Center) ? height / 2.0 : target.method_5751() - (this.part.isMode(Part.Head) ? 0.1 : this.part.isMode(Part.Chest) ? 0.5 : 1.2);
+         targetPitch = pitchTo(eye, feet.method_1031(0.0, Math.max(0.1, level), 0.0));
+         offPitch = targetPitch - pitchNow;
+      }
+
+      float outside = Math.max(Math.abs(beside) - halfYaw, Math.max(top - pitchNow, pitchNow - bottom));
+      float free = this.hand.give(yawNow, pitchNow, offYaw, offPitch, delta);
+      Style how = this.style.getMode();
+      this.engage = approach(this.engage, 1.0F, delta, how.start);
+      float turnYaw = 0.0F;
+      float turnPitch = 0.0F;
+      if (this.followed && delta > 0.0F) {
+         // It goes along with him, unless the hand pulls hard the other way.
+         float pulled = class_3532.method_15393(yawNow - this.leftYaw) / delta;
+         float held = 1.0F - Math.max(0.0F, Math.min(1.0F, (Math.signum(pulled) == Math.signum(-beside) ? 0.0F : Math.abs(pulled) - 150.0F) / 250.0F));
+         float grip = how.grip * this.engage * held * Math.max(0.0F, 1.0F - Math.max(0.0F, outside) / 10.0F);
+         float most = 360.0F * delta;
+         turnYaw = Math.max(-most, Math.min(most, class_3532.method_15393(middle - this.lastYaw))) * grip;
+         turnPitch = Math.max(-most, Math.min(most, targetPitch - this.lastPitch)) * grip;
+      }
+
+      this.lastYaw = middle;
+      this.lastPitch = targetPitch;
+      this.followed = true;
+      boolean pull = outside > 0.0F || !this.part.isMode(Part.Nearest);
+      this.velYaw = this.axis(this.velYaw, pull ? offYaw : 0.0F, this.now * PULL * how.pull, how.soft, delta);
+      this.velPitch = this.axis(this.velPitch, pull ? offPitch : 0.0F, this.now * PULL * how.pull, how.soft, delta);
+      turnYaw = (turnYaw + clampTo(this.velYaw * delta, offYaw)) * free;
+      turnPitch = (turnPitch + clampTo(this.velPitch * delta, offPitch)) * free * Math.min(1.0F, this.vertical.getValueFloat() / 85.0F);
+      if (turnYaw != 0.0F) {
+         me.method_36456(yawNow + turnYaw);
+      }
+
+      if (turnPitch != 0.0F) {
+         me.method_36457(class_3532.method_15363(pitchNow + turnPitch, -90.0F, 90.0F));
+      }
+
+      this.leftYaw = me.method_36454();
+      this.hand.left(this.leftYaw, me.method_36455());
+   }
+
+   private static float yawTo(class_243 eye, class_243 point) {
+      return (float)Math.toDegrees(Math.atan2(point.field_1350 - eye.field_1350, point.field_1352 - eye.field_1352)) - 90.0F;
+   }
+
+   private static float pitchTo(class_243 eye, class_243 point) {
+      return (float)-Math.toDegrees(Math.atan2(point.field_1351 - eye.field_1351, Math.hypot(point.field_1352 - eye.field_1352, point.field_1350 - eye.field_1350)));
+   }
+
+   private void letGo() {
+      this.hand.forget();
+      this.locked = null;
+      this.followed = false;
+   }
+
+   private void still() {
+      this.engage = 0.0F;
+      this.velYaw = 0.0F;
+      this.velPitch = 0.0F;
+      this.letGo();
    }
 
    private float frameDelta() {
-      long var1 = System.nanoTime();
-      float var3 = this.lastNanos == 0L ? 0.0F : (float)(var1 - this.lastNanos) / 1.0E9F;
-      this.lastNanos = var1;
-      return Math.max(0.0F, Math.min(0.05F, var3));
+      long time = System.nanoTime();
+      float delta = this.lastNanos == 0L ? 0.0F : (time - this.lastNanos) / 1.0E9F;
+      this.lastNanos = time;
+      return Math.max(0.0F, Math.min(0.05F, delta));
    }
 
-   private void release(float var1) {
-      this.hand.forget();
-      this.engage = approach(this.engage, 0.0F, var1, 9.0F);
-      this.velYaw = approach(this.velYaw, 0.0F, var1, 14.0F);
-      this.velPitch = approach(this.velPitch, 0.0F, var1, 14.0F);
+   private float axis(float velocity, float off, float speed, float soft, float delta) {
+      float most = (40.0F + 45.0F * speed) * this.engage;
+      return approach(velocity, Math.max(-most, Math.min(most, off * speed * 1.25F * this.engage)), delta, soft);
    }
 
-   private float axis(float var1, float var2, float var3, float var4, float var5) {
-      float var6 = var3 * 1.25F * this.engage;
-      float var7 = var2 * var6;
-      float var8 = (40.0F + 45.0F * var3) * this.engage;
-      var7 = Math.max(-var8, Math.min(var8, var7));
-      return approach(var1, var7, var5, var4);
+   private static float approach(float from, float to, float delta, float rate) {
+      return from + (to - from) * (1.0F - (float)Math.exp(-rate * delta));
    }
 
-   private static float approach(float var0, float var1, float var2, float var3) {
-      return var0 + (var1 - var0) * (1.0F - (float)Math.exp(-var3 * var2));
-   }
-
-   private static float clampTo(float var0, float var1) {
-      if (var1 != 0.0F && Math.signum(var0) == Math.signum(var1)) {
-         return Math.abs(var0) > Math.abs(var1) ? var1 : var0;
-      } else {
-         return Math.signum(var0) == Math.signum(var1) ? 0.0F : var0 * 0.5F;
+   /** Never past the goal, and never far away from it. */
+   private static float clampTo(float turn, float off) {
+      if (off != 0.0F && Math.signum(turn) == Math.signum(off)) {
+         return Math.abs(turn) > Math.abs(off) ? off : turn;
       }
+
+      return Math.signum(turn) == Math.signum(off) ? 0.0F : turn * 0.5F;
    }
 
-   public float lerp(float var1, float var2, float var3) {
-      return var2 + class_3532.method_15393(var3 - var2) * var1;
-   }
-
-   @Override
-   public void onMouseMove(MouseMoveListener.MouseMoveEvent var1) {
-      this.move = false;
-      this.timer.reset();
-   }
-
-   public static enum AimMode {
+   public enum Part {
+      Nearest,
+      Center,
       Head,
       Chest,
       Legs;
    }
 
-   public static enum LerpMode {
-      Normal,
-      Smoothstep,
-      EaseOut;
+   public enum Style {
+      Balanced(0.88F, 1.0F, 5.5F, 11.0F),
+      Quick(0.96F, 1.4F, 12.0F, 18.0F),
+      Smooth(0.75F, 0.8F, 3.0F, 6.0F),
+      Gentle(0.45F, 0.45F, 3.5F, 8.0F);
+
+      /** How well it goes along with him, how strong it pulls, how fast it comes in and how hard it speeds up. */
+      private final float grip;
+      private final float pull;
+      private final float start;
+      private final float soft;
+
+      Style(float grip, float pull, float start, float soft) {
+         this.grip = grip;
+         this.pull = pull;
+         this.start = start;
+         this.soft = soft;
+      }
    }
 
-   public static enum PosMode {
-      Normal,
-      Lerped;
+   public enum Pace {
+      Random,
+      Static;
    }
 }

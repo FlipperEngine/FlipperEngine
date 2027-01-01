@@ -135,6 +135,11 @@ public final class Mc {
       return stack.method_57824(net.minecraft.class_9334.field_49616);
    }
 
+   /** What is in a potion bottle, or null. */
+   public static net.minecraft.class_1844 brew(class_1799 stack) {
+      return stack.method_57824(net.minecraft.class_9334.field_49651);
+   }
+
    public static boolean onCooldown(class_1657 player, class_1792 item) {
       return player.method_7357().method_7904(item);
    }
