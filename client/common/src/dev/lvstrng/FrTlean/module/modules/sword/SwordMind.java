@@ -12,7 +12,7 @@ public final class SwordMind {
    /** What the fight looks like at this moment; the hits are what a full one without a crit takes from the other. */
    public record Scene(
       double distance, double ticksToCharge, double theirTicks, boolean ground, double away, double myHealth, double theirHealth, double myHit, double theirHit,
-      boolean comboing, boolean comboed, boolean theirCrit, boolean crits, boolean uppercuts, int theirJumpResets, SwordBot.Style style
+      boolean comboing, boolean comboed, boolean theirCrit, boolean crits, boolean uppercuts, int theirJumpResets, SwordBot.Style style, double crit
    ) {
    }
 
@@ -51,14 +51,12 @@ public final class SwordMind {
    // Marks
 
    /** @param pushed how far it moved them away, in blocks */
-   public Mark dealt(Move move, double hit, double damage, double pushed) {
+   public Mark dealt(Move move, double hit, double best, double damage, double pushed) {
       this.tried(move, true);
       this.landed++;
       this.dealtSum += damage;
-      boolean crit = move == Move.CRIT || move == Move.PCRIT;
-      this.myPower = learn(this.myPower, damage, hit * (crit ? 1.5 : 1.0));
-      double best = Math.max(0.1, hit * 1.5 * this.myPower);
-      double score = 74.0 * Math.min(1.0, damage / best) + 26.0 * Math.max(0.0, Math.min(1.0, pushed / 0.9));
+      this.myPower = learn(this.myPower, damage, hit);
+      double score = 74.0 * Math.min(1.0, damage / Math.max(0.1, best * this.myPower)) + 26.0 * Math.max(0.0, Math.min(1.0, pushed / 0.9));
       return mark(score, damage, move);
    }
 
@@ -68,11 +66,11 @@ public final class SwordMind {
       return new Mark(0, 0.0, "Missed", move);
    }
 
-   public Mark took(double hit, double damage, boolean crit) {
+   public Mark took(double hit, double best, double damage) {
       this.taken++;
       this.takenSum += damage;
-      this.theirPower = learn(this.theirPower, damage, hit * (crit ? 1.5 : 1.0));
-      return mark(100.0 * Math.min(1.0, damage / Math.max(0.1, hit * 1.5 * this.theirPower)), damage, null);
+      this.theirPower = learn(this.theirPower, damage, hit);
+      return mark(100.0 * Math.min(1.0, damage / Math.max(0.1, best * this.theirPower)), damage, null);
    }
 
    private static Mark mark(double score, double damage, Move move) {
@@ -102,6 +100,11 @@ public final class SwordMind {
    private double chance(Move move, double usual) {
       Habit habit = this.habits.get(move);
       return habit == null ? usual : (usual * 3.0 + habit.landed) / (3.0 + habit.tried);
+   }
+
+   /** How much harder they hit than their weapon says: nobody sees the strength of another player. */
+   public double theirPower() {
+      return this.theirPower;
    }
 
    // The balance
@@ -200,7 +203,7 @@ public final class SwordMind {
             // Up in the air nothing can be dodged, and a hit there throws far: only while their sword is still loading.
             risk = scene.theirTicks() >= ticks - 1.0 ? 0.24 : scene.comboed() ? 0.66 : 0.50;
             kick = 0.05;
-            damage = 1.5;
+            damage = scene.crit();
             why = "Strongest hit";
          }
          case PCRIT -> {
@@ -211,7 +214,7 @@ public final class SwordMind {
             usual = 0.80;
             risk = 0.24;
             kick = 0.05;
-            damage = 1.5;
+            damage = scene.crit();
             why = "Their push becomes a crit";
          }
          case UPPERCUT -> {
@@ -260,6 +263,11 @@ public final class SwordMind {
             // The sideways sweep has less push than a sprint hit and no more damage; it never wins.
             return null;
          }
+      }
+
+      if (scene.theirTicks() > ticks + 2.0) {
+         // Their sword is not ready before his: nothing comes back.
+         risk *= 0.45;
       }
 
       double lands = this.chance(move, usual);

@@ -16,16 +16,17 @@ import dev.lvstrng.FrTlean.utils.Human;
 import net.minecraft.class_746;
 import net.minecraft.class_304;
 import net.minecraft.class_1297;
+import net.minecraft.class_1309;
 import net.minecraft.class_1268;
 import net.minecraft.class_243;
 import net.minecraft.class_2824;
 import net.minecraft.class_2824.class_5908;
 
 public final class SwordAutoWTap extends Module implements PacketSendListener, HudListener {
-   private final ModeSetting<HitTap.Mode> mode = new ModeSetting<>(EncryptedString.of("Mode"), HitTap.Mode.W_Tap, HitTap.Mode.class)
+   private final ModeSetting<HitTap.Mode> mode = new ModeSetting<>(EncryptedString.of("Mode"), HitTap.Mode.Smart, HitTap.Mode.class)
       .setDescription(
          EncryptedString.of(
-            "W Tap: lets go of W for a moment after a hit, so the next hit is a fresh sprint hit and you don't run into them. S Tap: taps S after a hit, stops your run and gives more space (good against walls or laggy players). Smart: S when they are closer than S Tap Under or you are trading hits, W when you have room, Quick when they run away. Uppercut: W tap, then it jumps just before your sword is ready, so the next hit lands on your way up and follows them into the air. Quick: W is up for a single tick, so your run goes on; best against somebody who runs away. No Stop: W stays down, only the sprint is off for one tick, so you lose no speed. Delay: W stays down and the sprint is off for the W Release time"
+            "W Tap: lets go of W for a moment after a hit, so the next hit is a fresh sprint hit and you don't run into them. S Tap: taps S after a hit, stops your run and gives more space (good against walls or laggy players). Smart: S tap while they are closer than S Tap Under, W tap when farther away, and only a single tick for somebody you would not catch otherwise. Uppercut: W tap, and it jumps just before your sword is ready, but only while they cannot hit back, so the next hit lands on your way up and follows them into the air. Quick: W is up for a single tick, so your run goes on; best against somebody who runs away. No Stop: W stays down, only the sprint is off for one tick, so you lose no speed. Delay: W stays down and the sprint is off for the W Release time"
          )
       );
    private final MinMaxSetting delay = new MinMaxSetting(EncryptedString.of("W Release"), 20.0, 400.0, 1.0, 55.0, 95.0)
@@ -46,20 +47,19 @@ public final class SwordAutoWTap extends Module implements PacketSendListener, H
             "Only tap after a hit that gave sprint knockback: attack charged to 90% or more and the target not still red. Spam clicks and hits during their red time don't tap"
          )
       );
-   private final NumberSetting sUnder = new NumberSetting(EncryptedString.of("S Tap Under"), 1.5, 3.0, 2.4, 0.1)
+   private final NumberSetting sUnder = new NumberSetting(EncryptedString.of("S Tap Under"), 1.5, 4.5, 3.7, 0.1)
       .setDescription(
-         EncryptedString.of("Smart: S tap when the target is closer than this many blocks after the hit (you would run into them), W tap when farther")
+         EncryptedString.of("Smart: S tap when the target is closer than this many blocks as you hit, W tap when farther")
       );
    private final BooleanSetting inAir = new BooleanSetting(EncryptedString.of("In Air"), false)
       .setDescription(EncryptedString.of("Also taps after hits you give in the air"));
    private final NumberSetting chance = new NumberSetting(EncryptedString.of("Chance"), 1.0, 100.0, 100.0, 1.0)
       .setDescription(EncryptedString.of("How many of your hits it taps after, in percent"));
-   /** The attack bar at which it jumps: a sword is ready three ticks later, in the middle of the way up. */
-   private static final float LEAP = 0.72F;
    private static final long COMBO = 1500L;
-   private static final double NEAR = 4.2;
    private class_1297 struck;
    private long struckAt;
+   /** When they last swung: until their sword is loaded again a jump costs nothing. */
+   private long swungAt;
    private boolean leaping;
    private final HitTap tap = new HitTap(() -> this.delay.getRandomValueInt(), () -> this.sDelay.getRandomValueInt());
 
@@ -110,6 +110,10 @@ public final class SwordAutoWTap extends Module implements PacketSendListener, H
    }
 
    private void leap(class_746 me) {
+      if (this.struck instanceof class_1309 them && them.field_6252 && them.field_6279 == 0) {
+         this.swungAt = System.currentTimeMillis();
+      }
+
       if (this.leaping) {
          if (!me.method_24828()) {
             this.land();
@@ -119,8 +123,7 @@ public final class SwordAutoWTap extends Module implements PacketSendListener, H
          && this.tap.isIdle()
          && me.method_24828()
          && this.mc.field_1690.field_1894.method_1434()
-         && me.method_7261(0.0F) >= LEAP
-         && me.method_5858(this.struck) < NEAR * NEAR) {
+         && Playbook.leaps(me, this.struck, 11.5 - (System.currentTimeMillis() - this.swungAt) / 50.0)) {
          this.mc.field_1690.field_1903.method_23481(true);
          this.leaping = true;
       }

@@ -124,8 +124,8 @@ public final class AutoPot extends Module implements TickListener, HudListener, 
          return;
       }
 
-      if (!KitBot.heals(me.method_6047())) {
-         int slot = SlotTrip.find(KitBot::heals);
+      if (!CombatsBot.heals(me.method_6047())) {
+         int slot = SlotTrip.find(CombatsBot::heals);
          if (slot < 0) {
             this.rise();
          } else {
@@ -145,13 +145,13 @@ public final class AutoPot extends Module implements TickListener, HudListener, 
    }
 
    private void begin(class_746 me, boolean one) {
-      int slot = SlotTrip.find(KitBot::heals);
+      int slot = SlotTrip.find(CombatsBot::heals);
       if (slot < 0 || this.trip.blocked() || me.method_6115()) {
          return;
       }
 
       float missing = me.method_6063() - me.method_6032();
-      int each = KitBot.healing(me.method_31548().method_5438(slot));
+      int each = CombatsBot.healing(me.method_31548().method_5438(slot));
       this.left = one ? 1 : Math.max(1, Math.min(this.most.getValueInt(), (int)Math.ceil(missing / each - 0.35F)));
       this.age = 0;
       this.home = me.method_36455();

@@ -43,8 +43,7 @@ import dev.lvstrng.FrTlean.module.modules.sword.WebAssist;
 import dev.lvstrng.FrTlean.module.modules.sword.SwordAutoJumpReset;
 import dev.lvstrng.FrTlean.module.modules.sword.SwordAutoWTap;
 import dev.lvstrng.FrTlean.module.modules.sword.AutoPot;
-import dev.lvstrng.FrTlean.module.modules.sword.KitBot;
-import dev.lvstrng.FrTlean.module.modules.sword.SwordBot;
+import dev.lvstrng.FrTlean.module.modules.sword.CombatsBot;
 import dev.lvstrng.FrTlean.module.modules.sword.SwordTriggerBot;
 import dev.lvstrng.FrTlean.module.modules.vfx.Cape;
 import dev.lvstrng.FrTlean.module.modules.vfx.Effect;
@@ -111,7 +110,7 @@ public final class ModuleManager implements ButtonListener {
       this.gap(2);
       // PlayerShare was here.
       this.gap(1);
-      this.add(new SwordBot());
+      this.add(new CombatsBot());
       this.add(new PanicKey());
       this.add(new EyeScreen());
       // FPS Boost was here.
@@ -176,7 +175,6 @@ public final class ModuleManager implements ButtonListener {
       this.add(new KitDetect());
       this.add(new FakeTierTagger());
       this.add(new Community());
-      this.add(new KitBot());
       this.add(new AutoPot());
    }
 

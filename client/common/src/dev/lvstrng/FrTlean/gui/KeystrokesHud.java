@@ -3,13 +3,18 @@ package dev.lvstrng.FrTlean.gui;
 import dev.lvstrng.FrTlean.FrTlean;
 import dev.lvstrng.FrTlean.module.modules.vfx.Keystrokes;
 import dev.lvstrng.FrTlean.utils.KeyUtils;
+import dev.lvstrng.FrTlean.utils.Press;
 import flipperv2.rt.Draw;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import net.minecraft.class_304;
+import net.minecraft.class_315;
 import net.minecraft.class_332;
 import net.minecraft.class_408;
 import net.minecraft.class_4587;
@@ -35,6 +40,7 @@ public final class KeystrokesHud {
    private final HudBox keyboard = new HudBox(0.155F, 0.16F);
    private final HudBox mouse = new HudBox(0.355F, 0.165F);
    private final Map<Integer, Long> held = new HashMap<>();
+   private final Set<Integer> walking = new HashSet<>();
    private final Map<Integer, Float> depth = new HashMap<>();
    private final Deque<Typed> typed = new ArrayDeque<>();
    private final Deque<Long> leftClicks = new ArrayDeque<>();
@@ -128,16 +134,31 @@ public final class KeystrokesHud {
    private float depth(int code) {
       Long since = this.held.get(code);
       boolean down = since != null;
-      if (down && !this.plays && System.nanoTime() - since > 300_000_000L && !KeyUtils.isKeyPressed(code)) {
+      boolean walks = !this.plays && this.walking.contains(code);
+      if (down && !walks && !this.plays && System.nanoTime() - since > 300_000_000L && !KeyUtils.isKeyPressed(code)) {
          // Its release went to another window.
          this.held.remove(code);
          down = false;
       }
 
+      down |= walks;
+
       float at = this.depth.getOrDefault(code, 0.0F);
       at += ((down ? 1.0F : 0.0F) - at) * (1.0F - (float)Math.exp(-(down ? 48.0F : 13.0F) * this.delta));
       this.depth.put(code, at);
       return at;
+   }
+
+   /** The keys he walks with right now, whoever holds them: the player or a module. */
+   private void walks() {
+      this.walking.clear();
+      class_315 options = FrTlean.mc.field_1690;
+
+      for (class_304 key : new class_304[]{options.field_1894, options.field_1881, options.field_1913, options.field_1849, options.field_1903}) {
+         if (key.method_1434()) {
+            this.walking.add(Press.keyCode(key));
+         }
+      }
    }
 
    public void draw(class_332 context) {
@@ -148,6 +169,7 @@ public final class KeystrokesHud {
       long now = System.nanoTime();
       this.delta = this.lastFrame == 0L ? 0.016F : Math.min(0.05F, (now - this.lastFrame) / 1.0E9F);
       this.lastFrame = now;
+      this.walks();
       float windowHeight = HudBox.windowHeight();
       Draw.begin(context);
       Key[] keys = keys();

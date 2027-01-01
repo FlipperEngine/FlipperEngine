@@ -1,10 +1,10 @@
 package dev.lvstrng.FrTlean.utils;
 
 import dev.lvstrng.FrTlean.FrTlean;
+import dev.lvstrng.FrTlean.module.modules.sword.Playbook;
 import java.util.function.IntSupplier;
 import net.minecraft.class_1297;
 import net.minecraft.class_1309;
-import net.minecraft.class_243;
 import net.minecraft.class_304;
 import net.minecraft.class_310;
 import net.minecraft.class_746;
@@ -65,51 +65,15 @@ public final class HitTap {
          this.useS = switch (var1) {
             case W_Tap, Uppercut, Quick, No_Stop, Delay -> false;
             case S_Tap -> true;
-            case Smart -> var3 > 0.0 ? smartS(var5, var6, var3) : chooseS(var5);
+            case Smart -> var6 != null && var5.method_5739(var6) < var3 && Playbook.early(var5, var6);
          };
          this.slow = var1 == HitTap.Mode.No_Stop || var1 == HitTap.Mode.Delay;
-         this.quick = var1 == HitTap.Mode.Quick || var1 == HitTap.Mode.No_Stop || var1 == HitTap.Mode.Smart && !this.useS && flees(var5, var6);
+         this.quick = var1 == HitTap.Mode.Quick || var1 == HitTap.Mode.No_Stop
+            || var1 == HitTap.Mode.Smart && var6 != null && !Playbook.early(var5, var6);
          this.phase = HitTap.Phase.WAIT;
          this.at = System.currentTimeMillis();
          this.wait = Human.gauss(var2 ? 18.0 : 30.0, 10.0, 3.0, 55.0);
       }
-   }
-
-   /** Whether he runs away, so every step back costs the next hit. */
-   private static boolean flees(class_746 me, class_1297 him) {
-      if (him == null) {
-         return false;
-      }
-
-      class_243 goes = him.method_30950(1.0F).method_1020(him.method_30950(0.0F));
-      double x = him.method_23317() - me.method_23317();
-      double z = him.method_23321() - me.method_23321();
-      return (goes.field_1352 * x + goes.field_1350 * z) / Math.max(1.0E-4, Math.hypot(x, z)) > 0.12;
-   }
-
-   private static boolean smartS(class_746 var0, class_1297 var1, double var2) {
-      return var0.field_6235 > 0 ? true : var1 != null && var0.method_5739(var1) < var2;
-   }
-
-   private static boolean chooseS(class_746 var0) {
-      class_1297 var1 = mc().field_1692;
-      double var2 = 0.22;
-      if (var1 != null) {
-         float var4 = var0.method_5739(var1);
-         if (var4 < 2.4F) {
-            var2 += 0.4;
-         } else if (var4 < 2.9F) {
-            var2 += 0.18;
-         } else {
-            var2 -= 0.1;
-         }
-      }
-
-      if (var0.field_6235 > 0) {
-         var2 += 0.25;
-      }
-
-      return Human.uniform(0.0, 1.0) < Math.max(0.08, Math.min(0.88, var2));
    }
 
    private void go(HitTap.Phase var1, double var2, long var4) {

@@ -8,6 +8,7 @@ import dev.lvstrng.FrTlean.utils.EncryptedString;
 import dev.lvstrng.FrTlean.utils.Have;
 import dev.lvstrng.FrTlean.utils.InventoryUtils;
 import dev.lvstrng.FrTlean.utils.Look;
+import dev.lvstrng.FrTlean.utils.Press;
 import flipperv2.rt.Mc;
 import java.util.function.Predicate;
 import net.minecraft.class_1291;
@@ -22,6 +23,7 @@ import net.minecraft.class_1844;
 import net.minecraft.class_2246;
 import net.minecraft.class_2338;
 import net.minecraft.class_238;
+import net.minecraft.class_239;
 import net.minecraft.class_243;
 import net.minecraft.class_3532;
 import net.minecraft.class_3959;
@@ -33,10 +35,10 @@ import net.minecraft.class_640;
 import net.minecraft.class_746;
 
 /**
- * The sword bot with the rest of the kit: healing and strength potions and their refill for NethPot; cobwebs, water, shield, pearls and apples for DiaSMP.
- * How it fights with the sword is the same in all of them.
+ * Fights with a sword and everything that comes with it: healing and strength potions and their refill for NethPot; cobwebs, water, shield, pearls, totems and
+ * apples for DiaSMP. The sword itself is in {@link SwordBot}; here is what to do when, and with which item.
  */
-public final class KitBot extends SwordBot {
+public final class CombatsBot extends SwordBot {
    private static final int OFF_HAND = 40;
    /** How many ticks behind the others are drawn. */
    private static final double LATE = 3.0;
@@ -60,12 +62,20 @@ public final class KitBot extends SwordBot {
       .setDescription(EncryptedString.of("Caught in a web, it washes it away with the water bucket and takes the water back"));
    private final BooleanSetting shield = new BooleanSetting(EncryptedString.of("Shield"), true)
       .setDescription(EncryptedString.of("Raises the shield while your sword loads and theirs is ready. Never against an axe"));
-   private final BooleanSetting pearls = new BooleanSetting(EncryptedString.of("Pearl Chase"), true)
-      .setDescription(EncryptedString.of("Throws a pearl after somebody who gets far away"));
+   private final BooleanSetting pearls = new BooleanSetting(EncryptedString.of("Pearls"), true)
+      .setDescription(EncryptedString.of("Goes after somebody who is far away or heals, gets away when low, and breaks a combo with a pearl under itself"));
+   private final BooleanSetting totems = new BooleanSetting(EncryptedString.of("Totems"), true)
+      .setDescription(EncryptedString.of("Keeps a totem ready in the hotbar and puts it into the other hand when one popped or the next hits could kill"));
+   private final BooleanSetting getAway = new BooleanSetting(EncryptedString.of("Get Away"), true)
+      .setDescription(EncryptedString.of("Turns and runs to heal or refill, but only with a head start: a pearl, a web, or right after a hit that threw them back"));
+   /** Health at which it goes to eat, and the least with which it lands from a pearl: that fall takes up to five. */
+   private static final float LEAVES = 8.0F;
+   private static final float FALL = 6.0F;
    private Job job = Job.NONE;
    /** Ticks the job has run, and ticks until its next step. */
    private int age;
    private int clock;
+   private long startedAt;
    private int left;
    private Predicate<class_1799> wanted = stack -> false;
    private float[] aim;
@@ -79,12 +89,18 @@ public final class KitBot extends SwordBot {
    private class_2338 water;
    private boolean blocking;
    private int blocked;
+   private long awaySince;
+   private long awayUntil;
+   private long awayNext;
+   private float awayYaw;
+   private long totemNext;
+   private boolean hadTotem;
 
-   public KitBot() {
-      super("Kit Bot", "The Sword Bot for whole kits: NethPot, DiaSMP and Sword. It pots, refills, eats, webs, blocks and pearls on its own", 11.0);
+   public CombatsBot() {
+      super("Combats Bot", "Fights on its own with what you carry: Sword, NethPot or DiaSMP. Set a key under Keybind to turn it on and off", 11.0);
       this.addSettings(
          new Setting[]{
-            this.kit, this.healAt, this.buffs, this.refill, this.refillDelay, this.webs, this.webDelay, this.leaveWebs, this.shield, this.pearls
+            this.kit, this.healAt, this.buffs, this.refill, this.refillDelay, this.webs, this.webDelay, this.leaveWebs, this.shield, this.pearls, this.totems, this.getAway
          }
       );
    }
@@ -95,7 +111,7 @@ public final class KitBot extends SwordBot {
       this.aim = null;
       this.water = null;
       this.blocking = false;
-      this.healNext = this.buffNext = this.webNext = this.waterNext = this.shieldNext = this.pearlNext = this.refillNext = 0L;
+      this.healNext = this.buffNext = this.webNext = this.waterNext = this.shieldNext = this.pearlNext = this.refillNext = this.awayNext = this.awayUntil = this.totemNext = 0L;
       super.onEnable();
    }
 
@@ -114,8 +130,10 @@ public final class KitBot extends SwordBot {
    private void drop() {
       this.lower();
       if (this.job == Job.DRINK) {
-         this.release();
+         this.use(false);
       }
+
+      this.awayUntil = 0L;
 
       if (this.job == Job.REFILL && this.mc.field_1724 != null && this.mc.field_1755 instanceof class_490) {
          this.mc.field_1724.method_7346();
@@ -132,11 +150,12 @@ public final class KitBot extends SwordBot {
          return this.kit.getMode();
       }
 
-      if (Have.any(KitBot::heals)) {
+      if (Have.any(CombatsBot::heals)) {
          return Kit.NethPot;
       }
 
-      return Have.any(stack -> stack.method_31574(class_1802.field_8786) || stack.method_31574(class_1802.field_8255) || stack.method_31574(class_1802.field_8634))
+      return Have.any(stack -> web(stack) || stack.method_31574(class_1802.field_8255) || stack.method_31574(class_1802.field_8634)
+            || totem(stack))
          ? Kit.DiaSMP
          : Kit.Sword;
    }
@@ -165,6 +184,18 @@ public final class KitBot extends SwordBot {
 
    static boolean heals(class_1799 stack) {
       return splash(stack) && effect(stack, class_1294.field_5915) != null;
+   }
+
+   private static boolean totem(class_1799 stack) {
+      return stack.method_31574(class_1802.field_8288);
+   }
+
+   private static boolean pearl(class_1799 stack) {
+      return stack.method_31574(class_1802.field_8634);
+   }
+
+   private static boolean web(class_1799 stack) {
+      return stack.method_31574(class_1802.field_8786);
    }
 
    private boolean lacks(class_746 me, class_6880<class_1291> kind) {
@@ -209,7 +240,8 @@ public final class KitBot extends SwordBot {
 
    @Override
    protected float[] looksAt(class_746 me, class_243 eyes, float tick) {
-      return this.aim;
+      // On the run he looks where he runs.
+      return this.aim != null ? this.aim : this.away() ? new float[]{this.awayYaw, 6.0F} : null;
    }
 
    @Override
@@ -221,7 +253,90 @@ public final class KitBot extends SwordBot {
 
    @Override
    protected String doing() {
-      return this.job == Job.NONE ? null : this.job.words;
+      return this.job != Job.NONE ? this.job.words : this.away() ? "Getting away" : null;
+   }
+
+   @Override
+   protected String because() {
+      return this.job != Job.NONE ? this.job.why : "Heals where they are not";
+   }
+
+   // Away from them
+
+   private boolean away() {
+      return System.currentTimeMillis() < this.awayUntil;
+   }
+
+   private boolean canPearl(class_746 me, long now) {
+      return this.pearls.getValue() && now >= this.pearlNext && !Mc.onCooldown(me, class_1802.field_8634) && this.hotbar(me, CombatsBot::pearl) >= 0;
+   }
+
+   /** Two more of their best hits end it. */
+   private boolean low(class_746 me) {
+      return healthOf(me) <= this.theirHit(me, true) * 2.0;
+   }
+
+   /** Something to do for which they have to be away, and that is worth the way. */
+   private boolean wantsAway(class_746 me, long now) {
+      if (this.kit() == Kit.NethPot) {
+         return this.count(me, 0, 9, CombatsBot::heals) == 0 && this.count(me, 9, 36, CombatsBot::heals) > 0 && me.method_6032() < 14.0F;
+      }
+
+      return this.hungry(me, now) && (healthOf(me) <= LEAVES || this.low(me) || this.losing(now));
+   }
+
+   private void run(class_746 me, long now, long most) {
+      this.awaySince = now;
+      this.awayUntil = now + most;
+      this.awayNext = now + most + 3500L;
+      this.awayYaw = this.wayOut(me);
+   }
+
+   /** The direction away from them with room to run; straight back if it can be. */
+   private float wayOut(class_746 me) {
+      float back = rotationTo(Mc.pos(this.target()), Mc.pos(me))[0];
+
+      for (float turn : new float[]{0.0F, 25.0F, -25.0F, 50.0F, -50.0F, 80.0F, -80.0F}) {
+         class_243 chest = Mc.pos(me).method_1031(0.0, 1.1, 0.0);
+         class_243 end = chest.method_1019(class_243.method_1030(0.0F, back + turn).method_1021(9.0));
+         if (Look.between(chest, end, class_3959.class_242.field_1348).method_17783() == class_239.class_240.field_1333) {
+            return back + turn;
+         }
+      }
+
+      return back;
+   }
+
+   @Override
+   protected Steer steer(class_746 me, double distance, long now) {
+      if (this.job == Job.REFILL) {
+         return new Steer(false, false, 0, false, false);
+      }
+
+      if (this.away()) {
+         boolean healed = me.method_6032() >= me.method_6063() - 5.0F && !this.wantsAway(me, now) && !this.hungry(me, now) && !this.isEating();
+         boolean caught = now - this.awaySince > 900L && distance < 4.2 && this.job == Job.NONE || this.webbed(me);
+         if (healed || caught) {
+            this.awayUntil = 0L;
+            return null;
+         }
+
+         float off = Math.abs(class_3532.method_15393(this.wayOut(me) - this.awayYaw));
+         if (off > 20.0F) {
+            this.awayYaw = this.wayOut(me);
+         }
+
+         boolean turned = Math.abs(class_3532.method_15393(this.awayYaw - me.method_36454())) < 60.0F;
+         boolean far = distance > 16.0;
+         return new Steer(turned && !far, false, 0, turned && !far && me.method_5624() && !me.method_6115() && this.job != Job.THROW, true);
+      }
+
+      if (this.pinned() && this.hungry(me, now) && distance < 5.0) {
+         // They sit in the web: a few steps back, and there is time for an apple.
+         return new Steer(false, true, 0, false, false);
+      }
+
+      return null;
    }
 
    // What to do next
@@ -238,15 +353,27 @@ public final class KitBot extends SwordBot {
       }
 
       float charge = me.method_7261(0.5F);
-      if (kit == Kit.NethPot && this.needsPotion(me, charge, now)) {
-         class_1799 potion = me.method_31548().method_5438(this.hotbar(me, KitBot::heals));
-         float missing = me.method_6063() - me.method_6032();
-         int each = healing(potion);
-         return this.start(Job.THROW, KitBot::heals, missing > each * 1.35F ? 2 : 1) && this.work(me, distance, now);
+      if (this.wantsSwap(me, charge, now)) {
+         this.totemNext = now + 700L;
+         boolean shieldBack = totem(me.method_6079());
+         this.hadTotem = shieldBack;
+         return this.start(Job.TOTEM, shieldBack ? stack -> stack.method_31574(class_1802.field_8255) : CombatsBot::totem, 1) && this.work(me, distance, now);
       }
 
-      if (kit == Kit.DiaSMP && this.support(me, distance, charge, now)) {
+      if (kit == Kit.NethPot && this.needsPotion(me, charge, now)) {
+         class_1799 potion = me.method_31548().method_5438(this.hotbar(me, CombatsBot::heals));
+         float missing = me.method_6063() - me.method_6032();
+         int each = healing(potion);
+         return this.start(Job.THROW, CombatsBot::heals, missing > each * 1.35F ? 2 : 1) && this.work(me, distance, now);
+      }
+
+      if (this.pearled(me, distance, charge, now) || kit == Kit.DiaSMP && this.support(me, distance, charge, now)) {
          return true;
+      }
+
+      if (this.getAway.getValue() && !this.away() && now >= this.awayNext && this.wantsAway(me, now) && distance > 3.3
+         && (this.webbed(this.target()) || now - this.lastHitAt() < 600L && awaySpeed(me, this.target()) > 0.12)) {
+         this.run(me, now, 3500L);
       }
 
       if (this.buffs.getValue() && now >= this.buffNext && (distance > 6.0 || distance > 3.2 && charge < 0.35F && !this.losing(now))) {
@@ -268,13 +395,60 @@ public final class KitBot extends SwordBot {
       return this.guard(me, distance, charge, now);
    }
 
-   private boolean needsPotion(class_746 me, float charge, long now) {
-      if (now < this.healNext || me.method_6032() > this.healAt.getValue() || this.hotbar(me, KitBot::heals) < 0) {
+   /** Whether the other hand should hold something else: a totem before the next hits could kill, the shield again when that is over. */
+   private boolean wantsSwap(class_746 me, float charge, long now) {
+      if (!this.totems.getValue() || now < this.totemNext) {
          return false;
       }
 
-      // Another item in the hand empties the attack bar, so the best moment is the one after a hit.
-      return me.method_6032() <= this.healAt.getValue() / 2.0 || charge < 0.4F;
+      class_1799 other = me.method_6079();
+      if (totem(other)) {
+         return this.shield.getValue() && !this.low(me) && me.method_6032() > 13.0F && charge < 0.4F && this.hotbar(me, stack -> stack.method_31574(class_1802.field_8255)) >= 0;
+      }
+
+      return this.hotbar(me, CombatsBot::totem) >= 0 && (other.method_7960() || this.low(me));
+   }
+
+   /** The three planned pearls: away from them, onto them, and under himself. */
+   private boolean pearled(class_746 me, double distance, float charge, long now) {
+      if (!this.canPearl(me, now) || this.away()) {
+         return false;
+      }
+
+      class_1657 them = this.target();
+      boolean stuck = healthOf(me) > FALL && this.webbed(me) && this.hotbar(me, stack -> stack.method_31574(class_1802.field_8705)) < 0;
+      if (stuck || this.getAway.getValue() && now >= this.awayNext && distance < 9.0 && healthOf(me) > FALL && this.wantsAway(me, now) && !this.webbed(them)) {
+         this.pearlNext = now + 8000L;
+         this.awayYaw = this.wayOut(me);
+         return this.start(Job.ESCAPE, CombatsBot::pearl, 1) && this.work(me, distance, now);
+      }
+
+      // Whoever heals or refills far away cannot hit back when he lands there.
+      if (distance > (this.defenceless() ? 7.0 : 18.0) && distance < 45.0 && me.method_6032() > 9.0F && awaySpeed(me, them) > -0.05) {
+         this.pearlNext = now + 4000L;
+         return this.start(Job.PEARL, CombatsBot::pearl, 1) && this.work(me, distance, now);
+      }
+
+      // The fall of a pearl hurts a little, and for half a second after it no hit throws him anywhere: that ends a combo.
+      if (this.losing(now) && this.hitsInARow() >= 4 && charge < 0.5F && distance < 4.5 && healthOf(me) > 9.0F) {
+         this.pearlNext = now + 12000L;
+         return this.start(Job.UNDER, CombatsBot::pearl, 1) && this.work(me, distance, now);
+      }
+
+      return false;
+   }
+
+   private boolean needsPotion(class_746 me, float charge, long now) {
+      if (now < this.healNext || me.method_6032() > this.healAt.getValue() || this.hotbar(me, CombatsBot::heals) < 0) {
+         return false;
+      }
+
+      if (me.method_6032() <= this.healAt.getValue() / 2.0) {
+         return true;
+      }
+
+      // Another item in the hand empties the attack bar, so the best moment is the one after a hit. And the splash heals them too if they stand in it.
+      return charge < 0.5F && (me.method_5739(this.target()) > 3.3 || charge > 0.3F);
    }
 
    private boolean support(class_746 me, double distance, float charge, long now) {
@@ -295,17 +469,11 @@ public final class KitBot extends SwordBot {
 
       class_1657 them = this.target();
       boolean flee = this.hungry(me, now);
-      if (this.webs.getValue() && (now >= this.webNext || flee && now >= this.webNext - 2500L) && distance > 1.5 && distance < 3.9 && (flee || charge < 0.8F && !this.losing(now))
+      if (this.webs.getValue() && (now >= this.webNext || flee && now >= this.webNext - 2500L) && distance > 1.5 && distance < 4.3 && (flee || charge < 0.8F && !this.losing(now))
          && this.settled(me, them, now)
          && Mc.pos(them).field_1351 - Mc.pos(me).field_1351 < 0.8 && !this.webbed(them) && !this.webbed(me)
-         && this.hotbar(me, stack -> stack.method_31574(class_1802.field_8786)) >= 0) {
-         return this.start(Job.WEB, stack -> stack.method_31574(class_1802.field_8786), 1) && this.work(me, distance, now);
-      }
-
-      if (this.pearls.getValue() && now >= this.pearlNext && distance > 13.0 && distance < 45.0 && me.method_6032() > 9.0F && awaySpeed(me, them) > -0.05 && !Mc.onCooldown(me, class_1802.field_8634)
-         && this.hotbar(me, stack -> stack.method_31574(class_1802.field_8634)) >= 0) {
-         this.pearlNext = now + 4000L;
-         return this.start(Job.PEARL, stack -> stack.method_31574(class_1802.field_8634), 1) && this.work(me, distance, now);
+         && this.hotbar(me, CombatsBot::web) >= 0) {
+         return this.start(Job.WEB, CombatsBot::web, 1) && this.work(me, distance, now);
       }
 
       return false;
@@ -313,7 +481,7 @@ public final class KitBot extends SwordBot {
 
    /** Whether a web would still meet him: right after a hit he flies off, out of any block that was picked for him. */
    private boolean settled(class_746 me, class_1657 them, long now) {
-      return now - this.lastHitAt() > 200L + this.ping(me) && awaySpeed(me, them) < 0.08;
+      return now - this.lastHitAt() > 200L + this.ping(me) && awaySpeed(me, them) < 0.16;
    }
 
    private int ping(class_746 me) {
@@ -326,6 +494,7 @@ public final class KitBot extends SwordBot {
       this.job = job;
       this.wanted = wanted;
       this.left = left;
+      this.startedAt = System.currentTimeMillis();
       this.age = 0;
       this.clock = 0;
       return true;
@@ -335,9 +504,14 @@ public final class KitBot extends SwordBot {
    private boolean done(class_746 me) {
       this.job = Job.NONE;
       this.aim = null;
-      this.release();
+      this.use(false);
       InventoryUtils.selectSword();
       return false;
+   }
+
+   /** Given up after so many ticks. By the clock: behind a slow picture many ticks come at once, and the crosshair has not moved in between. */
+   private boolean late(int ticks, long now) {
+      return now - this.startedAt > ticks * 50L;
    }
 
    /** Has the item in the hand. False while there is none or it only came there in this tick. */
@@ -364,7 +538,7 @@ public final class KitBot extends SwordBot {
       switch (this.job) {
          case THROW -> {
             this.aim = new float[]{me.method_36454(), DOWN};
-            if (this.age > 16 || this.hotbar(me, this.wanted) < 0) {
+            if (this.late(16, now) || this.hotbar(me, this.wanted) < 0) {
                this.healNext = now + 350L;
                return this.done(me);
             }
@@ -380,27 +554,29 @@ public final class KitBot extends SwordBot {
             }
          }
          case DRINK -> {
-            if (this.age > 45 || !this.wanted.test(me.method_6047()) && this.age > 3 || distance < 6.0) {
+            if (this.late(45, now) || !this.wanted.test(me.method_6047()) && this.age > 3 || distance < 6.0) {
                return this.done(me);
             }
 
             if (ready) {
-               this.mc.field_1690.field_1904.method_23481(true);
+               this.use(true);
             }
          }
          case WEB -> {
             class_1657 them = this.target();
-            if (them == null || this.age > 9 || this.webbed(them) || distance > 4.6) {
+            if (them == null || this.late(9, now) || this.webbed(them) || distance > 4.9) {
                this.webNext = now + (them != null && this.webbed(them) ? (long)(this.webDelay.getValue() * 1000.0) : 700L);
                return this.done(me);
             }
 
-            // He is seen a few ticks late, so the web goes to where he will be, into the middle of that block.
+            // He is seen a few ticks late, so the web goes to where he will be, into the middle of that block. Thrown back by a hit he slows down on the way.
             double late = LATE + Math.min(4.0, this.ping(me) / 50.0);
-            class_243 feet = Mc.pos(them).method_1019(motion(them).method_18805(late, 0.0, late));
+            double slides = awaySpeed(me, them) > 0.05 ? (1.0 - Math.pow(0.8, late)) / 0.2 : late;
+            class_243 feet = Mc.pos(them).method_1019(motion(them).method_18805(slides, 0.0, slides));
             class_2338 cell = class_2338.method_49637(feet.field_1352, Math.floor(feet.field_1351 + 0.05), feet.field_1350);
             this.aim = rotationTo(me.method_33571(), class_243.method_24953(cell).method_1031(0.0, -0.35, 0.0));
-            if (ready && this.clock == 0 && this.settled(me, them, now)) {
+            if (ready && this.clock == 0 && this.settled(me, them, now)
+               && WebAssist.click(me, cell, me.method_33571(), me.method_33571().method_1019(this.sentLook().method_1021(me.method_55754()))) != null) {
                class_3965 spot = WebAssist.click(me, cell, me.method_33571(), Look.end(me.method_55754()));
                if (spot != null) {
                   Look.useOn(spot);
@@ -410,7 +586,7 @@ public final class KitBot extends SwordBot {
          }
          case WATER -> {
             this.aim = new float[]{me.method_36454(), 90.0F};
-            if (this.age > 14) {
+            if (this.late(14, now)) {
                return this.done(me);
             }
 
@@ -428,7 +604,7 @@ public final class KitBot extends SwordBot {
             // The fight goes on while the water runs, so by now it may stand beside it.
             boolean inside = me.method_5829().method_1014(0.1).method_1006(class_243.method_24953(this.water));
             this.aim = inside ? new float[]{me.method_36454(), 90.0F} : rotationTo(me.method_33571(), class_243.method_24953(this.water));
-            if (this.age > 30 || this.age > 3 && this.mc.field_1687.method_8316(this.water).method_15769()) {
+            if (this.late(30, now) || this.age > 3 && this.mc.field_1687.method_8316(this.water).method_15769()) {
                return this.done(me);
             }
 
@@ -443,7 +619,8 @@ public final class KitBot extends SwordBot {
          case PEARL -> {
             class_1657 them = this.target();
             float[] line = them == null ? null : arc(me.method_33571(), Mc.pos(them).method_1019(motion(them).method_1021(distance * 0.8)));
-            if (line == null || this.age > 14) {
+            if (line == null || this.late(24, now)) {
+               this.pearlNext = now + 500L;
                return this.done(me);
             }
 
@@ -451,6 +628,47 @@ public final class KitBot extends SwordBot {
             if (ready && Math.abs(class_3532.method_15393(line[0] - me.method_36454())) < 2.0F && Math.abs(line[1] - me.method_36455()) < 1.5F) {
                Look.useItem();
                return this.done(me);
+            }
+         }
+         case ESCAPE -> {
+            class_243 to = Mc.pos(me).method_1019(class_243.method_1030(0.0F, this.awayYaw).method_1021(26.0));
+            float[] line = arc(me.method_33571(), to);
+            if (line == null || this.late(36, now)) {
+               this.pearlNext = now + 500L;
+               return this.done(me);
+            }
+
+            this.aim = line;
+            if (ready && Math.abs(class_3532.method_15393(line[0] - me.method_36454())) < 6.0F && Math.abs(line[1] - me.method_36455()) < 5.0F) {
+               Look.useItem();
+               this.run(me, now, 6000L);
+               return this.done(me);
+            }
+         }
+         case REFILL -> {
+            if (this.opensAt(me)) {
+               return true;
+            }
+         }
+         case UNDER -> {
+            this.aim = new float[]{me.method_36454(), 89.0F};
+            if (this.late(14, now)) {
+               return this.done(me);
+            }
+
+            if (ready && me.method_36455() > 80.0F) {
+               Look.useItem();
+               return this.done(me);
+            }
+         }
+         case TOTEM -> {
+            if (this.late(10, now) || totem(me.method_6079()) != this.hadTotem) {
+               return this.done(me);
+            }
+
+            if (ready && this.clock == 0) {
+               Press.key(this.mc.field_1690.field_1831);
+               this.clock = 5;
             }
          }
          default -> {
@@ -516,19 +734,15 @@ public final class KitBot extends SwordBot {
          this.blocked = 0;
       }
 
-      this.mc.field_1690.field_1904.method_23481(true);
+      this.use(true);
       return false;
    }
 
    private void lower() {
       if (this.blocking) {
          this.blocking = false;
-         this.release();
+         this.use(false);
       }
-   }
-
-   private void release() {
-      this.mc.field_1690.field_1904.method_23481(this.physical(this.mc.field_1690.field_1904));
    }
 
    // Between fights
@@ -536,7 +750,10 @@ public final class KitBot extends SwordBot {
    @Override
    protected void quiet(class_746 me, long now) {
       this.lower();
-      if (this.job == Job.DRINK) {
+      if (this.job == Job.REFILL) {
+         this.opensAt(me);
+         this.age++;
+      } else if (this.job == Job.DRINK) {
          this.work(me, 100.0, now);
       } else if (this.job != Job.NONE) {
          this.done(me);
@@ -577,25 +794,37 @@ public final class KitBot extends SwordBot {
          return false;
       }
 
-      if (distance > 9.0) {
+      if (distance > 9.0 || this.away() && distance > 5.5) {
          return true;
       }
 
       // In a fight only for what it cannot live without: the last potion is gone, or they have been thrown away.
-      int ready = this.count(me, 0, 9, KitBot::heals);
-      return this.kit() == Kit.NethPot && this.count(me, 9, 36, KitBot::heals) > 0 && (ready == 0 || ready <= 2 && distance > 4.5 && !this.losing(now));
+      int ready = this.count(me, 0, 9, CombatsBot::heals);
+      return this.kit() == Kit.NethPot && this.count(me, 9, 36, CombatsBot::heals) > 0 && (ready == 0 || ready <= 2 && distance > 4.5 && !this.losing(now));
    }
 
    private void open(class_746 me, long now) {
       this.start(Job.REFILL, stack -> false, 1);
-      this.clock = this.refillDelay.getValueInt() + 1;
-      this.mc.method_1507(new class_490(me));
+      this.opensAt(me);
+   }
+
+   /** Comes to a stop first; whoever runs or flies into his inventory goes on gliding in there. */
+   private boolean opensAt(class_746 me) {
+      boolean still = me.method_24828() && Math.hypot(me.method_18798().field_1352, me.method_18798().field_1350) < 0.06;
+      if (still || this.age > 12) {
+         this.age = 0;
+         this.clock = this.refillDelay.getValueInt() + 1;
+         this.mc.method_1507(new class_490(me));
+         return true;
+      }
+
+      return false;
    }
 
    /** The next item to move: the slot it lies in and where it goes. */
    private int[] move(class_746 me) {
       if (me.method_6079().method_7960()) {
-         int totem = this.find(me, stack -> stack.method_31574(class_1802.field_8288));
+         int totem = this.find(me, CombatsBot::totem);
          if (totem >= 0) {
             return new int[]{totem, OFF_HAND};
          }
@@ -604,6 +833,13 @@ public final class KitBot extends SwordBot {
       int empty = this.hotbar(me, class_1799::method_7960);
       if (empty < 0) {
          return null;
+      }
+
+      if (this.totems.getValue() && this.hotbar(me, CombatsBot::totem) < 0) {
+         int spare = this.find(me, CombatsBot::totem);
+         if (spare >= 0) {
+            return new int[]{spare, empty};
+         }
       }
 
       if (this.count(me, 0, 9, stack -> Mc.isSword(stack.method_7909())) == 0) {
@@ -615,8 +851,8 @@ public final class KitBot extends SwordBot {
 
       for (Predicate<class_1799> one : new Predicate[]{
          (Predicate<class_1799>)SwordBot::apple,
-         (Predicate<class_1799>)(stack -> stack.method_31574(class_1802.field_8786)),
-         (Predicate<class_1799>)(stack -> stack.method_31574(class_1802.field_8634)),
+         (Predicate<class_1799>)(CombatsBot::web),
+         (Predicate<class_1799>)(CombatsBot::pearl),
          (Predicate<class_1799>)(stack -> this.strengthens(me, stack))
       }) {
          if (this.hotbar(me, one) < 0) {
@@ -627,7 +863,7 @@ public final class KitBot extends SwordBot {
          }
       }
 
-      int potion = this.find(me, KitBot::heals);
+      int potion = this.find(me, CombatsBot::heals);
       return potion >= 0 ? new int[]{potion, empty} : null;
    }
 
@@ -661,7 +897,7 @@ public final class KitBot extends SwordBot {
 
       int[] move = this.move(me);
       class_1657 them = this.target();
-      boolean pressed = them != null && them.method_5805() && me.method_5739(them) < 3.5 && (this.count(me, 0, 9, KitBot::heals) >= 2 || this.kit() != Kit.NethPot);
+      boolean pressed = them != null && them.method_5805() && me.method_5739(them) < 3.5 && (this.count(me, 0, 9, CombatsBot::heals) >= 2 || this.kit() != Kit.NethPot);
       if (move == null || pressed || ++this.age > 40) {
          me.method_7346();
          this.job = Job.NONE;
@@ -682,19 +918,24 @@ public final class KitBot extends SwordBot {
    }
 
    private enum Job {
-      NONE(""),
-      THROW("Potting"),
-      DRINK("Drinking"),
-      WEB("Webbing them"),
-      WATER("Washes the web away"),
-      SCOOP("Takes the water back"),
-      PEARL("Pearls after them"),
-      REFILL("Refilling");
+      NONE("", ""),
+      THROW("Potting", "Right after its own hit"),
+      DRINK("Drinking", "They are far away"),
+      WEB("Webbing them", "Where they will be next"),
+      WATER("Washes the web away", "Nobody fights in a web"),
+      SCOOP("Takes the water back", "For the next web"),
+      PEARL("Pearls onto them", "They must not heal"),
+      ESCAPE("Pearls away", "To heal where they are not"),
+      UNDER("Pearl under itself", "Ends their combo"),
+      TOTEM("Changes the other hand", "The next hits could kill"),
+      REFILL("Refilling", "Stands still, like anybody");
 
       private final String words;
+      private final String why;
 
-      Job(String words) {
+      Job(String words, String why) {
          this.words = words;
+         this.why = why;
       }
    }
 }

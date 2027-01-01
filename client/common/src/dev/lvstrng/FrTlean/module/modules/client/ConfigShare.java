@@ -348,6 +348,15 @@ public final class ConfigShare extends Module {
       this.result.setValue("Loaded " + many((int)on.values().stream().filter(wanted -> wanted).count(), "module") + ", " + many(changed, "change"));
    }
 
+   private static String[] rename(String[] line, String module, String setting, String now) {
+      line[1] = module;
+      if (line[2].equals(setting)) {
+         line[2] = now;
+      }
+
+      return line;
+   }
+
    /** What was called something else in the codes of older versions. */
    private static String[] renew(String[] line) {
       if (line.length >= 3 && line[1].equals("VFX/White Crystals")) {
@@ -358,6 +367,11 @@ public final class ConfigShare extends Module {
       if (line.length >= 3 && line[1].equals("CLIENT/Theme")) {
          line[1] = "CLIENT/Colors";
          return line;
+      }
+
+      if (line.length >= 3 && (line[1].equals("SWORD/Sword Bot") || line[1].equals("SWORD/Kit Bot"))) {
+         // The two became one: it is on if either was.
+         return line[0].equals("M") && !line[2].equals("1") ? new String[0] : rename(line, "SWORD/Combats Bot", "Pearl Chase", "Pearls");
       }
 
       if (line.length >= 3 && line[1].equals("SPEAR_MACE/Spear Aim")) {
