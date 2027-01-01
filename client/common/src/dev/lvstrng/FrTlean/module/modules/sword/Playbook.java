@@ -54,7 +54,7 @@ public final class Playbook {
    private static final Page LIGHT = new Page(0.0, 3.7, 2.8, -1.0, 1.75, 4.35, false, 1, 2.9, 8.0, 1.5);
    private static final Page HEAVY = new Page(0.25, 3.5, 2.6, 3.7, 2.1, 3.6, true, 2, 2.3, 8.0, 0.0);
    /** Against netherite a fight lasts long, and every crit counts more than the next hit in a row. */
-   private static final Page POTS = new Page(0.25, 4.0, 2.6, 3.7, 2.1, 3.6, true, 4, 2.3, 0.0, 1.9);
+   private static final Page POTS = new Page(0.25, 4.0, 2.6, 3.7, 2.1, 3.6, true, 4, 2.3, 0.0, 0.0);
    private static final double HEAVY_FROM = 1.2;
    /** From the middle of one player to the other when the crosshair just reaches. */
    static final double REACH = 3.25;
@@ -71,7 +71,7 @@ public final class Playbook {
    private boolean open;
    /** More crits: in so many of the exchanges he goes for one although their sword could come first. */
    private static final double BOLD = 0.15;
-   private static final double BOLD_POTS = 0.5;
+   private static final double BOLD_POTS = 0.8;
    private boolean bold;
    /** Hits in a row without one of theirs. */
    private int run;

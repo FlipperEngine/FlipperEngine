@@ -5,6 +5,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.ProcessBuilder.Redirect;
+import java.net.StandardProtocolFamily;
+import java.net.UnixDomainSocketAddress;
+import java.nio.channels.Channels;
+import java.nio.channels.SocketChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,6 +27,7 @@ public final class DiscordNotes {
    private static final Pattern SERVER = Pattern.compile("\\(#[^()]*.*\\)\\s*$");
    private static final Pattern APPS = Pattern.compile("discord|vesktop|vencord|legcord|armcord|webcord|equibop|abaddon");
    private static final Pattern SITE = Pattern.compile("^(<a [^>]*>)?(https?://)?(www\\.)?((ptb|canary)\\.)?discord\\.com/?(</a>)?\\s*", Pattern.CASE_INSENSITIVE);
+   static final String RULE = "type='method_call',interface='org.freedesktop.Notifications',member='Notify'";
    private final BiConsumer<String, String> hears;
    private volatile Thread thread;
    private volatile Process process;
@@ -97,8 +102,25 @@ public final class DiscordNotes {
    }
 
    private void linux() throws IOException {
+      // A launcher in a sandbox keeps the bus away from the game. The injector then leaves a relay outside.
+      String folder = System.getProperty("flipperv2.folder");
+      Path relay = folder == null ? null : Path.of(folder, Relay.notes(Long.toString(ProcessHandle.current().pid())));
+      if (relay != null && Files.exists(relay)) {
+         try (SocketChannel channel = SocketChannel.open(StandardProtocolFamily.UNIX)) {
+            channel.connect(UnixDomainSocketAddress.of(relay));
+            this.hear(Channels.newInputStream(channel));
+            return;
+         } catch (IOException e) {
+            if (!this.runs()) {
+               return;
+            }
+
+            // It is gone, so the game listens for itself
+         }
+      }
+
       try (Bus bus = new Bus()) {
-         bus.listen("type='method_call',interface='org.freedesktop.Notifications',member='Notify'");
+         bus.listen(RULE);
          this.problem = null;
 
          while (this.runs()) {
@@ -106,6 +128,26 @@ public final class DiscordNotes {
             List<Object> note = bus.hear("Notify", "susss", 60000L);
             if (note != null) {
                this.note((String)note.get(0), (String)note.get(3), (String)note.get(4), true);
+            }
+         }
+      }
+   }
+
+   /** What another program tells, a line each time: M for a notification, R for all is well, D for not allowed, X for not possible. */
+   private void hear(InputStream from) throws IOException {
+      try (BufferedReader in = new BufferedReader(new InputStreamReader(from, StandardCharsets.UTF_8))) {
+         String line;
+
+         while (this.runs() && (line = in.readLine()) != null) {
+            String[] parts = line.split("\t", -1);
+            if (parts[0].equals("M") && parts.length == 4) {
+               this.note(text(parts[1]), text(parts[2]), text(parts[3]), false);
+            } else if (parts[0].equals("R")) {
+               this.problem = null;
+            } else if (parts[0].equals("D")) {
+               this.problem = "Turn on notification access in the Windows privacy settings";
+            } else if (parts[0].equals("X")) {
+               this.problem = "Your system does not show its notifications";
             }
          }
       }
@@ -126,21 +168,8 @@ public final class DiscordNotes {
             .start();
          this.process = asked;
 
-         try (BufferedReader in = new BufferedReader(new InputStreamReader(asked.getInputStream(), StandardCharsets.UTF_8))) {
-            String line;
-
-            while (this.runs() && (line = in.readLine()) != null) {
-               String[] parts = line.split("\t", -1);
-               if (parts[0].equals("M") && parts.length == 4) {
-                  this.note(text(parts[1]), text(parts[2]), text(parts[3]), false);
-               } else if (parts[0].equals("R")) {
-                  this.problem = null;
-               } else if (parts[0].equals("D")) {
-                  this.problem = "Turn on notification access in the Windows privacy settings";
-               } else if (parts[0].equals("X")) {
-                  this.problem = "This Windows does not show its notifications";
-               }
-            }
+         try {
+            this.hear(asked.getInputStream());
          } finally {
             // Without anyone to talk to it ends by itself
             asked.getOutputStream().close();
@@ -156,18 +185,24 @@ public final class DiscordNotes {
       return new String(Base64.getDecoder().decode(packed), StandardCharsets.UTF_8);
    }
 
+   /** Whether it is a direct message from Discord, in its app or in a browser. */
+   static boolean direct(String app, String title, String words) {
+      return (APPS.matcher(app.toLowerCase(Locale.ROOT)).find() || SITE.matcher(words).find()) && !title.isBlank() && !SERVER.matcher(title).find();
+   }
+
+   /** Without the marks a desktop allows in the words of a notification. */
+   static String plain(String words) {
+      return words.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'").replace("&amp;", "&");
+   }
+
    private void note(String app, String title, String words, boolean marked) {
-      boolean site = SITE.matcher(words).find();
-      if (!APPS.matcher(app.toLowerCase(Locale.ROOT)).find() && !site || title.isBlank() || SERVER.matcher(title).find()) {
+      if (!direct(app, title, words)) {
          return;
       }
 
-      if (site) {
-         words = SITE.matcher(words).replaceFirst("");
-      }
-
+      words = SITE.matcher(words).replaceFirst("");
       if (marked) {
-         words = words.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'").replace("&amp;", "&");
+         words = plain(words);
       }
 
       // Some desktops pass a notification on to themselves, and it comes by twice.

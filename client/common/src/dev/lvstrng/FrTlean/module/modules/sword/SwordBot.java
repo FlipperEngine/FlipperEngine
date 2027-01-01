@@ -105,6 +105,7 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
    private float awaitedHealth;
    private double awaitedDistance;
    private int awaitedTicks;
+   private int unseenHits;
    /** Own health over the last ticks, newest first, to tell what a hit took */
    private final float[] health = new float[6];
    private int hurtTicks;
@@ -170,6 +171,14 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
    private final List<Module> pausedModules = new ArrayList<>();
    private long lastNanos;
    private float engage;
+   /** Degrees a second: how fast the view turns, and how fast its goal moves. */
+   private float turnYaw;
+   private float turnPitch;
+   private float goalYaw;
+   private float goalPitch;
+   private float lastYaw;
+   private float lastPitch;
+   private boolean goalKnown;
    private float speed;
    private float speedTarget;
    private long speedNext;
@@ -299,6 +308,10 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
       return this.ourHitAt;
    }
 
+   protected final double swordIn(class_746 me) {
+      return ticksTo(me, (float)this.needed());
+   }
+
    protected final double theirSwordIn(long now) {
       return this.theirTicks(now);
    }
@@ -324,6 +337,8 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
       this.theyJumpReset = 0;
       this.lastMove = null;
       this.engage = 0.0F;
+      this.goalKnown = false;
+      this.turnYaw = this.turnPitch = 0.0F;
       this.lastNanos = 0L;
       this.speed = this.aimSpeed.getRandomValueFloat();
       this.speedTarget = this.speed;
@@ -510,6 +525,7 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
          boolean flinches = this.target.field_6235 > 0 && this.awaitedTicks > 1 || lost > 0.3F;
          if (flinches && this.awaitedTicks >= 3) {
             boolean unseen = lost < 0.3F;
+            this.unseenHits = unseen ? this.unseenHits + 1 : 0;
             double damage = unseen ? this.awaitedHit : lost;
             this.dealt = this.mind.dealt(this.awaited, this.awaitedHit, this.hitOf(me, this.target, true), damage, me.method_5739(this.target) - this.awaitedDistance);
             this.dealtAt = now;
@@ -558,16 +574,50 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
       return false;
    }
 
-   /** Something that cannot wait for the apple. */
-   protected boolean dying(class_746 me) {
+   /** How full the attack bar has to be for the next hit. */
+   protected double needed() {
+      return this.needCharge;
+   }
+
+   /** One hit or two more and it is over: whoever leaves now only gives them the time to heal. */
+   protected boolean finishes(class_746 me) {
       return false;
+   }
+
+   /** Whether the server lets him see their real health: hits that landed took something from it. */
+   protected final boolean seesHealth() {
+      return this.unseenHits < 2;
+   }
+
+   /** Something that cannot wait for the apple. */
+   protected boolean urgent(class_746 me) {
+      return false;
+   }
+
+   /** Was nearly dead: an apple now, whatever they do. */
+   protected boolean recovers(class_746 me) {
+      return false;
+   }
+
+   /** Whether the view has to be somewhere else soon. */
+   protected boolean hurries() {
+      return false;
+   }
+
+   /** An apple is down. */
+   protected void ate() {
    }
 
    private boolean snack(class_746 me, double distance, long now) {
       if (this.eating) {
-         if (now > this.eatUntil || me.method_6079().method_7947() < this.apples || !apple(me.method_6079()) || this.dying(me)) {
+         boolean down = me.method_6079().method_7947() < this.apples;
+         if (now > this.eatUntil || down || !apple(me.method_6079()) || this.urgent(me)) {
             this.stopEating();
-            this.eatNext = now + 6000L;
+            this.eatNext = now + (down ? 6000L : this.urgent(me) ? 0L : 2500L);
+            if (down) {
+               this.ate();
+            }
+
             return false;
          }
 
@@ -575,7 +625,7 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
          return true;
       }
 
-      if (now < this.eatNext || me.method_6067() > 0.0F || this.dying(me) || !Mc.isSword(me.method_6047().method_7909()) || !this.canEat(me, distance, now)) {
+      if (this.urgent(me) || !this.recovers(me) && (now < this.eatNext || me.method_6067() > 0.0F || !Mc.isSword(me.method_6047().method_7909()) || !this.canEat(me, distance, now))) {
          return false;
       }
 
@@ -589,17 +639,33 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
 
    /** Steps back and eats when low. True while it is at it. */
    private boolean eat(class_746 me, double distance, long now) {
-      if (this.eating ? this.snacking : this.snacks(me)) {
+      if (this.finishes(me) && (!this.eating || now < this.eatUntil - 1300L)) {
+         // Not with an apple half down, that would be for nothing.
+         if (this.eating) {
+            this.stopEating();
+            this.eatNext = now;
+         }
+
+         return false;
+      }
+
+      boolean recovers = this.recovers(me);
+      if (this.eating ? this.snacking : this.snacks(me) || recovers && apple(me.method_6079())) {
          return this.snack(me, distance, now);
       }
 
       boolean holds = apple(me.method_6047());
       if (this.eating) {
-         boolean done = now > this.eatUntil || !holds && now > this.eatNext;
+         boolean down = holds && me.method_6047().method_7947() < this.apples || !holds && now > this.eatNext && this.hotbar(me, SwordBot::apple) < 0;
+         boolean done = now > this.eatUntil || down || !holds && now > this.eatNext || this.urgent(me);
          // Not while they stand right here and it has not begun yet
          if (done) {
             this.stopEating();
-            this.eatNext = now + 2500L;
+            this.eatNext = this.urgent(me) ? now : now + 2500L;
+            if (down) {
+               this.ate();
+            }
+
             return false;
          }
 
@@ -610,7 +676,7 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
          return true;
       }
 
-      if (!this.eats() || this.eatAt.getValue() <= 0.0 || now < this.eatNext || healthOf(me) > this.eatAt.getValue() || !this.canEat(me, distance, now)) {
+      if (!recovers && (now < this.eatNext || !this.eats() || this.eatAt.getValue() <= 0.0 || healthOf(me) > this.eatAt.getValue() || !this.canEat(me, distance, now))) {
          return false;
       }
 
@@ -619,6 +685,7 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
          return false;
       }
 
+      this.apples = me.method_31548().method_5438(slot).method_7947();
       Press.hotbar(slot);
       this.eating = true;
       this.eatNext = now + 250L;
@@ -670,7 +737,7 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
 
    /** Wants to be alone for a moment: low, with something to eat. */
    protected final boolean hungry(class_746 me, long now) {
-      return this.eats() && this.eatAt.getValue() > 0.0 && now >= this.eatNext && healthOf(me) <= this.eatAt.getValue() && this.hotbar(me, SwordBot::apple) >= 0;
+      return this.eats() && !this.finishes(me) && this.eatAt.getValue() > 0.0 && now >= this.eatNext && healthOf(me) <= this.eatAt.getValue() && this.hotbar(me, SwordBot::apple) >= 0;
    }
 
    /** An axe through a raised shield. True while it is at it. */
@@ -972,6 +1039,7 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
          this.theirItem = var6 == null ? null : var6.method_6047().method_7909();
          this.mind = var6 == null ? this.mind : this.minds.computeIfAbsent(var6.method_5667(), id -> new SwordMind());
          this.awaited = null;
+         this.unseenHits = 0;
          this.dealt = null;
          this.took = null;
          this.hurtTicks = 0;
@@ -1029,7 +1097,7 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
 
    /** A full sword takes a sixth more than one at 0.91; the tick for it is free while they cannot answer. */
    private boolean charged(class_746 me, float charge, long now) {
-      return charge >= 0.99F || charge >= this.needCharge && this.theirTicks(now) < 1.5 && me.method_5739(this.target) < 3.4 && !this.comboing(now);
+      return charge >= 0.99F || charge >= this.needed() && this.theirTicks(now) < 1.5 && me.method_5739(this.target) < 3.4 && !this.comboing(now);
    }
 
    /** Since when the sight has stayed on them, near enough to be next. */
@@ -1096,7 +1164,7 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
       this.book.pots(this.pots());
       this.order = this.book.next(
          new Playbook.Sight(
-            distance, ticksTo(me, (float)this.needCharge), this.theirTicks(now), me.method_24828(), up, this.height(me), falling, this.sprintTicks > 0, me.method_18798().method_1026(to), -theirs.method_1026(to),
+            distance, ticksTo(me, (float)this.needed()), this.theirTicks(now), me.method_24828(), up, this.height(me), falling, this.sprintTicks > 0, me.method_18798().method_1026(to), -theirs.method_1026(to),
             this.target.method_24828(), this.height(this.target), theirs.field_1351, fresh, worth, this.dives(me, distance)
          ),
          heavy, this.uppercuts.getValue(), this.critsAllowed(), Human.chance(this.jumpReset.getValue() / 100.0)
@@ -1107,7 +1175,7 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
       this.press(me, keys);
       // Asked in every tick: whoever looks at them already needs no time to see them.
       boolean aimed = this.aims(me, now);
-      if (free && aimed && this.order.hit() && !this.jumpNow && me.method_7261(0.5F) >= (this.fleeting(me, distance, now) ? Math.min(0.91, this.needCharge) : this.needCharge)) {
+      if (free && aimed && this.order.hit() && !this.jumpNow && me.method_7261(0.5F) >= (this.fleeting(me, distance, now) ? Math.min(0.91, this.needed()) : this.needed())) {
          boolean crit = falling && this.sprintTicks == 0;
          this.hit(me, crit ? SwordBot.Move.PCRIT : me.method_24828() ? SwordBot.Move.SPRINT : up > 0.0 ? SwordBot.Move.UPPERCUT : SwordBot.Move.FALL_SPRINT);
          // What comes after the hit is the next play, not this one's business.
@@ -1242,7 +1310,7 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
          } else if (var4 - this.missAt < 350L) {
             var11 = true;
          } else if (this.comboing(var4) && var2 > 2.6) {
-            boolean var22 = var7 >= this.needCharge - 0.22F;
+            boolean var22 = var7 >= this.needed() - 0.22F;
             if (var22) {
                this.spacingBack = false;
                var11 = var2 > 1.5;
@@ -1641,13 +1709,61 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
          this.engage = approach(this.engage, 1.0F, var2, 7.0F);
          float var14 = class_3532.method_15393(var13[0] - var3.method_36454());
          float var15 = var13[1] - var3.method_36455();
-         float most = (110.0F + 75.0F * this.speed) * var2 * 3.0F;
-         SwordAimAssist.turn(
-            var3, Math.max(-most, Math.min(most, var14)), Math.max(-most, Math.min(most, var15)), this.speed * this.engage, this.speed * this.engage, SwordAimAssist.LerpMode.Normal, var2
-         );
+         this.turn(var3, var14, var15, var2);
       } else {
+         this.turnYaw = this.turnPitch = this.goalYaw = this.goalPitch = 0.0F;
+         this.goalKnown = false;
          this.engage = approach(this.engage, 0.0F, var2, 9.0F);
       }
+   }
+
+   /**
+    * Turns like a hand: it picks up speed, slows down before it is there and goes along with whoever moves, without a jerk when the goal changes. In small steps, so
+    * that it is the same turn with few pictures a second and with many.
+    */
+   private void turn(class_746 me, float offYaw, float offPitch, float delta) {
+      if (delta <= 0.0F) {
+         return;
+      }
+
+      float atYaw = me.method_36454() + offYaw;
+      float atPitch = me.method_36455() + offPitch;
+      float byYaw = class_3532.method_15393(atYaw - this.lastYaw);
+      float byPitch = atPitch - this.lastPitch;
+      // Another goal is no movement of the one before.
+      if (this.goalKnown && Math.abs(byYaw) < 20.0F && Math.abs(byPitch) < 20.0F) {
+         this.goalYaw = approach(this.goalYaw, byYaw / delta, delta, 30.0F);
+         this.goalPitch = approach(this.goalPitch, byPitch / delta, delta, 30.0F);
+      } else {
+         this.goalYaw = this.goalPitch = 0.0F;
+      }
+
+      this.goalKnown = true;
+      this.lastYaw = atYaw;
+      this.lastPitch = atPitch;
+      int steps = Math.max(1, (int)Math.ceil(delta / 0.002F));
+      float time = delta / steps;
+      float yaw = 0.0F;
+      float pitch = 0.0F;
+
+      for (int i = 0; i < steps; i++) {
+         this.turnYaw = this.pace(this.turnYaw, this.goalYaw, offYaw + this.goalYaw * time * i - yaw, time);
+         this.turnPitch = this.pace(this.turnPitch, this.goalPitch, offPitch + this.goalPitch * time * i - pitch, time);
+         yaw += this.turnYaw * time;
+         pitch += this.turnPitch * time;
+      }
+
+      me.method_36456(me.method_36454() + yaw);
+      me.method_36457(class_3532.method_15363(me.method_36455() + pitch, -90.0F, 90.0F));
+   }
+
+   /** The speed a moment later: that of the goal, and more the further it is away, but never more than can still be stopped in time. */
+   private float pace(float speed, float goal, float off, float time) {
+      float strong = this.speed * Math.max(0.1F, this.engage) * (this.hurries() ? 1.6F : 1.0F);
+      float far = Math.abs(off);
+      float wanted = goal + Math.signum(off) * Math.min(48.0F * strong, Math.min(1.3F * strong * far, (float)Math.sqrt(480.0F * strong * far)));
+      float most = 480.0F * strong * time;
+      return speed + Math.max(-most, Math.min(most, (wanted - speed) * (1.0F - (float)Math.exp(-60.0F * time))));
    }
 
    private class_243 aimPoint(class_746 var1, class_1657 var2, class_243 var3, class_243 var4) {

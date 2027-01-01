@@ -46,8 +46,8 @@ public final class CombatsBot extends SwordBot {
    private static final float DOWN = 86.0F;
    private final ModeSetting<Kit> kit = new ModeSetting<>(EncryptedString.of("Kit"), Kit.Auto, Kit.class)
       .setDescription(EncryptedString.of("Auto looks at what you carry: healing potions are NethPot; cobwebs, a shield or pearls are DiaSMP; anything else is Sword"));
-   private final NumberSetting healAt = new NumberSetting(EncryptedString.of("Pot At Health"), 2.0, 19.0, 15.0, 1.0)
-      .setDescription(EncryptedString.of("Throws healing potions under you at this health (2 = one heart), right after a hit of its own. Below half of it, at once"));
+   private final NumberSetting healAt = new NumberSetting(EncryptedString.of("Pot At Health"), 2.0, 19.0, 13.0, 1.0)
+      .setDescription(EncryptedString.of("At this health (2 = one heart) it steps away from them, throws healing potions at the ground and comes back. Below half of it, at once. Not when a hit or two more would end it"));
    private final BooleanSetting buffs = new BooleanSetting(EncryptedString.of("Keep Effects"), true)
       .setDescription(EncryptedString.of("Throws or drinks strength and speed again when they run out and there is room for it"));
    private final BooleanSetting refill = new BooleanSetting(EncryptedString.of("Refill"), true)
@@ -65,9 +65,11 @@ public final class CombatsBot extends SwordBot {
    private final BooleanSetting pearls = new BooleanSetting(EncryptedString.of("Pearls"), true)
       .setDescription(EncryptedString.of("Goes after somebody who is far away or heals, gets away when low, and breaks a combo with a pearl under itself"));
    private final BooleanSetting totems = new BooleanSetting(EncryptedString.of("Totems"), true)
-      .setDescription(EncryptedString.of("Keeps a totem ready in the hotbar and puts it into the other hand when one popped or the next hits could kill. In NethPot that hand holds golden apples to eat until then"));
+      .setDescription(EncryptedString.of("Keeps a totem ready in the hotbar and puts it into the other hand when one popped or the next hits could kill. In NethPot it then heals at once: two potions if there are any, and a golden apple. Until then that hand holds golden apples to eat"));
    private final BooleanSetting getAway = new BooleanSetting(EncryptedString.of("Get Away"), true)
       .setDescription(EncryptedString.of("Turns and runs to heal or refill, but only with a head start: a pearl, a web, or right after a hit that threw them back"));
+   private final NumberSetting response = new NumberSetting(EncryptedString.of("NethPot Response"), 91.0, 100.0, 92.0, 1.0)
+      .setDescription(EncryptedString.of("Only for NethPot: hits the moment it gets the chance, once the attack bar is this full in percent. Sword and DiaSMP go by Hit Charge"));
    /** Health at which it goes to eat, and the least with which it lands from a pearl: that fall takes up to five. */
    private static final float LEAVES = 8.0F;
    private static final float FALL = 6.0F;
@@ -95,12 +97,20 @@ public final class CombatsBot extends SwordBot {
    private float awayYaw;
    private long totemNext;
    private boolean potted;
+   /** Nearly dead: first the totem, then potions and an apple, and only then the fight goes on. */
+   private boolean recovering;
+   private long recoverUntil;
+   /** A splash potion heals everybody within four blocks, and breaks a little ahead of where he looks. */
+   private static final double CLEAR = 3.3;
+   private boolean runs;
+   private long runUntil;
+   private long turnsUntil;
 
    public CombatsBot() {
       super("Combats Bot", "Fights on its own with what you carry: Sword, NethPot or DiaSMP. Set a key under Keybind to turn it on and off", 11.0);
       this.addSettings(
          new Setting[]{
-            this.kit, this.healAt, this.buffs, this.refill, this.refillDelay, this.webs, this.webDelay, this.leaveWebs, this.shield, this.pearls, this.totems, this.getAway
+            this.kit, this.healAt, this.buffs, this.refill, this.refillDelay, this.webs, this.webDelay, this.leaveWebs, this.shield, this.pearls, this.totems, this.getAway, this.response
          }
       );
    }
@@ -112,6 +122,7 @@ public final class CombatsBot extends SwordBot {
       this.water = null;
       this.blocking = false;
       this.potted = false;
+      this.recovering = false;
       this.healNext = this.buffNext = this.webNext = this.waterNext = this.shieldNext = this.pearlNext = this.refillNext = this.awayNext = this.awayUntil = this.totemNext = 0L;
       super.onEnable();
    }
@@ -258,9 +269,8 @@ public final class CombatsBot extends SwordBot {
 
    @Override
    protected boolean backsOff(class_746 me, double distance) {
-      // Out of the splash: a potion heals everybody around it.
       // And not away from the water it wants back.
-      return this.job == Job.THROW && distance < 2.6 || this.job == Job.DRINK || this.job == Job.WATER;
+      return this.job == Job.DRINK || this.job == Job.WATER;
    }
 
    @Override
@@ -290,6 +300,10 @@ public final class CombatsBot extends SwordBot {
 
    /** Something to do for which they have to be away, and that is worth the way. */
    private boolean wantsAway(class_746 me, long now) {
+      if (this.finishes(me)) {
+         return false;
+      }
+
       if (this.kit() == Kit.NethPot) {
          return this.count(me, 0, 9, CombatsBot::heals) == 0 && this.count(me, 9, 36, CombatsBot::heals) > 0 && me.method_6032() < 14.0F;
       }
@@ -325,6 +339,12 @@ public final class CombatsBot extends SwordBot {
          return new Steer(false, false, 0, false, false);
       }
 
+      if (this.job == Job.THROW && this.runs) {
+         boolean turned = Math.abs(class_3532.method_15393(this.awayYaw - me.method_36454())) < 70.0F;
+         // No further than it takes.
+         return new Steer(turned && distance < CLEAR + 0.3, !turned && distance < CLEAR, 0, false, turned);
+      }
+
       if (this.away()) {
          boolean healed = me.method_6032() >= me.method_6063() - 5.0F && !this.wantsAway(me, now) && !this.hungry(me, now) && !this.isEating();
          boolean caught = now - this.awaySince > 900L && distance < 4.2 && this.job == Job.NONE || this.webbed(me);
@@ -355,11 +375,19 @@ public final class CombatsBot extends SwordBot {
 
    @Override
    protected boolean support(class_746 me, double distance, long now) {
-      if (this.job != Job.NONE) {
+      Kit kit = this.kit();
+      if (kit != Kit.Sword && this.dying(me)) {
+         this.recovering = true;
+         this.recoverUntil = now + 6000L;
+      } else if (now > this.recoverUntil) {
+         this.recovering = false;
+      }
+
+      // The totem comes before the potion that is already in the hand.
+      if (this.job != Job.NONE && !(this.job == Job.THROW && this.urgent(me))) {
          return this.work(me, distance, now);
       }
 
-      Kit kit = this.kit();
       if (kit == Kit.Sword) {
          return false;
       }
@@ -375,7 +403,16 @@ public final class CombatsBot extends SwordBot {
          class_1799 potion = me.method_31548().method_5438(this.hotbar(me, CombatsBot::heals));
          float missing = me.method_6063() - me.method_6032();
          int each = healing(potion);
-         return this.start(Job.THROW, CombatsBot::heals, missing > each * 1.35F ? 2 : 1) && this.work(me, distance, now);
+         return this.toss(me, CombatsBot::heals, this.recovering || missing > each * 1.35F ? 2 : 1, distance, now);
+      }
+
+      if (this.finishes(me)) {
+         this.awayUntil = 0L;
+         return this.pearled(me, distance, charge, now) || this.guard(me, distance, charge, now);
+      }
+
+      if (this.recovering && this.applesLeft(me)) {
+         return false;
       }
 
       if (this.pearled(me, distance, charge, now) || kit == Kit.DiaSMP && this.support(me, distance, charge, now)) {
@@ -391,7 +428,7 @@ public final class CombatsBot extends SwordBot {
          if (this.hotbar(me, stack -> splash(stack) && this.strengthens(me, stack)) >= 0) {
             // One at a time: until the first one works the second would be the same again, and wasted.
             this.buffNext = now + 600L + 2L * this.ping(me);
-            return this.start(Job.THROW, stack -> splash(stack) && this.strengthens(me, stack), 1) && this.work(me, distance, now);
+            return this.toss(me, stack -> splash(stack) && this.strengthens(me, stack), 1, distance, now);
          }
 
          if (distance > 14.0 && this.drink(me)) {
@@ -409,7 +446,7 @@ public final class CombatsBot extends SwordBot {
 
    /** Whether the other hand should hold something else: a totem before the next hits could kill, the shield again when that is over. */
    private boolean wantsSwap(class_746 me, float charge, long now) {
-      if (!this.totems.getValue() || now < this.totemNext) {
+      if (!this.totems.getValue() || now < this.totemNext || this.recovering && totem(me.method_6079())) {
          return false;
       }
 
@@ -426,7 +463,7 @@ public final class CombatsBot extends SwordBot {
          return this.shield.getValue() && !this.low(me) && me.method_6032() > 13.0F && charge < 0.4F && this.hotbar(me, stack -> stack.method_31574(class_1802.field_8255)) >= 0;
       }
 
-      return this.hotbar(me, CombatsBot::totem) >= 0 && (other.method_7960() || this.low(me));
+      return this.hotbar(me, CombatsBot::totem) >= 0 && (other.method_7960() || this.low(me) || this.dying(me));
    }
 
    /** NethPot, with golden apples in the other hand or ready to go there. */
@@ -440,8 +477,27 @@ public final class CombatsBot extends SwordBot {
       return this.kit() == Kit.NethPot && SwordBot.apple(me.method_6079()) && (me.method_6032() > this.healAt.getValue() || this.hotbar(me, CombatsBot::heals) < 0);
    }
 
+   private boolean applesLeft(class_746 me) {
+      return SwordBot.apple(me.method_6079()) || this.hotbar(me, SwordBot::apple) >= 0;
+   }
+
    @Override
-   protected boolean dying(class_746 me) {
+   protected boolean recovers(class_746 me) {
+      // Potions first: they work at once.
+      return this.recovering && this.job == Job.NONE && !this.finishes(me) && (me.method_6032() > this.healAt.getValue() || this.hotbar(me, CombatsBot::heals) < 0);
+   }
+
+   @Override
+   protected void ate() {
+      this.recovering = false;
+   }
+
+   @Override
+   protected boolean urgent(class_746 me) {
+      return this.totems.getValue() && this.kit() != Kit.Sword && this.dying(me) && !totem(me.method_6079()) && this.hotbar(me, CombatsBot::totem) >= 0;
+   }
+
+   private boolean dying(class_746 me) {
       return healthOf(me) <= Math.max(Math.min(6.0, this.healAt.getValue() / 2.0), this.theirHit(me, true) * 1.3);
    }
 
@@ -474,13 +530,56 @@ public final class CombatsBot extends SwordBot {
       return false;
    }
 
+   /** So many of his hits it takes until they are down, crits and plain ones mixed. */
+   private int hitsForThem(class_746 me) {
+      double hit = (this.hitOf(me, this.target(), false) + this.hitOf(me, this.target(), true)) * 0.45;
+      return (int)Math.ceil(healthOf(this.target()) / Math.max(0.1, hit));
+   }
+
+   /** So many of their best hits he still survives. */
+   private int hitsForMe(class_746 me) {
+      return (int)((healthOf(me) - 0.01) / Math.max(0.1, this.theirHit(me, true)));
+   }
+
+   @Override
+   protected boolean finishes(class_746 me) {
+      class_1657 them = this.target();
+      if (them == null || !them.method_5805() || this.kit() == Kit.Sword || !this.seesHealth() || totem(them.method_6079()) || totem(them.method_6047())) {
+         return false;
+      }
+
+      int left = this.hitsForThem(me);
+      int mine = this.hitsForMe(me);
+      return left <= 1 ? mine >= 1 || this.swordIn(me) < this.theirSwordIn(System.currentTimeMillis()) : left == 2 ? mine >= 2 : left == 3 && mine >= 4;
+   }
+
+   @Override
+   protected double needed() {
+      // The bar fills in ticks: 92 is the first one of a sword in which a crit and a sprint hit count.
+      return this.kit() == Kit.NethPot ? this.response.getValue() / 100.0 - 0.001 : super.needed();
+   }
+
+   @Override
+   protected boolean hurries() {
+      return this.job == Job.THROW || System.currentTimeMillis() < this.turnsUntil;
+   }
+
    private boolean needsPotion(class_746 me, float charge, long now) {
+      if (this.finishes(me)) {
+         return false;
+      }
+
       if (now < this.healNext || me.method_6032() > this.healAt.getValue() || this.hotbar(me, CombatsBot::heals) < 0) {
          return false;
       }
 
       if (me.method_6032() <= this.healAt.getValue() / 2.0) {
          return true;
+      }
+
+      // Well ahead in hits: on with it instead of a pause in which they heal.
+      if (this.seesHealth() && !totem(this.target().method_6079()) && this.hitsForMe(me) >= this.hitsForThem(me) + 2) {
+         return false;
       }
 
       // Another item in the hand empties the attack bar, so the best moment is the one after a hit. And the splash heals them too if they stand in it.
@@ -546,8 +645,20 @@ public final class CombatsBot extends SwordBot {
       return true;
    }
 
+   /** Throws potions under himself. With them near he runs a few blocks first: the splash would do them just as much good. */
+   private boolean toss(class_746 me, Predicate<class_1799> wanted, int many, double distance, long now) {
+      this.runs = distance < CLEAR + 0.8;
+      this.awayYaw = this.runs ? this.wayOut(me) : me.method_36454();
+      this.runUntil = now + (this.dying(me) ? 450L : 700L);
+      return this.start(Job.THROW, wanted, many) && this.work(me, distance, now);
+   }
+
    /** Back to the sword. */
    private boolean done(class_746 me) {
+      if (this.job == Job.THROW) {
+         this.turnsUntil = System.currentTimeMillis() + 350L;
+      }
+
       this.job = Job.NONE;
       this.aim = null;
       this.use(false);
@@ -583,13 +694,19 @@ public final class CombatsBot extends SwordBot {
       boolean ready = this.holds(me);
       switch (this.job) {
          case THROW -> {
-            this.aim = new float[]{me.method_36454(), DOWN};
-            if (this.late(16, now) || this.hotbar(me, this.wanted) < 0) {
+            boolean clear = !this.runs || distance > CLEAR || now > this.runUntil;
+            this.aim = new float[]{this.runs ? this.awayYaw : me.method_36454(), DOWN};
+            if (clear && this.runs) {
+               // He stays at it, should they come near again.
+               this.runUntil = 0L;
+            }
+
+            if (this.late(this.runs ? 26 : 16, now) || this.hotbar(me, this.wanted) < 0) {
                this.healNext = now + 350L;
                return this.done(me);
             }
 
-            if (ready && this.clock == 0 && me.method_36455() > 70.0F) {
+            if (ready && clear && this.clock == 0 && me.method_36455() > 70.0F && (!this.runs || Math.abs(class_3532.method_15393(this.awayYaw - me.method_36454())) < 60.0F)) {
                Look.useItem();
                this.clock = 1;
                if (--this.left <= 0) {
@@ -797,6 +914,7 @@ public final class CombatsBot extends SwordBot {
    protected void quiet(class_746 me, long now) {
       this.lower();
       this.potted = false;
+      this.recovering = false;
       if (this.job == Job.REFILL) {
          this.opensAt(me);
          this.age++;
@@ -971,7 +1089,7 @@ public final class CombatsBot extends SwordBot {
 
    private enum Job {
       NONE("", ""),
-      THROW("Potting", "Right after its own hit"),
+      THROW("Potting", "Away from them, at the ground"),
       DRINK("Drinking", "They are far away"),
       WEB("Webbing them", "Where they will be next"),
       WATER("Washes the web away", "Nobody fights in a web"),

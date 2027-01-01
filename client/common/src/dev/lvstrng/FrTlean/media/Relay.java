@@ -6,6 +6,7 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.StandardProtocolFamily;
 import java.net.UnixDomainSocketAddress;
+import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
@@ -14,13 +15,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Base64;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 /**
- * A program of its own, next to a game whose launcher runs in a sandbox. It tells the game what plays and passes on play, next, previous and seek. The game gets
- * nothing else of what is outside its sandbox. It ends with the game.
+ * A program of its own, next to a game whose launcher runs in a sandbox. It tells the game what plays and passes on play, next, previous and seek. While the game
+ * asks for it, it also passes on the notifications of direct messages from Discord. The game gets nothing else of what is outside its sandbox. It ends with the game.
  */
 public final class Relay {
    private Relay() {
@@ -30,15 +32,35 @@ public final class Relay {
       return "media-" + gamePid + ".sock";
    }
 
-   /** The game's process number and the path of the socket, both as seen from out here. */
+   public static String notes(String gamePid) {
+      return "notes-" + gamePid + ".sock";
+   }
+
+   /** The game's process number and the paths of the sockets for what plays and for notifications, all as seen from out here. */
    public static void main(String[] args) throws IOException {
-      Path socket = Path.of(args[1]);
       ProcessHandle game = ProcessHandle.of(Long.parseLong(args[0])).orElse(null);
       if (game == null) {
          return;
       }
 
       game.onExit().thenRun(() -> Runtime.getRuntime().halt(0));
+      Thread notes = new Thread(() -> {
+         try {
+            wait(Path.of(args[2]), Relay::tell);
+         } catch (IOException e) {
+            // Only Discord Chat misses it
+         }
+      });
+      notes.setDaemon(true);
+      notes.start();
+      wait(Path.of(args[1]), Relay::serve);
+   }
+
+   private interface Service {
+      void to(SocketChannel client) throws IOException;
+   }
+
+   private static void wait(Path socket, Service service) throws IOException {
       Files.deleteIfExists(socket);
 
       try (ServerSocketChannel server = ServerSocketChannel.open(StandardProtocolFamily.UNIX)) {
@@ -47,10 +69,46 @@ public final class Relay {
 
          while (true) {
             try (SocketChannel client = server.accept()) {
-               serve(client);
+               service.to(client);
             } catch (IOException | RuntimeException e) {
                // The module was turned off; it may come back
             }
+         }
+      }
+   }
+
+   private static void tell(SocketChannel client) throws IOException {
+      Thread reader = new Thread(() -> {
+         try {
+            // The game says nothing here; this only ends when it goes
+            client.read(ByteBuffer.allocate(1));
+            client.close();
+         } catch (IOException e) {
+            // The same as its end
+         }
+      });
+      reader.setDaemon(true);
+      reader.start();
+      OutputStream out = Channels.newOutputStream(client);
+
+      try (Bus bus = new Bus()) {
+         bus.listen(DiscordNotes.RULE);
+         out.write("R\n".getBytes(StandardCharsets.US_ASCII));
+
+         while (client.isOpen()) {
+            List<Object> note = bus.hear("Notify", "susss", 500L);
+            if (note != null) {
+               String app = (String)note.get(0);
+               String title = (String)note.get(3);
+               String words = (String)note.get(4);
+               if (DiscordNotes.direct(app, title, words)) {
+                  out.write(("M\t" + pack(app) + '\t' + pack(title) + '\t' + pack(DiscordNotes.plain(words)) + '\n').getBytes(StandardCharsets.US_ASCII));
+               }
+            }
+         }
+      } catch (IOException e) {
+         if (client.isOpen()) {
+            out.write("X\n".getBytes(StandardCharsets.US_ASCII));
          }
       }
    }
