@@ -384,8 +384,8 @@ public final class ConfigShare extends Module {
          return new String[]{"S", MENU, "GUI Style", "Slide_Down"};
       }
 
-      if (line.length >= 4 && line[1].equals("SWORD/AimAssist") && line[2].equals("Sticky Aim")) {
-         return new String[]{line[0], line[1], "After My Hit", line[3]};
+      if (line.length >= 4 && line[1].equals("SWORD/AimAssist") && line[2].equals("After My Hit")) {
+         return new String[]{line[0], line[1], "Sticky Aim", line[3]};
       }
 
       return line;

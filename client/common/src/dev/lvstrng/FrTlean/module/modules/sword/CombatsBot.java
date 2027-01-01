@@ -470,7 +470,7 @@ public final class CombatsBot extends SwordBot {
       class_1657 them = this.target();
       boolean flee = this.hungry(me, now);
       if (this.webs.getValue() && (now >= this.webNext || flee && now >= this.webNext - 2500L) && distance > 1.5 && distance < 4.3 && (flee || charge < 0.8F && !this.losing(now))
-         && this.settled(me, them, now)
+         && this.settled(me, them, now, 0.16)
          && Mc.pos(them).field_1351 - Mc.pos(me).field_1351 < 0.8 && !this.webbed(them) && !this.webbed(me)
          && this.hotbar(me, CombatsBot::web) >= 0) {
          return this.start(Job.WEB, CombatsBot::web, 1) && this.work(me, distance, now);
@@ -479,9 +479,19 @@ public final class CombatsBot extends SwordBot {
       return false;
    }
 
+   @Override
+   protected boolean pots() {
+      return this.kit() == Kit.NethPot;
+   }
+
+   @Override
+   protected boolean steady(class_746 me, long now) {
+      return this.pots() || this.kit() == Kit.DiaSMP && this.webs.getValue() && now >= this.webNext && this.hotbar(me, CombatsBot::web) >= 0;
+   }
+
    /** Whether a web would still meet him: right after a hit he flies off, out of any block that was picked for him. */
-   private boolean settled(class_746 me, class_1657 them, long now) {
-      return now - this.lastHitAt() > 200L + this.ping(me) && awaySpeed(me, them) < 0.16;
+   private boolean settled(class_746 me, class_1657 them, long now, double most) {
+      return now - this.lastHitAt() > 200L + this.ping(me) && awaySpeed(me, them) < most;
    }
 
    private int ping(class_746 me) {
@@ -575,7 +585,7 @@ public final class CombatsBot extends SwordBot {
             class_243 feet = Mc.pos(them).method_1019(motion(them).method_18805(slides, 0.0, slides));
             class_2338 cell = class_2338.method_49637(feet.field_1352, Math.floor(feet.field_1351 + 0.05), feet.field_1350);
             this.aim = rotationTo(me.method_33571(), class_243.method_24953(cell).method_1031(0.0, -0.35, 0.0));
-            if (ready && this.clock == 0 && this.settled(me, them, now)
+            if (ready && this.clock == 0 && this.settled(me, them, now, 0.25)
                && WebAssist.click(me, cell, me.method_33571(), me.method_33571().method_1019(this.sentLook().method_1021(me.method_55754()))) != null) {
                class_3965 spot = WebAssist.click(me, cell, me.method_33571(), Look.end(me.method_55754()));
                if (spot != null) {

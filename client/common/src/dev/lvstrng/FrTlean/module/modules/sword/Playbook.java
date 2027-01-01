@@ -1,9 +1,5 @@
 package dev.lvstrng.FrTlean.module.modules.sword;
 
-import flipperv2.rt.Mc;
-import net.minecraft.class_1297;
-import net.minecraft.class_243;
-import net.minecraft.class_746;
 
 /**
  * The library of sword plays. Every play has a name, a moment it is for and the keys it takes. There are two ways to string them together: the heavy page lets their
@@ -47,19 +43,30 @@ public final class Playbook {
     * @param jump   at most so many ticks before the sword is ready he jumps, if they are between near and far
     * @param theirs and only while theirs needs at least this long
     * @param sTap   ticks back after a hit from nearer than close
-    * @param wTap   ticks without W after any other hit
+    * @param free   a jump becomes a crit only if their sword needs this many ticks longer than his, or comes back before his
     * @param select with their sword ready within so many ticks he lets them swing first
     */
-   private record Page(double early, double hold, double jump, double theirs, double near, double far, boolean crits, int sTap, double close, int wTap, double select) {
+   private record Page(double early, double hold, double jump, double theirs, double near, double far, boolean crits, int sTap, double close, double free, double select) {
    }
 
-   private static final Page LIGHT = new Page(0.0, 3.7, 2.8, -1.0, 1.75, 4.35, false, 1, 2.9, 1, 1.5);
-   private static final Page HEAVY = new Page(0.25, 4.0, 2.6, 3.7, 2.1, 3.6, true, 4, 2.3, 0, 1.9);
+   private static final Page LIGHT = new Page(0.0, 3.7, 2.8, -1.0, 1.75, 4.35, false, 1, 2.9, 8.0, 1.5);
+   private static final Page HEAVY = new Page(0.25, 3.5, 2.6, 3.7, 2.1, 3.6, true, 2, 2.3, 8.0, 0.0);
+   /** Against netherite a fight lasts long, and every crit counts more than the next hit in a row. */
+   private static final Page POTS = new Page(0.25, 4.0, 2.6, 3.7, 2.1, 3.6, true, 4, 2.3, 0.0, 1.9);
    private static final double HEAVY_FROM = 1.2;
    /** From the middle of one player to the other when the crosshair just reaches. */
    static final double REACH = 3.25;
+   private boolean pots;
    /** Left of the tap after the last hit: above zero without W, below with S. */
    private int tap;
+
+   public void pots(boolean pots) {
+      this.pots = pots;
+   }
+
+   private Page page(boolean heavy) {
+      return !heavy ? LIGHT : this.pots ? POTS : HEAVY;
+   }
 
    public void forget() {
       this.tap = 0;
@@ -69,22 +76,25 @@ public final class Playbook {
       return critWorth >= HEAVY_FROM;
    }
 
-   /** A hit went out. */
+   /** A hit went out. W is up for one tick then: fought out in the game, a longer W tap gives the next hit away. */
    public void hit(double distance, boolean heavy) {
-      Page page = heavy ? HEAVY : LIGHT;
-      this.tap = distance < page.close ? -page.sTap : page.wTap;
+      Page page = this.page(heavy);
+      this.tap = distance < page.close ? -page.sTap : 1;
    }
 
    public Order next(Sight now, boolean heavy, boolean uppercuts, boolean crits, boolean resets) {
-      Page page = heavy ? HEAVY : LIGHT;
+      Page page = this.page(heavy);
       double d = now.distance;
       if (!now.ground) {
-         if (now.up > 0.08 && now.sprintKnown && now.ready <= 0.0 && now.theirReady < 2.0 && d < 3.3) {
+         if (!page.crits && now.up > 0.08 && now.sprintKnown && now.ready <= 0.0 && now.theirReady < 2.0 && d < 3.3) {
             // They came faster than thought: on the way up it still throws them.
             return new Order(Play.UPPERCUT, true, false, false, true, true);
          }
 
-         boolean crit = crits && (page.crits || !uppercuts) && d < 4.6 && now.ready <= lands(now.height, now.up) - 1;
+         // A crit does not throw them out of reach: it is for when they swing first anyway or cannot for long.
+         double after = now.theirReady - Math.max(now.ready, lands(now.height, now.up) - 2);
+         boolean phase = after <= 1.0 || after >= page.free;
+         boolean crit = crits && (page.crits || !uppercuts) && phase && d < 4.6 && now.ready <= lands(now.height, now.up) - 1;
          return new Order(
             crit ? Play.PUNISH_CRIT : Play.UPPERCUT, d > 1.5, false, false, !crit || now.up > 0.0, crit ? now.falling && !now.sprintKnown : uppercuts || now.up < 0.1
          );
@@ -97,7 +107,7 @@ public final class Playbook {
       if (this.tap != 0) {
          boolean back = this.tap < 0;
          this.tap += back ? 1 : -1;
-         return new Order(back ? Play.S_TAP : Play.W_TAP, false, back, false, true, false);
+         return new Order(back ? Play.S_TAP : Play.W_TAP, false, back || page.crits && d < page.hold, false, true, false);
       }
 
       if (crits && now.dives) {
@@ -118,33 +128,6 @@ public final class Playbook {
       }
 
       return new Order(Play.SPACING, false, d < page.hold, false, true, true);
-   }
-
-   /** For a player who holds W himself: whether he would be there before his sword is ready if he ran on now. */
-   public static boolean early(class_746 me, class_1297 them) {
-      double ready = ready(me);
-      return ready > 0.0 && meets(sight(me, them, ready)) < ready - LIGHT.early;
-   }
-
-   /** And whether this is the tick to jump for a hit on the way up: only while their sword loads longer than his, or they just hit him out of the air. */
-   public static boolean leaps(class_746 me, class_1297 them, double theirReady) {
-      double ready = ready(me);
-      Sight now = sight(me, them, ready);
-      return now.ground && ready <= HEAVY.jump && theirReady >= HEAVY.theirs && now.distance > HEAVY.near && now.distance < HEAVY.far && now.theirClosing > -0.1;
-   }
-
-   private static double ready(class_746 me) {
-      return Math.max(0.0, (0.91 - me.method_7261(0.5F)) * me.method_7279());
-   }
-
-   private static Sight sight(class_746 me, class_1297 them, double ready) {
-      class_243 way = Mc.pos(them).method_1020(Mc.pos(me)).method_18805(1.0, 0.0, 1.0);
-      class_243 to = way.method_1029();
-      class_243 theirs = them.method_30950(1.0F).method_1020(them.method_30950(0.0F));
-      return new Sight(
-         way.method_1033(), ready, 0.0, me.method_24828(), me.method_18798().field_1351, 0.0, false, false, me.method_18798().method_1026(to), -theirs.method_1026(to), them.method_24828(),
-         Math.max(0.0, Mc.pos(them).field_1351 - Mc.pos(me).field_1351), theirs.field_1351, false, 1.5, false
-      );
    }
 
    private static int lands(double height, double up) {

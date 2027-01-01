@@ -57,7 +57,7 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
       .setDescription(EncryptedString.of("Only picks players you can see (not behind walls)"));
    private final NumberSetting waitDistance = new NumberSetting(EncryptedString.of("Wait Distance"), 2.5, 4.5, 2.75, 0.05)
       .setDescription(EncryptedString.of("Where it waits while the sword charges: just outside their reach"));
-   private final MinMaxSetting charge = new MinMaxSetting(EncryptedString.of("Hit Charge"), 0.91, 1.0, 0.01, 0.91, 0.94)
+   private final MinMaxSetting charge = new MinMaxSetting(EncryptedString.of("Hit Charge"), 0.91, 1.0, 0.01, 1.0, 1.0)
       .setDescription(EncryptedString.of("Hits once the attack bar is this full. A new random value for every hit"));
    private final MinMaxSetting reaction = new MinMaxSetting(EncryptedString.of("Reaction"), 0.0, 300.0, 5.0, 15.0, 40.0)
       .setDescription(EncryptedString.of("Delay in ms when they first come under the crosshair"));
@@ -65,7 +65,7 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
    private final ModeSetting<SwordBot.Tap> tap = new ModeSetting<>(EncryptedString.of("After Hit"), SwordBot.Tap.Mixed, SwordBot.Tap.class);
    private final BooleanSetting uppercuts = new BooleanSetting(EncryptedString.of("Uppercuts"), true)
       .setDescription(EncryptedString.of("Sprint jumps at them and hits while going up, or on the way down with sprint"));
-   private final BooleanSetting strafe = new BooleanSetting(EncryptedString.of("Strafe"), false)
+   private final BooleanSetting strafe = new BooleanSetting(EncryptedString.of("Strafe"), true)
       .setDescription(EncryptedString.of("Steps to the side while it waits for its sword. Harder to hit for a slow hand, but every step costs speed: against a good aim it is better off"));
    private final NumberSetting jumpReset = new NumberSetting(EncryptedString.of("Jump Reset"), 0.0, 100.0, 90.0, 1.0)
       .setDescription(EncryptedString.of("Chance to jump as their hit lands, to take less knockback"));
@@ -129,19 +129,6 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
    private long strafeSwitchAt;
    private int theyJumpReset;
    private boolean resetCounted;
-   private final long[] histAt = new long[96];
-   private final double[] histX = new double[96];
-   private final double[] histY = new double[96];
-   private final double[] histZ = new double[96];
-   private int histN;
-   private int histHead;
-   private long lagMs = 60L;
-   private long lagNext;
-   private boolean slipping;
-   private float smoothYaw;
-   private float smoothPitch;
-   private long slipUntil;
-   private long slipNext;
    private boolean sHold;
    private int sideTicks;
    private int sideDir;
@@ -182,8 +169,6 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
    private long mouseAt;
    private final List<Module> pausedModules = new ArrayList<>();
    private long lastNanos;
-   private float velYaw;
-   private float velPitch;
    private float engage;
    private float speed;
    private float speedTarget;
@@ -337,11 +322,8 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
       this.missAt = 0L;
       this.spacingBack = false;
       this.theyJumpReset = 0;
-      this.histN = 0;
       this.lastMove = null;
       this.engage = 0.0F;
-      this.velYaw = 0.0F;
-      this.velPitch = 0.0F;
       this.lastNanos = 0L;
       this.speed = this.aimSpeed.getRandomValueFloat();
       this.speedTarget = this.speed;
@@ -1064,9 +1046,10 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
       double worth = this.hitOf(me, this.target, true) / this.hitOf(me, this.target);
       boolean heavy = this.plays.isMode(Plays.Punish_Crits) || this.plays.isMode(Plays.Auto) && Playbook.heavy(worth);
       boolean falling = !me.method_24828() && up < 0.0 && me.field_6017 > 0.0F;
+      this.book.pots(this.pots());
       this.order = this.book.next(
          new Playbook.Sight(
-            distance, ticksTo(me, 0.91F), this.theirTicks(now), me.method_24828(), up, this.height(me), falling, this.sprintTicks > 0, me.method_18798().method_1026(to), -theirs.method_1026(to),
+            distance, ticksTo(me, (float)this.needCharge), this.theirTicks(now), me.method_24828(), up, this.height(me), falling, this.sprintTicks > 0, me.method_18798().method_1026(to), -theirs.method_1026(to),
             this.target.method_24828(), this.height(this.target), theirs.field_1351, fresh, worth, this.dives(me, distance)
          ),
          heavy, this.uppercuts.getValue(), this.critsAllowed(), Human.chance(this.jumpReset.getValue() / 100.0)
@@ -1075,7 +1058,9 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
       boolean wall = me.method_24828() && this.order.forward() && me.field_5976;
       Steer keys = new Steer(this.order.forward(), this.order.back(), waits ? this.side(me, distance, now) : 0, this.order.jump() || wall, this.order.sprint());
       this.press(me, keys);
-      if (free && this.order.hit() && !this.jumpNow && me.method_7261(0.5F) >= 0.91F && this.aims(me, now)) {
+      // Asked in every tick: whoever looks at them already needs no time to see them.
+      boolean aimed = this.aims(me, now);
+      if (free && aimed && this.order.hit() && !this.jumpNow && me.method_7261(0.5F) >= this.needCharge) {
          boolean crit = falling && this.sprintTicks == 0;
          this.hit(me, crit ? SwordBot.Move.PCRIT : me.method_24828() ? SwordBot.Move.SPRINT : up > 0.0 ? SwordBot.Move.UPPERCUT : SwordBot.Move.FALL_SPRINT);
          // What comes after the hit is the next play, not this one's business.
@@ -1095,9 +1080,19 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
       return Math.max(0.0, feet.field_1351 - below.method_17784().field_1351);
    }
 
+   /** Whether both fight with healing potions. */
+   protected boolean pots() {
+      return false;
+   }
+
+   /** Whether a step to the side would only cost him now. */
+   protected boolean steady(class_746 me, long now) {
+      return false;
+   }
+
    /** To the side they have to follow, another one every now and then. */
    private int side(class_746 me, double distance, long now) {
-      if (!this.strafe.getValue() || distance > 5.0) {
+      if (!this.strafe.getValue() || distance > 5.0 || this.steady(me, now)) {
          return 0;
       }
 
@@ -1446,7 +1441,7 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
    }
 
    private void hit(class_746 var1, SwordBot.Move var2) {
-      Press.key(this.mc.field_1690.field_1886);
+      SwordTriggerBot.strike(this.target, true, true);
       long var3 = System.currentTimeMillis();
       this.waitTicks = 1;
       this.runAt = 0L;
@@ -1585,49 +1580,21 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
          float var7 = var1.delta;
          class_243 var8 = var3.method_30950(var7).method_1031(0.0, var3.method_33571().field_1351 - var3.method_23318(), 0.0);
          class_243 var9 = var4.method_30950(var7);
-         class_243 var10 = this.delayed(var9, var5);
-         if (var5 >= this.slipNext) {
-            this.slipUntil = var5 + (long)Human.uniform(30.0, 60.0);
-            this.slipNext = var5 + (long)Human.uniform(6000.0, 10000.0);
-         }
-
-         this.slipping = false;
-         class_243 var11;
-         if (this.slipping) {
-            var11 = var10;
-         } else {
-            class_243 var12 = motion(var4);
-            var11 = var9.method_1031(var12.field_1352 * 1.1, 0.0, var12.field_1350 * 1.1);
-         }
-
+         // Where they are in the tick that hits: the picture is one behind.
+         class_243 var12 = motion(var4);
+         class_243 var11 = var9.method_1031(var12.field_1352 * 1.1, 0.0, var12.field_1350 * 1.1);
          class_243 var21 = this.aimPoint(var3, var4, var8, var11);
          float[] own = this.looksAt(var3, var8, var7);
          float[] var13 = own != null ? own : rotationTo(var8, var21);
          this.engage = approach(this.engage, 1.0F, var2, 7.0F);
          float var14 = class_3532.method_15393(var13[0] - var3.method_36454());
          float var15 = var13[1] - var3.method_36455();
-         this.velYaw = this.axis(this.velYaw, var14, var2);
-         this.velPitch = this.axis(this.velPitch, var15, var2);
-         float var16 = clampTo(this.velYaw * var2, var14);
-         float var17 = clampTo(this.velPitch * var2, var15);
-         float var18 = 1.0F - (float)Math.exp(-40.0F * var2);
-         this.smoothYaw = this.smoothYaw + (var16 - this.smoothYaw) * var18;
-         this.smoothPitch = this.smoothPitch + (var17 - this.smoothPitch) * var18;
-         float var19 = Math.abs(this.smoothYaw) < 1.0E-4F ? 0.0F : this.smoothYaw;
-         float var20 = Math.abs(this.smoothPitch) < 1.0E-4F ? 0.0F : this.smoothPitch;
-         if (var19 != 0.0F) {
-            var3.method_36456(var3.method_36454() + var19);
-         }
-
-         if (var20 != 0.0F) {
-            var3.method_36457(class_3532.method_15363(var3.method_36455() + var20, -90.0F, 90.0F));
-         }
+         float most = (110.0F + 75.0F * this.speed) * var2 * 3.0F;
+         SwordAimAssist.turn(
+            var3, Math.max(-most, Math.min(most, var14)), Math.max(-most, Math.min(most, var15)), this.speed * this.engage, this.speed * this.engage, SwordAimAssist.LerpMode.Normal, var2
+         );
       } else {
          this.engage = approach(this.engage, 0.0F, var2, 9.0F);
-         this.velYaw = approach(this.velYaw, 0.0F, var2, 14.0F);
-         this.velPitch = approach(this.velPitch, 0.0F, var2, 14.0F);
-         this.smoothYaw = 0.0F;
-         this.smoothPitch = 0.0F;
       }
    }
 
@@ -1639,33 +1606,7 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
       return new class_243(var4.field_1352 + clamp(this.driftX, -var7, var7), var4.field_1351 + var9, var4.field_1350 + clamp(this.driftZ, -var7, var7));
    }
 
-   private class_243 delayed(class_243 var1, long var2) {
-      if (var2 >= this.lagNext) {
-         this.lagMs = (long)Human.uniform(45.0, 75.0);
-         this.lagNext = var2 + (long)Human.uniform(600.0, 1500.0);
-      }
-
-      int var4 = this.histAt.length;
-      this.histHead = (this.histHead + 1) % var4;
-      this.histAt[this.histHead] = var2;
-      this.histX[this.histHead] = var1.field_1352;
-      this.histY[this.histHead] = var1.field_1351;
-      this.histZ[this.histHead] = var1.field_1350;
-      this.histN = Math.min(var4, this.histN + 1);
-      long var5 = var2 - this.lagMs;
-
-      for (int var7 = 0; var7 < this.histN; var7++) {
-         int var8 = (this.histHead - var7 + var4) % var4;
-         if (this.histAt[var8] <= var5) {
-            return new class_243(this.histX[var8], this.histY[var8], this.histZ[var8]);
-         }
-      }
-
-      int var9 = (this.histHead - this.histN + 1 + var4) % var4;
-      return new class_243(this.histX[var9], this.histY[var9], this.histZ[var9]);
-   }
-
-   protected static float[] rotationTo(class_243 var0, class_243 var1) {
+   static float[] rotationTo(class_243 var0, class_243 var1) {
       double var2 = var1.field_1352 - var0.field_1352;
       double var4 = var1.field_1351 - var0.field_1351;
       double var6 = var1.field_1350 - var0.field_1350;
@@ -1700,24 +1641,8 @@ public abstract class SwordBot extends Module implements TickListener, GameRende
       return Math.max(0.0F, Math.min(0.05F, var3));
    }
 
-   private float axis(float var1, float var2, float var3) {
-      float var4 = this.speed * (this.slipping ? 1.2F : 2.4F) * this.engage;
-      float var5 = var2 * var4;
-      float var6 = (110.0F + 75.0F * this.speed) * this.engage;
-      var5 = Math.max(-var6, Math.min(var6, var5));
-      return approach(var1, var5, var3, this.slipping ? 10.0F : 17.0F);
-   }
-
    private static float approach(float var0, float var1, float var2, float var3) {
       return var0 + (var1 - var0) * (1.0F - (float)Math.exp(-var3 * var2));
-   }
-
-   private static float clampTo(float var0, float var1) {
-      if (var1 != 0.0F && Math.signum(var0) == Math.signum(var1)) {
-         return Math.abs(var0) > Math.abs(var1) ? var1 : var0;
-      } else {
-         return Math.signum(var0) == Math.signum(var1) ? 0.0F : var0 * 0.5F;
-      }
    }
 
    public static enum AimAt {

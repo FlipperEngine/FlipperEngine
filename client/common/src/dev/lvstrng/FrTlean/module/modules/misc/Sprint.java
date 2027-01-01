@@ -4,7 +4,6 @@ import dev.lvstrng.FrTlean.event.events.TickListener;
 import dev.lvstrng.FrTlean.module.Category;
 import dev.lvstrng.FrTlean.module.Module;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
-import dev.lvstrng.FrTlean.utils.CritWalk;
 import dev.lvstrng.FrTlean.utils.HitTap;
 import net.minecraft.class_304;
 
@@ -33,9 +32,6 @@ public final class Sprint extends Module implements TickListener {
    public void onTick() {
       if (this.mc.field_1724 == null || this.mc.field_1755 != null) {
          // The game itself lets go of every key when a screen opens.
-         this.holding = false;
-      } else if (CritWalk.walks()) {
-         // It walks for a crit and presses the key again by itself.
          this.holding = false;
       } else if (this.mc.field_1690.field_1894.method_1434()) {
          class_304 key = this.mc.field_1690.field_1867;

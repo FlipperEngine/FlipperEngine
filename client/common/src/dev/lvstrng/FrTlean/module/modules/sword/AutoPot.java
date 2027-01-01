@@ -1,46 +1,40 @@
 package dev.lvstrng.FrTlean.module.modules.sword;
 
-import dev.lvstrng.FrTlean.event.events.ButtonListener;
-import dev.lvstrng.FrTlean.event.events.HudListener;
 import dev.lvstrng.FrTlean.event.events.TickListener;
 import dev.lvstrng.FrTlean.module.Category;
 import dev.lvstrng.FrTlean.module.Module;
-import dev.lvstrng.FrTlean.module.setting.KeybindSetting;
+import dev.lvstrng.FrTlean.module.setting.BooleanSetting;
 import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
 import dev.lvstrng.FrTlean.utils.Look;
-import dev.lvstrng.FrTlean.utils.Press;
 import dev.lvstrng.FrTlean.utils.SlotTrip;
 import net.minecraft.class_746;
 
-/** Looks down, throws healing potions under the player, and gives him his view and his slot back. */
-public final class AutoPot extends Module implements TickListener, HudListener, ButtonListener {
-   private static final float DOWN = 86.0F;
-   private static final float STEEP = 70.0F;
-   /** Ticks after which it gives up, whatever is in the way. */
-   private static final int LONGEST = 25;
+/** The auto pot of Argon. */
+public final class AutoPot extends Module implements TickListener {
+   private static final float DOWN = 90.0F;
    private static AutoPot busy;
-   private final NumberSetting health = new NumberSetting(EncryptedString.of("Health"), 0.0, 19.0, 10.0, 1.0)
-      .setDescription(EncryptedString.of("Throws on its own at this health (2 = one heart). 0 = only with the key"));
-   private final NumberSetting most = new NumberSetting(EncryptedString.of("Max Potions"), 1.0, 5.0, 2.0, 1.0)
-      .setDescription(EncryptedString.of("The most potions in one go. It throws no more than you need"));
-   private final NumberSetting delay = new NumberSetting(EncryptedString.of("Delay"), 1.0, 40.0, 8.0, 1.0)
-      .setDescription(EncryptedString.of("Ticks after a throw before it looks at your health again. 20 = one second"));
-   private final KeybindSetting throwKey = new KeybindSetting(EncryptedString.of("Throw Key"), -1, false)
-      .setDescription(EncryptedString.of("Throws one potion, whatever your health"));
+   private final NumberSetting minHealth = new NumberSetting(EncryptedString.of("Min Health"), 1.0, 20.0, 10.0, 1.0)
+      .setDescription(EncryptedString.of("Throws at this health or below (2 = one heart)"));
+   private final NumberSetting switchDelay = new NumberSetting(EncryptedString.of("Switch Delay"), 0.0, 10.0, 0.0, 1.0)
+      .setDescription(EncryptedString.of("Ticks before it changes to the potion"));
+   private final NumberSetting throwDelay = new NumberSetting(EncryptedString.of("Throw Delay"), 0.0, 10.0, 0.0, 1.0)
+      .setDescription(EncryptedString.of("Ticks before it throws the potion in its hand"));
+   private final BooleanSetting goToPrevSlot = new BooleanSetting(EncryptedString.of("Switch Back"), true)
+      .setDescription(EncryptedString.of("Goes back to the slot you had"));
+   private final BooleanSetting lookDown = new BooleanSetting(EncryptedString.of("Look Down"), true)
+      .setDescription(EncryptedString.of("Looks at your feet for the throw, so the potion hits you"));
    private final SlotTrip trip = new SlotTrip();
-   private volatile boolean wanted;
-   /** Potions still to throw; -1 on the way back up, 0 at rest. */
-   private int left;
-   private int age;
-   private int pause;
-   private float home;
-   private long lastNanos;
+   private int switchClock;
+   private int throwClock;
+   private int landing;
+   private float prevPitch = Float.NaN;
+   private boolean lowered;
 
    public AutoPot() {
-      super(EncryptedString.of("Auto Pot"), EncryptedString.of("Throws healing potions under you when you are low, then goes back to your sword"), -1, Category.SWORD);
-      this.addSettings(new Setting[]{this.health, this.most, this.delay, this.throwKey});
+      super(EncryptedString.of("Auto Pot"), EncryptedString.of("Automatically throws health potions when low on health"), -1, Category.SWORD);
+      this.addSettings(new Setting[]{this.minHealth, this.switchDelay, this.throwDelay, this.goToPrevSlot, this.lookDown});
    }
 
    /** Whether the view belongs to a potion right now, so an aim assist has to wait. */
@@ -51,18 +45,14 @@ public final class AutoPot extends Module implements TickListener, HudListener, 
    @Override
    public void onEnable() {
       this.stop();
-      this.pause = 0;
+      this.landing = 0;
       this.eventManager.add(TickListener.class, this);
-      this.eventManager.add(HudListener.class, this);
-      this.eventManager.add(ButtonListener.class, this);
       super.onEnable();
    }
 
    @Override
    public void onDisable() {
       this.eventManager.remove(TickListener.class, this);
-      this.eventManager.remove(HudListener.class, this);
-      this.eventManager.remove(ButtonListener.class, this);
       this.stop();
       super.onDisable();
    }
@@ -73,109 +63,70 @@ public final class AutoPot extends Module implements TickListener, HudListener, 
    }
 
    private void stop() {
-      this.trip.back();
-      this.left = 0;
-      this.wanted = false;
+      this.switchClock = 0;
+      this.throwClock = 0;
+      if (this.goToPrevSlot.getValue()) {
+         this.trip.back();
+      } else {
+         this.trip.stay();
+      }
+
+      if (this.lowered && this.mc.field_1724 != null) {
+         this.mc.field_1724.method_36457(this.prevPitch);
+      }
+
+      this.lowered = false;
       if (busy == this) {
          busy = null;
       }
    }
 
    @Override
-   public void onButtonPress(ButtonListener.ButtonEvent event) {
-      if (!Press.synthetic && event.action == 1 && event.button >= 0 && event.button == this.throwKey.getKey() && this.mc.field_1755 == null) {
-         this.wanted = true;
-      }
-   }
-
-   @Override
    public void onTick() {
       class_746 me = this.mc.field_1724;
-      if (me == null || this.mc.field_1687 == null || this.mc.field_1755 != null || !me.method_5805()) {
+      if (me == null || this.mc.field_1755 != null || !me.method_5805()) {
          this.stop();
          return;
       }
 
-      boolean pressed = this.wanted;
-      this.wanted = false;
-      if (this.pause > 0) {
-         this.pause--;
-      }
-
-      if (this.left == 0) {
-         boolean low = this.pause == 0 && me.method_6032() <= this.health.getValue();
-         if (pressed || low) {
-            this.begin(me, pressed);
-         }
-
-         return;
-      }
-
-      if (++this.age > LONGEST || this.trip.interrupted()) {
-         this.stop();
-         return;
-      }
-
-      if (this.left < 0) {
-         if (Math.abs(me.method_36455() - this.home) < 1.0F) {
+      if (this.landing > 0) {
+         // The health of the last one is still on its way: another one now would be wasted.
+         if (--this.landing == 0 && me.method_6032() > this.minHealth.getValue()) {
             this.stop();
          }
 
          return;
       }
 
+      int slot = me.method_6032() <= this.minHealth.getValue() && !me.method_6115() ? SlotTrip.find(CombatsBot::heals) : -1;
+      if (slot < 0 || this.trip.blocked() || this.trip.interrupted()) {
+         this.stop();
+         return;
+      }
+
       if (!CombatsBot.heals(me.method_6047())) {
-         int slot = SlotTrip.find(CombatsBot::heals);
-         if (slot < 0) {
-            this.rise();
-         } else {
-            this.trip.to(slot);
+         if (this.switchClock++ < this.switchDelay.getValueInt()) {
+            return;
          }
 
-         return;
+         this.trip.to(slot);
+         this.switchClock = 0;
       }
 
-      if (me.method_36455() > STEEP) {
-         Look.useItem();
-         this.pause = this.delay.getValueInt();
-         if (--this.left == 0) {
-            this.rise();
-         }
-      }
-   }
-
-   private void begin(class_746 me, boolean one) {
-      int slot = SlotTrip.find(CombatsBot::heals);
-      if (slot < 0 || this.trip.blocked() || me.method_6115()) {
-         return;
-      }
-
-      float missing = me.method_6063() - me.method_6032();
-      int each = CombatsBot.healing(me.method_31548().method_5438(slot));
-      this.left = one ? 1 : Math.max(1, Math.min(this.most.getValueInt(), (int)Math.ceil(missing / each - 0.35F)));
-      this.age = 0;
-      this.home = me.method_36455();
       busy = this;
-      this.trip.to(slot);
-   }
+      if (this.lookDown.getValue() && !this.lowered) {
+         this.prevPitch = me.method_36455();
+         this.lowered = true;
+      }
 
-   /** Back to the weapon at once, the view follows. */
-   private void rise() {
-      this.trip.back();
-      this.left = -1;
-      this.age = 0;
-   }
+      if (this.lowered) {
+         me.method_36457(DOWN);
+      }
 
-   @Override
-   public void onRenderHud(HudListener.HudEvent event) {
-      long time = System.nanoTime();
-      float delta = Math.min(0.05F, (time - this.lastNanos) / 1.0E9F);
-      this.lastNanos = time;
-      class_746 me = this.mc.field_1724;
-      if (me != null && this.left != 0) {
-         float off = (this.left > 0 ? DOWN : this.home) - me.method_36455();
-         float turn = off * (1.0F - (float)Math.exp(-24.0F * delta));
-         me.method_36457(me.method_36455() + (Math.abs(off) < 0.3F ? off : turn));
+      if (this.throwClock++ >= this.throwDelay.getValueInt()) {
+         Look.useItem();
+         this.throwClock = 0;
+         this.landing = 3;
       }
    }
 }
