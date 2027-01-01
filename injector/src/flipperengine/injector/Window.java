@@ -99,6 +99,7 @@ public final class Window extends JPanel {
    private static final Color DARK = new Color(14, 14, 16);
    private static final int STARS = 110;
    private static final int NAME_LENGTH = 24;
+   private static final String ENGLISH = "The name takes English letters only. Switch your keyboard with Alt + Shift.";
    private static final int WORD_LENGTH = 128;
    private static final Map<String, Font> FONTS = new HashMap<>();
    private final Font title = font("title", 50.0F);
@@ -295,6 +296,21 @@ public final class Window extends JPanel {
          @Override
          public void insertString(int offset, String text, AttributeSet look) throws BadLocationException {
             if (text != null) {
+               // The font has no letters for other scripts: they would be in the line and nobody would see them.
+               if (field == Window.this.who) {
+                  text = text.strip();
+                  boolean fits = text.matches("[a-zA-Z0-9_.-]*");
+                  if (!fits || ENGLISH.equals(Window.this.message)) {
+                     Window.this.failed = !fits;
+                     Window.this.message = fits ? "" : ENGLISH;
+                     Window.this.wake();
+                  }
+
+                  if (!fits) {
+                     return;
+                  }
+               }
+
                super.insertString(offset, text.substring(0, Math.min(text.length(), longest - this.getLength())), look);
             }
          }
