@@ -197,25 +197,24 @@ final class Injection {
       }
    }
 
-   /** A game in a sandbox cannot see the browser, Spotify or Discord, so a small program out here tells its Sound HUD what plays and its Discord Chat who writes. */
+   /** A game in a sandbox cannot see the browser or Spotify, so a small program out here tells its Sound HUD what plays. */
    private static void relay(String pid, GameFiles shared) {
       try {
          Path socket = shared.here().resolve(Relay.name(shared.gamePid()));
-         Path notes = shared.here().resolve(Relay.notes(shared.gamePid()));
-         if (File.separatorChar == '\\' || Files.isSameFile(Path.of("/tmp"), Path.of("/proc", pid, "root", "tmp")) || answers(socket) && answers(notes)) {
+         if (File.separatorChar == '\\' || Files.isSameFile(Path.of("/tmp"), Path.of("/proc", pid, "root", "tmp")) || answers(socket)) {
             return;
          }
 
          String jar = Path.of(Injection.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString();
          new ProcessBuilder(
-            "setsid", Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-Xmx48m", "-Xss256k", "-cp", jar, Relay.class.getName(), pid, socket.toString(), notes.toString()
+            "setsid", Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-Xmx48m", "-Xss256k", "-cp", jar, Relay.class.getName(), pid, socket.toString()
          ).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
 
-         for (int i = 0; i < 30 && !(Files.exists(socket) && Files.exists(notes)); i++) {
+         for (int i = 0; i < 30 && !Files.exists(socket); i++) {
             Thread.sleep(100L);
          }
       } catch (Exception e) {
-         // Only the Sound HUD and Discord Chat miss it.
+         // Only the Sound HUD misses it.
       }
    }
 

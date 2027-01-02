@@ -10,7 +10,7 @@ public final class Playbook {
    /** What the moment looks like; ticks until each sword is ready, speeds in blocks a tick. */
    public record Sight(
       double distance, double ready, double theirReady, boolean ground, double up, double height, boolean falling, boolean sprintKnown, double closing,
-      double theirClosing, boolean theirGround, double theirHeight, double theirUp, boolean struck, double critWorth, boolean dives
+      double theirClosing, boolean theirGround, double theirHeight, double theirUp, boolean struck, double critWorth, boolean dives, boolean strafes
    ) {
    }
 
@@ -133,7 +133,17 @@ public final class Playbook {
       Page page = this.page(heavy);
       double d = now.distance;
       boolean upper = this.link == UPPER && this.run >= 2 && uppercuts;
+      // Somebody who steps left and right is back at once after a crit, which throws nobody: a hit with the push keeps them off until the next one.
+      boolean chain = this.pots && now.strafes;
       if (!now.ground) {
+         if (chain && this.tap != 0) {
+            this.tap += this.tap < 0 ? 1 : -1;
+         }
+
+         if (chain && now.up > -0.1 && now.sprintKnown && now.ready <= 0.0 && d < 3.3) {
+            return new Order(Play.UPPERCUT, true, false, false, true, true);
+         }
+
          if (upper && now.up > 0.0 && now.ready <= 0.0 && d < 3.3) {
             return new Order(Play.UPPERCUT, true, false, false, true, true);
          }
@@ -148,12 +158,17 @@ public final class Playbook {
          boolean phase = after <= 1.0 || after >= page.free;
          boolean crit = crits && (page.crits || !uppercuts || this.bold) && (phase || this.bold) && d < 4.6 && now.ready <= lands(now.height, now.up) - 1;
          return new Order(
-            crit ? Play.PUNISH_CRIT : Play.UPPERCUT, d > 1.5, false, false, !crit || now.up > 0.0, crit ? now.falling && !now.sprintKnown : uppercuts || now.up < 0.1
+            crit ? Play.PUNISH_CRIT : Play.UPPERCUT, d > (chain && now.ready > 1.0 ? 2.7 : 1.5), false, false, !crit || now.up > 0.0, crit ? now.falling && !now.sprintKnown : uppercuts || now.up < 0.1
          );
       }
 
       if (now.struck && resets) {
          return new Order(Play.JUMP_RESET, true, false, true, true, false);
+      }
+
+      if (chain && now.ready <= 0.0 && d < 3.3) {
+         // The sword is there and so are they.
+         this.tap = 0;
       }
 
       if (this.tap != 0) {

@@ -4,7 +4,6 @@ import dev.lvstrng.FrTlean.gui.MenuEye;
 import dev.lvstrng.FrTlean.gui.Notice;
 import dev.lvstrng.FrTlean.gui.ServerEye;
 import dev.lvstrng.FrTlean.gui.ClickGui;
-import dev.lvstrng.FrTlean.module.modules.misc.DiscordChat;
 import dev.lvstrng.FrTlean.module.modules.sword.SwordBot;
 import dev.lvstrng.FrTlean.module.modules.vfx.Keystrokes;
 import dev.lvstrng.FrTlean.module.modules.vfx.SoundHud;
@@ -65,7 +64,6 @@ public class ScreenMixin {
       if (screen instanceof class_408) {
          Keystrokes.edit(context);
          SwordBot.edit(context);
-         DiscordChat.edit(context);
       }
 
       SoundHud.over(context);

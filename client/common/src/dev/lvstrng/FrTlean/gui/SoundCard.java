@@ -334,7 +334,7 @@ public final class SoundCard {
    }
 
    /** A part of a picture, from u to u2, that may fade to one side. */
-   static void quad(class_332 context, class_1043 texture, float x, float y, float width, float height, float u, float u2, int left, int right) {
+   private static void quad(class_332 context, class_1043 texture, float x, float y, float width, float height, float u, float u2, int left, int right) {
       float[] places = {x, y + height, u, 1.0F, x + width, y + height, u2, 1.0F, x + width, y, u2, 0.0F, x, y, u, 0.0F};
       if (left == right) {
          Draw.quads(context, Draw.pose(context).method_23760().method_23761(), texture, places, 1, left);

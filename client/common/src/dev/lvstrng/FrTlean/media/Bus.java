@@ -186,17 +186,6 @@ final class Bus implements Closeable {
             body.align(8);
             body.number(number, 8);
             kinds.append('x');
-         } else if (thing instanceof Integer number) {
-            body.align(4);
-            body.number(number, 4);
-            kinds.append('u');
-         } else if (thing instanceof List<?> texts) {
-            Writer list = new Writer();
-            texts.forEach(text -> list.text((String)text));
-            body.align(4);
-            body.number(list.length, 4);
-            body.bytes(list);
-            kinds.append("as");
          } else {
             body.text(thing instanceof Place p ? p.value() : (String)thing);
             kinds.append(thing instanceof Place ? 'o' : 's');
@@ -225,90 +214,46 @@ final class Bus implements Closeable {
       long until = System.nanoTime() + PATIENCE;
 
       while (true) {
-         Message answer = this.receive(until);
-         if (answer.answers != mine || answer.kind != 2 && answer.kind != 3) {
+         this.need(16, until);
+         ByteOrder order = this.buffer[0] == 'l' ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN;
+         ByteBuffer head = ByteBuffer.wrap(this.buffer).order(order);
+         int kind = this.buffer[1];
+         long size = head.getInt(4) & 0xFFFFFFFFL;
+         long start = 16L + (head.getInt(12) & 0xFFFFFFFFL) + 7L & ~7L;
+         if (start + size > LARGEST) {
+            throw new IOException("Too much at once");
+         }
+
+         int whole = (int)(start + size);
+         this.need(whole, until);
+         Reader reader = new Reader(ByteBuffer.wrap(java.util.Arrays.copyOf(this.buffer, whole)).order(order));
+         this.drop(whole);
+         reader.data.position(12);
+         long answers = -1L;
+         String signature = "";
+
+         for (Object field : (List<?>)reader.read("a(yv)")) {
+            List<?> pair = (List<?>)field;
+            long code = (Long)pair.get(0);
+            if (code == 5L) {
+               answers = (Long)pair.get(1);
+            } else if (code == 8L) {
+               signature = (String)pair.get(1);
+            }
+         }
+
+         if (answers != mine || kind != 2 && kind != 3) {
             continue;
          }
 
-         List<Object> all = answer.read(answer.signature);
-         if (answer.kind == 3) {
+         reader.data.position((int)start);
+         List<Object> all = reader.all(signature);
+         if (kind == 3) {
             throw new Refused(all.isEmpty() ? "" : String.valueOf(all.get(0)));
          }
 
          return all;
       }
-   }
-
-   /** From here on this connection only listens: it gets a copy of every message the rule fits, and can't ask anything any more. */
-   void listen(String rule) throws IOException {
-      this.call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.Monitoring", "BecomeMonitor", List.of(rule), 0);
-   }
-
-   /** The first texts and numbers of the next message with this name, or null if none came in time. */
-   List<Object> hear(String name, String kinds, long milliseconds) throws IOException {
-      long until = System.nanoTime() + milliseconds * 1_000_000L;
-
-      while (System.nanoTime() < until) {
-         Message message;
-
-         try {
-            message = this.receive(until);
-         } catch (InterruptedIOException e) {
-            if (Thread.currentThread().isInterrupted()) {
-               throw e;
-            }
-
-            return null;
-         }
-
-         if (message.kind == 1 && name.equals(message.name) && message.signature.startsWith(kinds)) {
-            return message.read(kinds);
-         }
-      }
-
-      return null;
-   }
-
-   private record Message(int kind, long answers, String name, String signature, Reader body) {
-      List<Object> read(String kinds) throws IOException {
-         return this.body.all(kinds);
-      }
-   }
-
-   private Message receive(long until) throws IOException {
-      this.need(16, until);
-      ByteOrder order = this.buffer[0] == 'l' ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN;
-      ByteBuffer head = ByteBuffer.wrap(this.buffer).order(order);
-      int kind = this.buffer[1];
-      long size = head.getInt(4) & 0xFFFFFFFFL;
-      long start = 16L + (head.getInt(12) & 0xFFFFFFFFL) + 7L & ~7L;
-      if (start + size > LARGEST) {
-         throw new IOException("Too much at once");
-      }
-
-      int whole = (int)(start + size);
-      this.need(whole, until);
-      Reader reader = new Reader(ByteBuffer.wrap(java.util.Arrays.copyOf(this.buffer, whole)).order(order));
-      this.drop(whole);
-      reader.data.position(12);
-      long answers = -1L;
-      String signature = "";
-      String name = "";
-
-      for (Object field : (List<?>)reader.read("a(yv)")) {
-         List<?> pair = (List<?>)field;
-         long code = (Long)pair.get(0);
-         if (code == 5L) {
-            answers = (Long)pair.get(1);
-         } else if (code == 8L) {
-            signature = (String)pair.get(1);
-         } else if (code == 3L) {
-            name = (String)pair.get(1);
-         }
-      }
-
-      reader.data.position((int)start);
-      return new Message(kind, answers, name, signature, reader);
    }
 
    private static final class Writer {

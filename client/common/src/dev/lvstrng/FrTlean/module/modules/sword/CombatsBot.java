@@ -1,10 +1,12 @@
 package dev.lvstrng.FrTlean.module.modules.sword;
 
 import dev.lvstrng.FrTlean.module.setting.BooleanSetting;
+import dev.lvstrng.FrTlean.module.setting.MinMaxSetting;
 import dev.lvstrng.FrTlean.module.setting.ModeSetting;
 import dev.lvstrng.FrTlean.module.setting.NumberSetting;
 import dev.lvstrng.FrTlean.module.setting.Setting;
 import dev.lvstrng.FrTlean.utils.EncryptedString;
+import dev.lvstrng.FrTlean.utils.Human;
 import dev.lvstrng.FrTlean.utils.Have;
 import dev.lvstrng.FrTlean.utils.InventoryUtils;
 import dev.lvstrng.FrTlean.utils.Look;
@@ -68,8 +70,10 @@ public final class CombatsBot extends SwordBot {
       .setDescription(EncryptedString.of("Keeps a totem ready in the hotbar and puts it into the other hand when one popped or the next hits could kill. In NethPot it then heals at once: two potions if there are any, and a golden apple. Until then that hand holds golden apples to eat"));
    private final BooleanSetting getAway = new BooleanSetting(EncryptedString.of("Get Away"), true)
       .setDescription(EncryptedString.of("Turns and runs to heal or refill, but only with a head start: a pearl, a web, or right after a hit that threw them back"));
-   private final NumberSetting response = new NumberSetting(EncryptedString.of("NethPot Response"), 91.0, 100.0, 92.0, 1.0)
-      .setDescription(EncryptedString.of("Only for NethPot: hits the moment it gets the chance, once the attack bar is this full in percent. Sword and DiaSMP go by Hit Charge"));
+   private final MinMaxSetting response = new MinMaxSetting(EncryptedString.of("NethPot Cooldown"), 92.0, 100.0, 1.0, 95.0, 100.0)
+      .setDescription(EncryptedString.of("Only for NethPot: how full the attack bar is when it hits, in percent. Another value for every hit, now the low one, now the high one. Sword and DiaSMP go by Hit Charge"));
+   private final NumberSetting before = new NumberSetting(EncryptedString.of("Apples Before Fight"), 0.0, 3.0, 3.0, 1.0)
+      .setDescription(EncryptedString.of("Eats golden apples while they are still on the way: two, and a third if that did not fill the food bar. 0 = none"));
    /** Health at which it goes to eat, and the least with which it lands from a pearl: that fall takes up to five. */
    private static final float LEAVES = 8.0F;
    private static final float FALL = 6.0F;
@@ -105,12 +109,17 @@ public final class CombatsBot extends SwordBot {
    private boolean runs;
    private long runUntil;
    private long turnsUntil;
+   private long lowSince;
+   private int prepared;
+   private boolean preparing;
+   private long respondedAt = -1L;
+   private double respondsAt = 95.0;
 
    public CombatsBot() {
       super("Combats Bot", "Fights on its own with what you carry: Sword, NethPot or DiaSMP. Set a key under Keybind to turn it on and off", 11.0);
       this.addSettings(
          new Setting[]{
-            this.kit, this.healAt, this.buffs, this.refill, this.refillDelay, this.webs, this.webDelay, this.leaveWebs, this.shield, this.pearls, this.totems, this.getAway, this.response
+            this.kit, this.healAt, this.buffs, this.refill, this.refillDelay, this.webs, this.webDelay, this.leaveWebs, this.shield, this.pearls, this.totems, this.getAway, this.response, this.before
          }
       );
    }
@@ -123,6 +132,8 @@ public final class CombatsBot extends SwordBot {
       this.blocking = false;
       this.potted = false;
       this.recovering = false;
+      this.prepared = 0;
+      this.preparing = false;
       this.healNext = this.buffNext = this.webNext = this.waterNext = this.shieldNext = this.pearlNext = this.refillNext = this.awayNext = this.awayUntil = this.totemNext = 0L;
       super.onEnable();
    }
@@ -251,6 +262,17 @@ public final class CombatsBot extends SwordBot {
    }
 
    @Override
+   protected double eatsAt() {
+      // Apples count for more where the hits are this strong.
+      return this.kit() == Kit.Sword ? super.eatsAt() : super.eatsAt() * 1.235;
+   }
+
+   @Override
+   protected boolean eatsMore() {
+      return this.kit() != Kit.Sword;
+   }
+
+   @Override
    protected boolean eatsUnderFire(class_746 me) {
       // Every step back was followed. An apple gives more than two hits take.
       return healthOf(me) > 3.0F;
@@ -340,7 +362,7 @@ public final class CombatsBot extends SwordBot {
       }
 
       if (this.job == Job.THROW && this.runs) {
-         boolean turned = Math.abs(class_3532.method_15393(this.awayYaw - me.method_36454())) < 70.0F;
+         boolean turned = Math.abs(class_3532.method_15393(this.awayYaw - me.method_36454())) < 90.0F;
          // No further than it takes.
          return new Steer(turned && distance < CLEAR + 0.3, !turned && distance < CLEAR, 0, false, turned);
       }
@@ -406,12 +428,12 @@ public final class CombatsBot extends SwordBot {
          return this.toss(me, CombatsBot::heals, this.recovering || missing > each * 1.35F ? 2 : 1, distance, now);
       }
 
-      if (this.finishes(me)) {
+      if (!this.prepares(me, now) && this.finishes(me)) {
          this.awayUntil = 0L;
          return this.pearled(me, distance, charge, now) || this.guard(me, distance, charge, now);
       }
 
-      if (this.recovering && this.applesLeft(me)) {
+      if ((this.recovering || this.prepares(me, now)) && this.applesLeft(me)) {
          return false;
       }
 
@@ -490,6 +512,42 @@ public final class CombatsBot extends SwordBot {
    @Override
    protected void ate() {
       this.recovering = false;
+      if (this.preparing) {
+         this.preparing = false;
+         this.prepared++;
+      }
+   }
+
+   @Override
+   protected boolean prepares(class_746 me, long now) {
+      if (now - this.lastBlowAt() < 10000L) {
+         // In the middle of it; the next fight is a new one.
+         this.prepared = 0;
+         this.preparing = false;
+         return false;
+      }
+
+      boolean full = me.method_7344().method_7586() >= 20 && me.method_7344().method_7589() >= 18.0F;
+      this.preparing = this.job == Job.NONE && this.prepared < this.before.getValue() && !(full && (this.prepared >= 2 || me.method_6067() > 0.0F && this.prepared == 0))
+         && this.kit() != Kit.Sword && !me.method_31549().field_7477 && this.applesLeft(me) && this.somebodyComes(me);
+      return this.preparing;
+   }
+
+   /** Somebody he could fight is in sight, and far enough away to finish an apple. */
+   private boolean somebodyComes(class_746 me) {
+      boolean there = false;
+
+      for (class_1657 player : this.mc.field_1687.method_18456()) {
+         if (this.valid(me, player, 48.0) && me.method_6057(player)) {
+            if (me.method_5739(player) < 7.0F) {
+               return false;
+            }
+
+            there = true;
+         }
+      }
+
+      return there;
    }
 
    @Override
@@ -532,31 +590,52 @@ public final class CombatsBot extends SwordBot {
 
    /** So many of his hits it takes until they are down, crits and plain ones mixed. */
    private int hitsForThem(class_746 me) {
-      double hit = (this.hitOf(me, this.target(), false) + this.hitOf(me, this.target(), true)) * 0.45;
-      return (int)Math.ceil(healthOf(this.target()) / Math.max(0.1, hit));
+      double hit = (this.ourNextHit(me, false) + this.ourNextHit(me, true)) * 0.45;
+      return (int)Math.ceil(this.theirHealth() / Math.max(0.1, hit));
    }
 
    /** So many of their best hits he still survives. */
    private int hitsForMe(class_746 me) {
-      return (int)((healthOf(me) - 0.01) / Math.max(0.1, this.theirHit(me, true)));
+      return (int)((healthOf(me) - 0.01) / Math.max(0.1, this.theirNextHit(me, true)));
    }
 
    @Override
    protected boolean finishes(class_746 me) {
       class_1657 them = this.target();
-      if (them == null || !them.method_5805() || this.kit() == Kit.Sword || !this.seesHealth() || totem(them.method_6079()) || totem(them.method_6047())) {
+      if (them == null || !them.method_5805() || this.kit() == Kit.Sword) {
          return false;
       }
 
       int left = this.hitsForThem(me);
       int mine = this.hitsForMe(me);
-      return left <= 1 ? mine >= 1 || this.swordIn(me) < this.theirSwordIn(System.currentTimeMillis()) : left == 2 ? mine >= 2 : left == 3 && mine >= 4;
+      long now = System.currentTimeMillis();
+      if (this.sinceTheirPop(now) < 4000L && mine >= 2) {
+         // Their totem is gone and they have next to nothing: now is the time, not later.
+         return true;
+      }
+
+      if (mine < 1 && (totem(them.method_6079()) || totem(them.method_6047()))) {
+         // The hit would only cost them a totem, and theirs comes back.
+         return false;
+      }
+
+      return left <= 1 ? mine >= 1 || this.swordIn(me) < this.theirSwordIn(now) : left == 2 ? mine >= 2 : left == 3 && mine >= 4;
    }
 
    @Override
    protected double needed() {
-      // The bar fills in ticks: 92 is the first one of a sword in which a crit and a sprint hit count.
-      return this.kit() == Kit.NethPot ? this.response.getValue() / 100.0 - 0.001 : super.needed();
+      if (this.kit() != Kit.NethPot) {
+         return super.needed();
+      }
+
+      long hit = this.lastHitAt();
+      if (hit != this.respondedAt) {
+         this.respondedAt = hit;
+         this.respondsAt = Human.chance(0.5) ? this.response.getMinValue() : this.response.getMaxValue();
+      }
+
+      // The setting is what the bar shows at the end of the tick, the game asks for its middle: half a tick of a sword, four percent.
+      return this.respondsAt / 100.0 - 0.041;
    }
 
    @Override
@@ -569,6 +648,10 @@ public final class CombatsBot extends SwordBot {
          return false;
       }
 
+      if (me.method_6032() > this.healAt.getValue()) {
+         this.lowSince = now;
+      }
+
       if (now < this.healNext || me.method_6032() > this.healAt.getValue() || this.hotbar(me, CombatsBot::heals) < 0) {
          return false;
       }
@@ -578,12 +661,12 @@ public final class CombatsBot extends SwordBot {
       }
 
       // Well ahead in hits: on with it instead of a pause in which they heal.
-      if (this.seesHealth() && !totem(this.target().method_6079()) && this.hitsForMe(me) >= this.hitsForThem(me) + 2) {
+      if (this.hitsForMe(me) >= this.hitsForThem(me) + 2) {
          return false;
       }
 
-      // Another item in the hand empties the attack bar, so the best moment is the one after a hit. And the splash heals them too if they stand in it.
-      return charge < 0.5F && (me.method_5739(this.target()) > 3.3 || charge > 0.3F);
+      // Another item in the hand empties the attack bar, so the best moment is right after a hit, but it is not waited for long. He goes away from them first, so the splash does not reach them.
+      return charge < 0.75F || me.method_5739(this.target()) > 3.3 || now - this.lowSince > 150L;
    }
 
    private boolean support(class_746 me, double distance, float charge, long now) {
